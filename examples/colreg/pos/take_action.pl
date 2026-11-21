@@ -2,9 +2,14 @@ take_action(agent_crossing2_2).
 take_action(agent_crossing2_3).
 take_action(agent_headon1_1).
 take_action(agent_headon1_2).
+take_action(agent_headon1_3).
 take_action(agent_crossing1_1).
 take_action(agent_crossing1_2).
 take_action(agent_crossing1_3).
 take_action(agent_overtaking1_1).
 take_action(agent_overtaking1_2).
 take_action(agent_overtaking1_3).
+take_action(agent_overtaking2_1).
+take_action(agent_overtaking2_2).
+take_action(agent_overtaking3_0).
+take_action(agent_overtaking4_0).

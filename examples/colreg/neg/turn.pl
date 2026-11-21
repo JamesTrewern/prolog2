@@ -2,11 +2,12 @@ turn(agent_crossing2_0,insubstantial).
 turn(agent_headon1_0,insubstantial).
 turn(agent_headon1_1,insubstantial).
 turn(agent_headon1_2,insubstantial).
+turn(agent_headon1_3,small).
 turn(agent_passing1_0,large).
 turn(agent_crossing1_0,insubstantial).
 turn(agent_crossing1_1,insubstantial).
 turn(agent_crossing1_2,insubstantial).
-turn(agent_crossing1_3,moderate).
 turn(agent_overtaking1_0,insubstantial).
 turn(agent_overtaking1_1,insubstantial).
 turn(agent_overtaking1_3,small).
+turn(agent_overtaking3_0,insubstantial).

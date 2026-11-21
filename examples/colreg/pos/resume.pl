@@ -5,6 +5,7 @@ resume(agent_crossing2_3,cruiseliner1_crossing2_3,no_risk).
 resume(agent_headon1_0,vessel1_headon1_0,no_risk).
 resume(agent_headon1_1,vessel1_headon1_1,no_risk).
 resume(agent_headon1_2,vessel1_headon1_2,no_risk).
+resume(agent_headon1_3,cruiseliner1_headon1_3,no_risk).
 resume(agent_crossing1_0,vessel1_crossing1_0,no_risk).
 resume(agent_crossing1_1,vessel1_crossing1_1,no_risk).
 resume(agent_crossing1_2,vessel1_crossing1_2,no_risk).
@@ -13,3 +14,8 @@ resume(agent_overtaking1_0,vessel1_overtaking1_0,no_risk).
 resume(agent_overtaking1_1,vessel1_overtaking1_1,no_risk).
 resume(agent_overtaking1_2,vessel1_overtaking1_2,no_risk).
 resume(agent_overtaking1_3,cruiseliner1_overtaking1_3,no_risk).
+resume(agent_overtaking2_0,vessel1_overtaking2_0,no_risk).
+resume(agent_overtaking2_1,vessel1_overtaking2_1,no_risk).
+resume(agent_overtaking2_2,vessel1_overtaking2_2,no_risk).
+resume(agent_overtaking3_0,vessel1_overtaking3_0,no_risk).
+resume(agent_overtaking4_0,vessel1_overtaking4_0,no_risk).

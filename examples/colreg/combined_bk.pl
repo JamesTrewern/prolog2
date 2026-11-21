@@ -131,14 +131,25 @@ tcpa_le(X,Y,A):-
 
 %  CONCEPTUAL GROUPINGS
 
+dcpa_unacceptable(X,Y) :- dcpa(X,Y,critical).
+dcpa_unacceptable(X,Y) :- dcpa(X,Y,very_close).
+dcpa_unacceptable(X,Y) :- dcpa(X,Y,close).
 dcpa_acceptable(X,Y) :- dcpa(X,Y,marginal).
 dcpa_acceptable(X,Y) :- dcpa(X,Y,safe).
-dcpa_unacceptable(X,Y) :- not(dcpa_acceptable(X,Y)).
+% dcpa_unacceptable(X,Y) :- dcpa(X,Y,_),not(dcpa_acceptable(X,Y)).
 
-tcpa_closing(X,Y) :- not(tcpa(X,Y,opening)).
+% tcpa_closing(X,Y) :- not(tcpa(X,Y,opening)).
+tcpa_closing(X,Y) :- tcpa(X,Y,imminent).
+tcpa_closing(X,Y) :- tcpa(X,Y,short). 
+tcpa_closing(X,Y) :- tcpa(X,Y,medium). 
+tcpa_closing(X,Y) :- tcpa(X,Y,long). 
+tcpa_closing(X,Y) :- tcpa(X,Y,very_long).
 
-actionable_range(X,Y) :- not(range(X,Y,very_far)).
-
+% actionable_range(X,Y) :- not(range(X,Y,very_far)).
+actionable_range(X,Y) :- range(X,Y,far).
+actionable_range(X,Y) :- range(X,Y,middle).
+actionable_range(X,Y) :- range(X,Y,near).
+actionable_range(X,Y) :- range(X,Y,very_near).
 
 %  ample_time  (Rule 8(a))
 
@@ -269,6 +280,14 @@ sector(vessel1_headon1_2,agent_headon1_2,ahead).
 range(vessel1_headon1_2,agent_headon1_2,middle).
 dcpa(vessel1_headon1_2,agent_headon1_2,critical).
 tcpa(vessel1_headon1_2,agent_headon1_2,short).
+sector(agent_headon1_3,cruiseliner1_headon1_3,ahead).
+range(agent_headon1_3,cruiseliner1_headon1_3,very_near).
+dcpa(agent_headon1_3,cruiseliner1_headon1_3,critical).
+tcpa(agent_headon1_3,cruiseliner1_headon1_3,imminent).
+sector(cruiseliner1_headon1_3,agent_headon1_3,ahead).
+range(cruiseliner1_headon1_3,agent_headon1_3,very_near).
+dcpa(cruiseliner1_headon1_3,agent_headon1_3,critical).
+tcpa(cruiseliner1_headon1_3,agent_headon1_3,imminent).
 sector(agent_passing1_0,vessel1_passing1_0,starboard_beam_forward).
 range(agent_passing1_0,vessel1_passing1_0,far).
 dcpa(agent_passing1_0,vessel1_passing1_0,safe).
@@ -345,3 +364,48 @@ arc_overtaking(agent_overtaking1_3,cruiseliner1_overtaking1_3).
 range(cruiseliner1_overtaking1_3,agent_overtaking1_3,very_near).
 dcpa(cruiseliner1_overtaking1_3,agent_overtaking1_3,critical).
 tcpa(cruiseliner1_overtaking1_3,agent_overtaking1_3,imminent).
+sector(agent_overtaking2_0,vessel1_overtaking2_0,astern).
+arc_overtaking(vessel1_overtaking2_0,agent_overtaking2_0).
+range(agent_overtaking2_0,vessel1_overtaking2_0,middle).
+dcpa(agent_overtaking2_0,vessel1_overtaking2_0,critical).
+tcpa(agent_overtaking2_0,vessel1_overtaking2_0,medium).
+sector(vessel1_overtaking2_0,agent_overtaking2_0,ahead).
+range(vessel1_overtaking2_0,agent_overtaking2_0,middle).
+dcpa(vessel1_overtaking2_0,agent_overtaking2_0,critical).
+tcpa(vessel1_overtaking2_0,agent_overtaking2_0,medium).
+sector(agent_overtaking2_1,vessel1_overtaking2_1,astern).
+arc_overtaking(vessel1_overtaking2_1,agent_overtaking2_1).
+range(agent_overtaking2_1,vessel1_overtaking2_1,near).
+dcpa(agent_overtaking2_1,vessel1_overtaking2_1,critical).
+tcpa(agent_overtaking2_1,vessel1_overtaking2_1,short).
+sector(vessel1_overtaking2_1,agent_overtaking2_1,ahead).
+range(vessel1_overtaking2_1,agent_overtaking2_1,near).
+dcpa(vessel1_overtaking2_1,agent_overtaking2_1,critical).
+tcpa(vessel1_overtaking2_1,agent_overtaking2_1,short).
+sector(agent_overtaking2_2,vessel1_overtaking2_2,astern).
+arc_overtaking(vessel1_overtaking2_2,agent_overtaking2_2).
+range(agent_overtaking2_2,vessel1_overtaking2_2,very_near).
+dcpa(agent_overtaking2_2,vessel1_overtaking2_2,critical).
+tcpa(agent_overtaking2_2,vessel1_overtaking2_2,imminent).
+sector(vessel1_overtaking2_2,agent_overtaking2_2,ahead).
+range(vessel1_overtaking2_2,agent_overtaking2_2,very_near).
+dcpa(vessel1_overtaking2_2,agent_overtaking2_2,critical).
+tcpa(vessel1_overtaking2_2,agent_overtaking2_2,imminent).
+sector(agent_overtaking3_0,vessel1_overtaking3_0,starboard_quarter_aft).
+arc_overtaking(vessel1_overtaking3_0,agent_overtaking3_0).
+range(agent_overtaking3_0,vessel1_overtaking3_0,near).
+dcpa(agent_overtaking3_0,vessel1_overtaking3_0,critical).
+tcpa(agent_overtaking3_0,vessel1_overtaking3_0,short).
+sector(vessel1_overtaking3_0,agent_overtaking3_0,ahead).
+range(vessel1_overtaking3_0,agent_overtaking3_0,near).
+dcpa(vessel1_overtaking3_0,agent_overtaking3_0,critical).
+tcpa(vessel1_overtaking3_0,agent_overtaking3_0,short).
+sector(agent_overtaking4_0,vessel1_overtaking4_0,port_quarter_broad).
+arc_overtaking(vessel1_overtaking4_0,agent_overtaking4_0).
+range(agent_overtaking4_0,vessel1_overtaking4_0,near).
+dcpa(agent_overtaking4_0,vessel1_overtaking4_0,critical).
+tcpa(agent_overtaking4_0,vessel1_overtaking4_0,short).
+sector(vessel1_overtaking4_0,agent_overtaking4_0,starboard_bow_forward).
+range(vessel1_overtaking4_0,agent_overtaking4_0,near).
+dcpa(vessel1_overtaking4_0,agent_overtaking4_0,critical).
+tcpa(vessel1_overtaking4_0,agent_overtaking4_0,short).
