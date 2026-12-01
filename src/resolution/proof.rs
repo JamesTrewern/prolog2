@@ -57,75 +57,88 @@ impl<'a, H: HypothesisTrait> Proof<'a, H> {
         predicate_table: &'a PredicateTable,
         config: ResolutionConfig,
     ) -> bool {
-        // Handle restart after previous success
-        if self.pointer == self.stack.len() {
-            if config.debug {
-                eprintln!(
-                    "[RESTART] pointer={} stack_len={} h_clauses={}",
-                    self.pointer,
-                    self.stack.len(),
-                    self.hypothesis.len()
-                );
-                eprintln!("[RESTART_HYPOTHESIS]");
-                eprintln!("{}", self.hypothesis.to_string(heap, predicate_table));
-            }
-
-            self.pointer -= 1;
-            self.stack[self.pointer].undo_try(&mut self.hypothesis, heap, config.debug);
-        }
-
-        while self.pointer < self.stack.len() {
-            if self.stack[self.pointer].got_choices {
+        loop {
+            // Handle restart after previous success
+            if self.pointer == self.stack.len() {
                 if config.debug {
                     eprintln!(
-                        "[RETRY] {} @{}",
-                        heap.term_string(self.stack[self.pointer].goal),
-                        self.stack[self.pointer].goal
+                        "[RESTART] pointer={} stack_len={} h_clauses={}",
+                        self.pointer,
+                        self.stack.len(),
+                        self.hypothesis.len()
                     );
+                    eprintln!("[RESTART_HYPOTHESIS]");
+                    eprintln!("{}", self.hypothesis.to_string(heap, predicate_table));
                 }
-            } else {
-                self.stack[self.pointer].get_choices(
+
+                self.pointer -= 1;
+                self.stack[self.pointer].undo_try(&mut self.hypothesis, heap, config.debug);
+            }
+
+            while self.pointer < self.stack.len() {
+                if self.stack[self.pointer].got_choices {
+                    if config.debug {
+                        eprintln!(
+                            "[RETRY] {} @{}",
+                            heap.term_string(self.stack[self.pointer].goal),
+                            self.stack[self.pointer].goal
+                        );
+                    }
+                } else {
+                    self.stack[self.pointer].get_choices(
+                        heap,
+                        &mut self.hypothesis,
+                        predicate_table,
+                        config.protect_h_preds,
+                    );
+                    if config.debug {
+                        eprintln!(
+                            "[TRY] {} @{}",
+                            heap.term_string(self.stack[self.pointer].goal),
+                            self.stack[self.pointer].goal
+                        );
+                    }
+                }
+                match self.stack[self.pointer].try_choices(
                     heap,
                     &mut self.hypothesis,
                     predicate_table,
-                    config.protect_h_preds,
-                );
-                if config.debug {
-                    eprintln!(
-                        "[TRY] {} @{}",
-                        heap.term_string(self.stack[self.pointer].goal),
-                        self.stack[self.pointer].goal
-                    );
+                    config,
+                ) {
+                    Some(new_goals) => {
+                        self.pointer += 1;
+                        self.stack.splice(self.pointer..self.pointer, new_goals);
+                    }
+                    None => {
+                        if self.pointer == 0 {
+                            if config.debug {
+                                eprintln!("[FAILED] First goal exhausted");
+                            }
+                            return false;
+                        }
+                        // Reset this goal so it gets fresh choices on a future visit
+                        self.stack[self.pointer].reset(heap);
+                        self.pointer -= 1;
+                        let children = self.stack[self.pointer].undo_try(
+                            &mut self.hypothesis,
+                            heap,
+                            config.debug,
+                        );
+                        self.stack
+                            .drain((self.pointer + 1)..(self.pointer + 1 + children));
+                    }
                 }
             }
-            match self.stack[self.pointer].try_choices(
-                heap,
-                &mut self.hypothesis,
-                predicate_table,
-                config,
-            ) {
-                Some(new_goals) => {
-                    self.pointer += 1;
-                    self.stack.splice(self.pointer..self.pointer, new_goals);
-                }
-                None => {
-                    if self.pointer == 0 {
-                        if config.debug {
-                            eprintln!("[FAILED] First goal exhausted");
-                        }
-                        return false;
-                    }
-                    // Reset this goal so it gets fresh choices on a future visit
-                    self.stack[self.pointer].reset(heap);
-                    self.pointer -= 1;
-                    let children =
-                        self.stack[self.pointer].undo_try(&mut self.hypothesis, heap, config.debug);
-                    self.stack
-                        .drain((self.pointer + 1)..(self.pointer + 1 + children));
-                }
+            // A meta variable standing for a constant must be given one. A
+            // proof that leaves one unbound is not a solution: the search goes
+            // on as if asked for the next.
+            if !self.hypothesis.unbound_meta_constant(heap, predicate_table) {
+                return true;
+            }
+            if config.debug {
+                eprintln!("[REJECTED] a meta constant was left unbound");
             }
         }
-        true
     }
 
     /// Undo every binding still recorded across the proof's goal stack,
@@ -426,5 +439,53 @@ mod hypothesis_resolution_tests {
         let none: &[&[usize]] = &[];
         let mut bare = Proof::with_hypothesis(&heap, &[cases[0].0], none);
         assert!(!bare.prove(&mut heap, &app.predicate_table, app.resolution));
+    }
+}
+
+/// A proof that leaves a meta constant unbound is not a solution.
+#[cfg(test)]
+mod unbound_meta_constant_tests {
+    use super::Proof;
+    use crate::{app::App, heap::QueryHeap, parser::_build_clause};
+
+    /// `eq(Z,A)` holds with `Z` and `A` left as one unbound variable.
+    const UNBOUND: &str = "P(X):- eq(Z,A), r(X), {P,A}.";
+    /// `s(X,A)` binds `A` to `k`.
+    const BOUND: &str = "P(X):- s(X,A), r(X), {P,A}.";
+
+    fn prove(meta_rules: &[&str]) -> Option<String> {
+        let code = format!("eq(X,X). r(a). s(a,k). {}", meta_rules.join(" "));
+        let mut app = App::default()
+            .load_code(&code)
+            .expect("test program should load");
+        app.resolution.max_clause = 1;
+        let goal = _build_clause(&mut app.prog_heap, "t(a).")[0];
+
+        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut proof = Proof::new(&heap, &[goal]);
+        proof
+            .prove(&mut heap, &app.predicate_table, app.resolution)
+            .then(|| proof.hypothesis.to_string(&mut heap, &app.predicate_table))
+    }
+
+    #[test]
+    fn a_proof_leaving_one_unbound_is_rejected() {
+        assert_eq!(prove(&[UNBOUND]), None);
+    }
+
+    #[test]
+    fn a_proof_binding_it_is_kept() {
+        let hypothesis = prove(&[BOUND]).expect("the constant is bound");
+        assert!(
+            hypothesis.contains("s(") && hypothesis.contains('k'),
+            "{hypothesis}"
+        );
+    }
+
+    /// Rejection backtracks into the same search, so a later proof is found.
+    #[test]
+    fn the_search_goes_on_after_a_rejection() {
+        let hypothesis = prove(&[BOUND, UNBOUND]).expect("the second meta rule gives a proof");
+        assert!(hypothesis.contains("s("), "{hypothesis}");
     }
 }

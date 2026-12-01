@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use smallvec::SmallVec;
 
 use crate::{
+    bitflag::BitFlag,
     heap::{ArgRegs, Heap, VarBind::*, VarReg},
     resolution::{build, Substitution},
     CONSTRAINTS_DEFAULT_SIZE,
@@ -177,6 +178,13 @@ pub(crate) trait HypothesisTrait {
     /// of its template's meta variables.
     fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]);
 
+    /// Whether a learned clause has a meta variable that stands for a
+    /// constant and is still unbound. A meta variable standing for a
+    /// predicate may be: it names an invented predicate.
+    fn unbound_meta_constant(&self, _heap: &impl Heap, _predicate_table: &PredicateTable) -> bool {
+        false
+    }
+
     fn constraints(&self) -> &[Constraints] {
         &[]
     }
@@ -258,6 +266,23 @@ impl HypothesisTrait for Hypothesis {
 
     fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause {
         self.meta_subs[index].template(predicate_table)
+    }
+
+    fn unbound_meta_constant(&self, heap: &impl Heap, predicate_table: &PredicateTable) -> bool {
+        self.meta_subs.iter().any(|meta_sub| {
+            let clause = meta_sub.template(predicate_table);
+            let Some(meta_data) = &clause.meta_data else {
+                return false;
+            };
+            meta_sub.subs.iter().enumerate().any(|(slot, sub)| {
+                let unbound = match sub.get_bind() {
+                    Some(VarId(var_id)) => matches!(heap.var_deref(var_id), VarId(_)),
+                    Some(Addr(_)) => false,
+                    None => true,
+                };
+                unbound && !meta_data.pred_vars.get(meta_data.meta_var_threshold + slot)
+            })
+        })
     }
 
     fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]) {
