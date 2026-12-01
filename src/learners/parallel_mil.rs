@@ -154,7 +154,7 @@ fn generalise(
             // sent and dropped, closing the channel for `merge_thread_results`.
         });
 
-        merge_thread_results(rx, heap, total, &searched)
+        merge_thread_results(rx, predicate_table, heap, total, &searched)
     });
     eprintln!();
 
@@ -182,6 +182,7 @@ fn generalise(
 /// exact check.
 fn merge_thread_results(
     thread_results: impl IntoIterator<Item = HypothesisMsg>,
+    predicate_table: &PredicateTable,
     heap: &ProgramHeap,
     total: usize,
     searched: &AtomicUsize,
@@ -218,7 +219,7 @@ fn merge_thread_results(
             for meta_sub in &mut pred_def.meta_subs {
                 terms.intern_subs(meta_sub, &msg_heap, &mut acc_heap);
             }
-            pdt.insert(pred_def, &mut acc_heap);
+            pdt.insert(pred_def, predicate_table, &mut acc_heap);
         }
 
         //Inline variable bindings from pred def unification
@@ -792,7 +793,14 @@ mod merge_tests {
         heap: &ProgramHeap,
     ) -> (Vec<Cell>, PackedMetaSubs, PredDefTable) {
         let total = results.len();
-        merge_thread_results(results, heap, total, &AtomicUsize::new(total))
+        // No meta clauses, so no symmetries.
+        merge_thread_results(
+            results,
+            &PredicateTable::new(),
+            heap,
+            total,
+            &AtomicUsize::new(total),
+        )
     }
 
     /// A fresh, 0-indexed thread-local heap to build a test's clauses and

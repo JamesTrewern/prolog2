@@ -243,6 +243,15 @@ fn resolve(var_reg: VarReg, heap: &QueryHeap) -> VarBind {
     }
 }
 
+/// The symmetries of the meta clause at `clause_idx` of the clause arena:
+/// see [`Clause::symmetries`](crate::program::Clause::symmetries).
+fn symmetries(predicate_table: &PredicateTable, clause_idx: usize) -> impl Iterator<Item = &[u8]> {
+    predicate_table
+        .clause_at(clause_idx)
+        .into_iter()
+        .flat_map(|clause| clause.symmetries())
+}
+
 /// Most predicates one definition can define for [`PredDefLike::unify`]:
 /// the side of a [`Grid`].
 const MAX_HEADS: usize = 8;
@@ -288,8 +297,18 @@ struct Pairings {
     stored_heads: SmallVec<[usize; MAX_HEADS]>,
     /// Row by row, the bindings each pairing needs. Empty for clauses that
     /// cannot be paired: a pairing always binds the incoming clause's head.
+    /// [`BRANCHES`] for a pairing that can be made under more than one set
+    /// of bindings, which are then in `branches`.
     table: SmallVec<[Grid; 16]>,
+    /// `(cell, bindings)` for each way of making a pairing that has several.
+    /// Only a meta clause with a symmetry between body literals that name
+    /// the definition's own predicates gives a pairing more than one.
+    branches: SmallVec<[(u16, Grid); 4]>,
 }
+
+/// In a cell of [`Pairings::table`]: look in [`Pairings::branches`]. Not a
+/// set of bindings, which has at most [`MAX_HEADS`] bits.
+const BRANCHES: Grid = Grid::MAX;
 
 impl Pairings {
     /// Group the clauses of each definition by head and fill the table, or
@@ -297,6 +316,7 @@ impl Pairings {
     fn new<S: PredDefLike + ?Sized, I: PredDefLike>(
         stored: &S,
         incoming: &I,
+        predicate_table: &PredicateTable,
         heap: &QueryHeap,
     ) -> Option<Self> {
         let count = stored.clause_count();
@@ -305,6 +325,7 @@ impl Pairings {
             incoming_heads: SmallVec::new(),
             stored_heads: SmallVec::new(),
             table: SmallVec::from_elem(0, count * count),
+            branches: SmallVec::new(),
         };
 
         for clause in incoming.clauses() {
@@ -340,10 +361,31 @@ impl Pairings {
         );
 
         for (row, clause) in incoming.clauses().enumerate() {
+            let subs: SmallVec<[VarReg; 8]> = clause.subs().collect();
             for (column, held) in stored.clauses().enumerate() {
-                if held.clause_idx() == clause.clause_idx() {
-                    pairings.table[row * count + column] =
-                        pairings.pair(held, clause, heap).unwrap_or(0);
+                if held.clause_idx() != clause.clause_idx() {
+                    continue;
+                }
+                // The clause as written, then each reordering of its body.
+                let mut ways: SmallVec<[Grid; 2]> = SmallVec::new();
+                ways.extend(pairings.pair(held, &subs, None, heap));
+                for symmetry in symmetries(predicate_table, clause.clause_idx()) {
+                    if let Some(needed) = pairings.pair(held, &subs, Some(symmetry), heap) {
+                        if !ways.contains(&needed) {
+                            ways.push(needed);
+                        }
+                    }
+                }
+                let cell = row * count + column;
+                match ways[..] {
+                    [] => {}
+                    [needed] => pairings.table[cell] = needed,
+                    _ => {
+                        pairings.table[cell] = BRANCHES;
+                        pairings
+                            .branches
+                            .extend(ways.into_iter().map(|needed| (cell as u16, needed)));
+                    }
                 }
             }
         }
@@ -358,15 +400,23 @@ impl Pairings {
             .position(|&head| heap.term_equal(head, addr))
     }
 
-    /// The bindings under which `incoming` is the clause `stored`, or
+    /// The bindings under which the clause with substitutions `incoming`,
+    /// reordered by `symmetry` if one is given, is the clause `stored`, or
     /// `None` if it cannot be.
-    fn pair<S, I>(&self, stored: &S, incoming: &I, heap: &QueryHeap) -> Option<Grid>
-    where
-        S: MetaSubTrait + ?Sized,
-        I: MetaSubTrait + ?Sized,
-    {
+    fn pair<S: MetaSubTrait + ?Sized>(
+        &self,
+        stored: &S,
+        incoming: &[VarReg],
+        symmetry: Option<&[u8]>,
+        heap: &QueryHeap,
+    ) -> Option<Grid> {
+        debug_assert!(symmetry.is_none_or(|symmetry| symmetry.len() == incoming.len()));
         let mut needed: Grid = 0;
-        for (held, sub) in stored.subs().zip(incoming.subs()) {
+        for (slot, held) in stored.subs().enumerate() {
+            let sub = match symmetry {
+                Some(symmetry) => incoming[symmetry[slot] as usize],
+                None => incoming[slot],
+            };
             match (resolve(held, heap), resolve(sub, heap)) {
                 (Addr(held), Addr(addr)) if heap.term_equal(held, addr) => {}
                 // A variable is one of the incoming definition's heads, so
@@ -393,19 +443,31 @@ impl Pairings {
             return Some(chosen);
         }
         for column in 0..self.count {
-            let needed = self.table[row * self.count + column];
+            let cell = row * self.count + column;
+            let needed = self.table[cell];
             if needed == 0 || taken & (1 << column) != 0 {
                 continue;
             }
-            let Some(chosen) = with_bindings(chosen, needed) else {
-                continue;
+            let taken = taken | 1 << column;
+            let assigned = if needed == BRANCHES {
+                self.branches
+                    .iter()
+                    .filter(|(branch, _)| *branch as usize == cell)
+                    .find_map(|&(_, needed)| self.assign_with(row, taken, chosen, needed))
+            } else {
+                self.assign_with(row, taken, chosen, needed)
             };
-            let assigned = self.assign(row + 1, taken | 1 << column, chosen);
             if assigned.is_some() {
                 return assigned;
             }
         }
         None
+    }
+
+    /// Add the bindings `needed` by the pairing made for `row` to those
+    /// `chosen`, and go on to the rows after it.
+    fn assign_with(&self, row: usize, taken: u32, chosen: Grid, needed: Grid) -> Option<Grid> {
+        self.assign(row + 1, taken, with_bindings(chosen, needed)?)
     }
 }
 
@@ -436,12 +498,21 @@ pub(super) trait PredDefLike {
     /// clause of `other` can be given a clause of `self` of its own, with
     /// the bindings used pairing each predicate of one with one predicate
     /// of the other.
-    fn unify<O: PredDefLike>(&self, other: &O, heap: &mut QueryHeap) -> bool {
+    ///
+    /// Two clauses are also the same clause when one is the other with its
+    /// body reordered by a symmetry of their meta clause, read from
+    /// `predicate_table`.
+    fn unify<O: PredDefLike>(
+        &self,
+        other: &O,
+        predicate_table: &PredicateTable,
+        heap: &mut QueryHeap,
+    ) -> bool {
         // TODO consider if different meta_rules might result in the same clause
         if self.signature_cmp(other) != Equal {
             return false;
         }
-        let Some(pairings) = Pairings::new(self, other, heap) else {
+        let Some(pairings) = Pairings::new(self, other, predicate_table, heap) else {
             return false;
         };
         let Some(chosen) = pairings.assign(0, 0, 0) else {
@@ -633,16 +704,32 @@ pub(super) type KeyProfile = SmallVec<[(usize, SmallVec<[usize; 4]>); PRED_DEF_D
 /// flips are applied: the entry being probed for classified those positions
 /// `OWN` before *its* sort, and the clause order has to be decided by the
 /// same values on both sides.
-pub(super) fn key_from_profile(profile: &KeyProfile, flips: &[usize]) -> u64 {
+///
+/// A clause and its reordering by a symmetry of its meta clause are one
+/// clause, so each clause is keyed by the least of its reorderings. That too
+/// is decided after the flips.
+pub(super) fn key_from_profile(
+    profile: &KeyProfile,
+    flips: &[usize],
+    predicate_table: &PredicateTable,
+) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
 
     let mut clauses: KeyProfile = profile
         .iter()
         .map(|(clause_idx, positions)| {
-            let positions = positions
+            let mut positions: SmallVec<[usize; 4]> = positions
                 .iter()
                 .map(|pos| if flips.contains(pos) { OWN } else { *pos })
                 .collect();
+            let written = positions.clone();
+            for symmetry in symmetries(predicate_table, *clause_idx) {
+                debug_assert_eq!(symmetry.len(), written.len());
+                let reordered = symmetry.iter().map(|&slot| written[slot as usize]);
+                if reordered.clone().lt(positions.iter().copied()) {
+                    positions = reordered.collect();
+                }
+            }
             (*clause_idx, positions)
         })
         .collect();
@@ -686,19 +773,24 @@ impl PredDefTable {
     /// subsets for: past this, `2^n` probes lose to one signature scan.
     const MAX_FLIPPABLE: usize = 8;
 
-    pub(super) fn insert(&mut self, pred_def: PredDef, heap: &mut QueryHeap) {
+    pub(super) fn insert(
+        &mut self,
+        pred_def: PredDef,
+        predicate_table: &PredicateTable,
+        heap: &mut QueryHeap,
+    ) {
         let Some(profile) = pred_def.key_profile(heap) else {
             // Unkeyable (a dependency inserted out of order): scan everything
             // with the same signature, as the whole table once was.
-            if self.unify_against(None, &pred_def, heap) {
+            if self.unify_against(None, &pred_def, predicate_table, heap) {
                 return;
             }
-            self.add_def(pred_def, None, heap);
+            self.add_def(pred_def, None, predicate_table, heap);
             return;
         };
 
-        let primary = key_from_profile(&profile, &[]);
-        if self.unify_against(Some(primary), &pred_def, heap) {
+        let primary = key_from_profile(&profile, &[], predicate_table);
+        if self.unify_against(Some(primary), &pred_def, predicate_table, heap) {
             return;
         }
 
@@ -731,23 +823,30 @@ impl PredDefTable {
                     .filter(|(i, _)| mask & (1 << i) != 0)
                     .map(|(_, &addr)| addr)
                     .collect();
-                let key = key_from_profile(&profile, &flips);
-                if key != primary && self.unify_against(Some(key), &pred_def, heap) {
+                let key = key_from_profile(&profile, &flips, predicate_table);
+                if key != primary && self.unify_against(Some(key), &pred_def, predicate_table, heap)
+                {
                     return;
                 }
             }
-        } else if self.unify_against(None, &pred_def, heap) {
+        } else if self.unify_against(None, &pred_def, predicate_table, heap) {
             // Too many subsets to enumerate: the signature scan covers every
             // bucket an alternate key could have named.
             return;
         }
 
-        self.add_def(pred_def, Some(primary), heap);
+        self.add_def(pred_def, Some(primary), predicate_table, heap);
     }
 
     /// Try to unify `pred_def` onto an existing entry: the ones in `key`'s
     /// bucket, or with `None` every entry sharing its signature.
-    fn unify_against(&self, key: Option<u64>, pred_def: &PredDef, heap: &mut QueryHeap) -> bool {
+    fn unify_against(
+        &self,
+        key: Option<u64>,
+        pred_def: &PredDef,
+        predicate_table: &PredicateTable,
+        heap: &mut QueryHeap,
+    ) -> bool {
         let candidates: &[usize] = match key {
             Some(key) => self.buckets.get(&key).map(|b| b.as_slice()).unwrap_or(&[]),
             None => self
@@ -761,7 +860,7 @@ impl PredDefTable {
             .iter()
             // Pred defs from the same hypothesis are updated with bindings
             // by a successful unification.
-            .any(|&i| self.get(i).unify(pred_def, heap))
+            .any(|&i| self.get(i).unify(pred_def, predicate_table, heap))
     }
 
     /// Number of definitions.
@@ -859,7 +958,13 @@ impl PredDefTable {
         meta_subs
     }
 
-    fn add_def(&mut self, mut pred_def: PredDef, key: Option<u64>, heap: &mut QueryHeap) {
+    fn add_def(
+        &mut self,
+        mut pred_def: PredDef,
+        key: Option<u64>,
+        predicate_table: &PredicateTable,
+        heap: &mut QueryHeap,
+    ) {
         pred_def.make_const(heap);
 
         // Read the head constants back rather than having `make_const` report
@@ -887,7 +992,7 @@ impl PredDefTable {
             let profile = pred_def
                 .key_profile(heap)
                 .expect("a grounded definition has no unbound positions left to block its key");
-            key_from_profile(&profile, &[])
+            key_from_profile(&profile, &[], predicate_table)
         });
 
         let index = self.pred_defs.len();
@@ -933,7 +1038,7 @@ impl PredDefTable {
         heap: &mut QueryHeap,
     ) {
         for pred_def in PredDef::extract_from_test_hypothesis(meta_subs, predicate_table, heap) {
-            self.insert(pred_def, heap);
+            self.insert(pred_def, predicate_table, heap);
         }
     }
 }
@@ -1924,5 +2029,156 @@ mod tests {
         assert_ne!(heap.var_deref(1), heap.var_deref(0));
         assert_ne!(heap.var_deref(2), heap.var_deref(0));
         assert_ne!(heap.var_deref(1), heap.var_deref(2));
+    }
+
+    /// One meta rule, its hypotheses each given as the bindings of its
+    /// clauses in slot order, all put through one table.
+    fn table_len(
+        meta_rule: &str,
+        constants: [&'static str; 6],
+        hypotheses: &[&[&[VarBind]]],
+    ) -> (usize, Vec<VarBind>) {
+        let mut prog_heap = ProgramHeap::new();
+        let meta = _build_clause(&mut prog_heap, meta_rule);
+        let offset = meta.meta_threshold().unwrap();
+        let table = table_of(&prog_heap, &[&meta]);
+
+        let mut heap = QueryHeap::new(&prog_heap, None);
+        // `Addr(n)` in a hypothesis is the `n`th constant.
+        let constants =
+            get_const_ids(&prog_heap, constants).map(|con_id| heap.heap_push((Con, con_id)));
+        let mut pdt = PredDefTable::default();
+        let mut vars = 0;
+        for clauses in hypotheses {
+            let mut h = Hypothesis::new();
+            for clause in *clauses {
+                let binds: Vec<VarBind> = clause
+                    .iter()
+                    .map(|bind| match *bind {
+                        Addr(constant) => Addr(constants[constant]),
+                        VarId(var_id) => {
+                            vars = vars.max(var_id + 1);
+                            VarId(var_id)
+                        }
+                    })
+                    .collect();
+                let clause = build_hypothesis([(&meta, offset)], [(0, &binds)], &mut heap);
+                h.meta_subs.extend(clause.meta_subs.iter().cloned());
+            }
+            pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, &mut heap);
+        }
+        assert_table_has_no_duplicates(&pdt, &mut heap);
+        (
+            pdt.len(),
+            (0..vars).map(|var| heap.var_deref(var)).collect(),
+        )
+    }
+
+    const CONSTANTS: [&str; 6] = ["q", "r", "a", "b", "s", "t"];
+    const Q: VarBind = Addr(0);
+    const R: VarBind = Addr(1);
+    const A: VarBind = Addr(2);
+    const B: VarBind = Addr(3);
+    const S: VarBind = Addr(4);
+
+    /// `p(X):-q(X),r(X)` and `p(X):-r(X),q(X)` are one definition.
+    #[test]
+    fn a_reordered_body_is_the_same_definition() {
+        let (len, vars) = table_len(
+            "P(X):-Q(X),R(X),{P,Q,R}.",
+            CONSTANTS,
+            &[&[&[VarId(0), Q, R]], &[&[VarId(1), R, Q]]],
+        );
+        assert_eq!(len, 1);
+        assert_eq!(vars[0], vars[1]);
+    }
+
+    /// Without a symmetry the same bindings swapped are another clause.
+    #[test]
+    fn a_reordering_that_is_no_symmetry_is_another_definition() {
+        let (len, _) = table_len(
+            "P(X,Y):-Q(X,Z),R(Z,Y),{P,Q,R}.",
+            CONSTANTS,
+            &[&[&[VarId(0), Q, R]], &[&[VarId(1), R, Q]]],
+        );
+        assert_eq!(len, 2);
+    }
+
+    /// The symmetry of `P(X,Y,Z):-C(Z,A),D(Z,B),Q(X,Y)` moves each constant
+    /// with its literal: swapping the predicates alone is another clause.
+    #[test]
+    fn a_symmetry_moves_whole_literals() {
+        // Slots: P, C, A, D, B, Q.
+        let rule = "P(X,Y,Z):-C(Z,A),D(Z,B),Q(X,Y),{P,Q,C,D,A,B}.";
+        let written: &[VarBind] = &[VarId(0), Q, A, R, B, S];
+        let (len, vars) = table_len(
+            rule,
+            CONSTANTS,
+            &[&[written], &[&[VarId(1), R, B, Q, A, S]]],
+        );
+        assert_eq!(len, 1);
+        assert_eq!(vars[0], vars[1]);
+
+        let (len, _) = table_len(
+            rule,
+            CONSTANTS,
+            &[&[written], &[&[VarId(1), R, A, Q, B, S]]],
+        );
+        assert_eq!(len, 2);
+    }
+
+    /// Every clause of a definition may be reordered on its own.
+    #[test]
+    fn each_clause_is_reordered_separately() {
+        let (len, vars) = table_len(
+            "P(X):-Q(X),R(X),{P,Q,R}.",
+            CONSTANTS,
+            &[
+                &[&[VarId(0), Q, R], &[VarId(0), A, B]],
+                &[&[VarId(1), B, A], &[VarId(1), Q, R]],
+                &[&[VarId(2), R, Q], &[VarId(2), B, A]],
+            ],
+        );
+        assert_eq!(len, 1);
+        assert_eq!(vars[0], vars[1]);
+        assert_eq!(vars[0], vars[2]);
+    }
+
+    /// A recursive call is reordered like any other literal.
+    #[test]
+    fn a_reordered_recursive_clause_is_the_same_definition() {
+        let (len, vars) = table_len(
+            "P(X):-Q(X),R(X),{P,Q,R}.",
+            CONSTANTS,
+            &[&[&[VarId(0), VarId(0), Q]], &[&[VarId(1), Q, VarId(1)]]],
+        );
+        assert_eq!(len, 1);
+        assert_eq!(vars[0], vars[1]);
+    }
+
+    /// Three predicates defined together: `u:-v,w`, `v:-u,q`, `w:-u,r`.
+    /// With the first body reordered, pairing it as written takes `v` for
+    /// `w`, which the other clauses rule out, so the pairing has to be made
+    /// the other way.
+    #[test]
+    fn a_pairing_with_two_sets_of_bindings_tries_both() {
+        let (len, vars) = table_len(
+            "P(X):-Q(X),R(X),{P,Q,R}.",
+            CONSTANTS,
+            &[
+                &[
+                    &[VarId(0), VarId(1), VarId(2)],
+                    &[VarId(1), VarId(0), Q],
+                    &[VarId(2), VarId(0), R],
+                ],
+                &[
+                    &[VarId(3), VarId(5), VarId(4)],
+                    &[VarId(4), VarId(3), Q],
+                    &[VarId(5), R, VarId(3)],
+                ],
+            ],
+        );
+        assert_eq!(len, 1);
+        assert_eq!(vars[..3], vars[3..]);
     }
 }
