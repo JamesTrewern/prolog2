@@ -7,6 +7,7 @@ use std::{
 use smallvec::SmallVec;
 
 use crate::{
+    bitflag::{BitFlag, BitTable},
     heap::{
         Heap, QueryHeap,
         Tag::*,
@@ -14,14 +15,14 @@ use crate::{
         VarReg,
     },
     program::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubs, PredicateTable},
-    utils::{DirGraph16, DirGraph8},
+    utils::DirGraph,
     PRED_DEF_DEFAULT_SIZE,
 };
 
 /// Most invented predicates one sub hypothesis can define.
 ///
 /// Set by the widest dependency graph available
-/// ([`DirGraph16`](crate::utils::DirGraph16)). A hypothesis cannot invent
+/// ([`DirGraph`] over `[u16; 16]`). A hypothesis cannot invent
 /// more predicates than it has clauses, so bounding `max_clause` by this
 /// bounds the number of clause sets too.
 pub(super) const MAX_PRED_DEFS: usize = 16;
@@ -177,36 +178,9 @@ impl PredDef {
         };
 
         let groups: Vec<u64> = match clause_sets.len() {
-            n if n <= 8 => {
-                let mut graph = DirGraph8::new(n);
-                for (i, deps) in dependencies.iter().enumerate() {
-                    for &dep in deps {
-                        graph.add_edge(i, node_of(dep));
-                    }
-                }
-                match graph.ordered_cyclic_groups() {
-                    Some(groups) => groups[..groups.size].iter().map(|&g| g as u64).collect(),
-                    None => graph.order()[..graph.size]
-                        .iter()
-                        .map(|&i| 1 << i)
-                        .collect(),
-                }
-            }
-            n if n <= MAX_PRED_DEFS => {
-                let mut graph = DirGraph16::new(n);
-                for (i, deps) in dependencies.iter().enumerate() {
-                    for &dep in deps {
-                        graph.add_edge(i, node_of(dep));
-                    }
-                }
-                match graph.ordered_cyclic_groups() {
-                    Some(groups) => groups[..groups.size].iter().map(|&g| g as u64).collect(),
-                    None => graph.order()[..graph.size]
-                        .iter()
-                        .map(|&i| 1 << i)
-                        .collect(),
-                }
-            }
+            0..=4 => definition_groups::<u16>(&dependencies, node_of),
+            5..=8 => definition_groups::<[u8; 8]>(&dependencies, node_of),
+            n if n <= MAX_PRED_DEFS => definition_groups::<[u16; 16]>(&dependencies, node_of),
             n => unreachable!(
                 "{n} invented predicates in one sub hypothesis exceeds the {MAX_PRED_DEFS} \
                  the dependency graph can hold; a hypothesis cannot have more invented \
@@ -233,6 +207,30 @@ impl PredDef {
     }
 }
 
+/// The clause sets to define together, as a mask of their indices each,
+/// dependencies first: the mutually dependent as one group, the rest
+/// singly. `dependencies` holds the predicate variables each clause set
+/// calls, which `node_of` maps to the clause set they head. `T` is the
+/// table the graph is held in, wide enough for a node per clause set.
+fn definition_groups<T: BitTable>(
+    dependencies: &[HashSet<usize>],
+    node_of: impl Fn(usize) -> usize,
+) -> Vec<u64> {
+    let mut graph = DirGraph::<T>::new(dependencies.len());
+    for (i, deps) in dependencies.iter().enumerate() {
+        for &dep in deps {
+            graph.add_edge(i, node_of(dep));
+        }
+    }
+    match graph.ordered_cyclic_groups() {
+        Some(groups) => groups
+            .iter()
+            .map(|group| group.iter().fold(0, |mask, node| mask | 1 << node))
+            .collect(),
+        None => graph.order().iter().map(|&node| 1 << node).collect(),
+    }
+}
+
 /// What a substitution currently stands for: an address, or a variable that
 /// is still unbound.
 fn resolve(var_reg: VarReg, heap: &QueryHeap) -> VarBind {
@@ -252,65 +250,41 @@ fn symmetries(predicate_table: &PredicateTable, clause_idx: usize) -> impl Itera
         .flat_map(|clause| clause.symmetries())
 }
 
-/// Most predicates one definition can define for [`PredDefLike::unify`]:
-/// the side of a [`Grid`].
-const MAX_HEADS: usize = 8;
-
-/// A set of head bindings. Bit `(i, j)`, at `i * MAX_HEADS + j`, says that
-/// the variable heading group `i` of the incoming definition's clauses is
-/// the constant heading group `j` of the stored definition's. A grid never
-/// has two bits in one row or one column: a predicate is one predicate.
-type Grid = u64;
-
-/// `grid` with `(i, j)` set, or `None` if that gives a row or column two
-/// bits.
-fn with_binding(grid: Grid, i: usize, j: usize) -> Option<Grid> {
-    let bit = 1 << (i * MAX_HEADS + j);
-    let row = 0xFF << (i * MAX_HEADS);
-    let column = 0x0101_0101_0101_0101 << j;
-    (grid & (row | column) & !bit == 0).then_some(grid | bit)
-}
-
-/// The bindings of both grids, or `None` if together they give a row or
-/// column two bits.
-fn with_bindings(grid: Grid, mut more: Grid) -> Option<Grid> {
-    let mut grid = grid;
-    while more != 0 {
-        let index = more.trailing_zeros() as usize;
-        grid = with_binding(grid, index / MAX_HEADS, index % MAX_HEADS)?;
-        more &= more - 1;
-    }
-    Some(grid)
-}
-
 /// What [`PredDefLike::unify`] works from: the predicates each definition
 /// defines, and for each clause of the incoming definition (row) and of
 /// the stored one (column), the head bindings that make the two the same
 /// clause.
-struct Pairings {
+///
+/// A set of head bindings is a [`BitTable`] `G`. Cell `(i, j)` says that the
+/// variable heading group `i` of the incoming definition's clauses is the
+/// constant heading group `j` of the stored definition's. It never has two
+/// cells in one row or one column: a predicate is one predicate.
+struct Pairings<G> {
     /// Clauses in each definition.
     count: usize,
     /// The variable heading each group of the incoming definition's clauses.
-    incoming_heads: SmallVec<[usize; MAX_HEADS]>,
+    incoming_heads: SmallVec<[usize; 4]>,
     /// The address of the constant heading each group of the stored
     /// definition's clauses.
-    stored_heads: SmallVec<[usize; MAX_HEADS]>,
+    stored_heads: SmallVec<[usize; 4]>,
     /// Row by row, the bindings each pairing needs. Empty for clauses that
     /// cannot be paired: a pairing always binds the incoming clause's head.
-    /// [`BRANCHES`] for a pairing that can be made under more than one set
-    /// of bindings, which are then in `branches`.
-    table: SmallVec<[Grid; 16]>,
+    /// [`Self::branches`] for a pairing that can be made under more than
+    /// one set of bindings, which are then in `branches`.
+    table: SmallVec<[G; 16]>,
     /// `(cell, bindings)` for each way of making a pairing that has several.
     /// Only a meta clause with a symmetry between body literals that name
     /// the definition's own predicates gives a pairing more than one.
-    branches: SmallVec<[(u16, Grid); 4]>,
+    branches: SmallVec<[(u16, G); 4]>,
 }
 
-/// In a cell of [`Pairings::table`]: look in [`Pairings::branches`]. Not a
-/// set of bindings, which has at most [`MAX_HEADS`] bits.
-const BRANCHES: Grid = Grid::MAX;
+impl<G: BitTable> Pairings<G> {
+    /// In a cell of the table: look in `branches`. Not a set of bindings,
+    /// which has one cell a row at most.
+    fn branches() -> G {
+        G::full(G::CAPACITY)
+    }
 
-impl Pairings {
     /// Group the clauses of each definition by head and fill the table, or
     /// `None` if the definitions cannot unify whatever the pairing.
     fn new<S: PredDefLike + ?Sized, I: PredDefLike>(
@@ -324,7 +298,7 @@ impl Pairings {
             count,
             incoming_heads: SmallVec::new(),
             stored_heads: SmallVec::new(),
-            table: SmallVec::from_elem(0, count * count),
+            table: SmallVec::from_elem(G::empty(), count * count),
             branches: SmallVec::new(),
         };
 
@@ -355,8 +329,9 @@ impl Pairings {
             return None;
         }
         assert!(
-            pairings.incoming_heads.len() <= MAX_HEADS && count <= u32::BITS as usize,
-            "a predicate definition of more than {MAX_HEADS} predicates or {} clauses",
+            pairings.incoming_heads.len() <= G::SIDE && count <= u32::BITS as usize,
+            "a predicate definition of more than {} predicates or {} clauses",
+            G::SIDE,
             u32::BITS
         );
 
@@ -367,7 +342,7 @@ impl Pairings {
                     continue;
                 }
                 // The clause as written, then each reordering of its body.
-                let mut ways: SmallVec<[Grid; 2]> = SmallVec::new();
+                let mut ways: SmallVec<[G; 2]> = SmallVec::new();
                 ways.extend(pairings.pair(held, &subs, None, heap));
                 for symmetry in symmetries(predicate_table, clause.clause_idx()) {
                     if let Some(needed) = pairings.pair(held, &subs, Some(symmetry), heap) {
@@ -381,7 +356,7 @@ impl Pairings {
                     [] => {}
                     [needed] => pairings.table[cell] = needed,
                     _ => {
-                        pairings.table[cell] = BRANCHES;
+                        pairings.table[cell] = Self::branches();
                         pairings
                             .branches
                             .extend(ways.into_iter().map(|needed| (cell as u16, needed)));
@@ -409,9 +384,9 @@ impl Pairings {
         incoming: &[VarReg],
         symmetry: Option<&[u8]>,
         heap: &QueryHeap,
-    ) -> Option<Grid> {
+    ) -> Option<G> {
         debug_assert!(symmetry.is_none_or(|symmetry| symmetry.len() == incoming.len()));
-        let mut needed: Grid = 0;
+        let mut needed = G::empty();
         for (slot, held) in stored.subs().enumerate() {
             let sub = match symmetry {
                 Some(symmetry) => incoming[symmetry[slot] as usize],
@@ -427,7 +402,7 @@ impl Pairings {
                         .iter()
                         .position(|&head| head == var_id)?;
                     let j = self.stored_group(held, heap)?;
-                    needed = with_binding(needed, i, j)?;
+                    needed = needed.with_cell(i, j)?;
                 }
                 _ => return None,
             }
@@ -438,18 +413,18 @@ impl Pairings {
     /// Give incoming clause `row`, and each after it, a stored clause not
     /// in `taken` whose bindings fit with those `chosen`. Returns the
     /// bindings chosen once every clause has one.
-    fn assign(&self, row: usize, taken: u32, chosen: Grid) -> Option<Grid> {
+    fn assign(&self, row: usize, taken: u32, chosen: G) -> Option<G> {
         if row == self.count {
             return Some(chosen);
         }
         for column in 0..self.count {
             let cell = row * self.count + column;
             let needed = self.table[cell];
-            if needed == 0 || taken & (1 << column) != 0 {
+            if needed.is_empty() || taken & (1 << column) != 0 {
                 continue;
             }
             let taken = taken | 1 << column;
-            let assigned = if needed == BRANCHES {
+            let assigned = if needed == Self::branches() {
                 self.branches
                     .iter()
                     .filter(|(branch, _)| *branch as usize == cell)
@@ -466,9 +441,35 @@ impl Pairings {
 
     /// Add the bindings `needed` by the pairing made for `row` to those
     /// `chosen`, and go on to the rows after it.
-    fn assign_with(&self, row: usize, taken: u32, chosen: Grid, needed: Grid) -> Option<Grid> {
-        self.assign(row + 1, taken, with_bindings(chosen, needed)?)
+    fn assign_with(&self, row: usize, taken: u32, chosen: G, needed: G) -> Option<G> {
+        self.assign(row + 1, taken, chosen.joined(&needed)?)
     }
+}
+
+/// Find the head bindings under which `incoming` is `stored`, as a `G`, and
+/// make them. See [`PredDefLike::unify`].
+fn bind_heads<G, S, I>(
+    stored: &S,
+    incoming: &I,
+    predicate_table: &PredicateTable,
+    heap: &mut QueryHeap,
+) -> bool
+where
+    G: BitTable,
+    S: PredDefLike + ?Sized,
+    I: PredDefLike,
+{
+    let Some(pairings) = Pairings::<G>::new(stored, incoming, predicate_table, heap) else {
+        return false;
+    };
+    let Some(chosen) = pairings.assign(0, 0, G::empty()) else {
+        return false;
+    };
+    for (i, &var_id) in pairings.incoming_heads.iter().enumerate() {
+        let j = chosen.column_in(i).expect("every head is bound");
+        heap.bind(var_id, Addr(pairings.stored_heads[j]));
+    }
+    true
 }
 
 /// A predicate definition: clauses sorted by meta clause id.
@@ -512,18 +513,13 @@ pub(super) trait PredDefLike {
         if self.signature_cmp(other) != Equal {
             return false;
         }
-        let Some(pairings) = Pairings::new(self, other, predicate_table, heap) else {
-            return false;
-        };
-        let Some(chosen) = pairings.assign(0, 0, 0) else {
-            return false;
-        };
-        for (i, &var_id) in pairings.incoming_heads.iter().enumerate() {
-            let row = (chosen >> (i * MAX_HEADS)) & 0xFF;
-            let j = row.trailing_zeros() as usize;
-            heap.bind(var_id, Addr(pairings.stored_heads[j]));
+        // A definition has no more predicates than clauses, so the clause
+        // count picks the narrowest table that holds its bindings.
+        match self.clause_count() {
+            0..=4 => bind_heads::<u16, _, _>(self, other, predicate_table, heap),
+            5..=8 => bind_heads::<[u8; 8], _, _>(self, other, predicate_table, heap),
+            _ => bind_heads::<[u16; 16], _, _>(self, other, predicate_table, heap),
         }
-        true
     }
 
     /// Whether two ground definitions hold the same clauses, in any order.
