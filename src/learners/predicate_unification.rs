@@ -233,6 +233,182 @@ impl PredDef {
     }
 }
 
+/// What a substitution currently stands for: an address, or a variable that
+/// is still unbound.
+fn resolve(var_reg: VarReg, heap: &QueryHeap) -> VarBind {
+    if var_reg.var() {
+        heap.var_deref(var_reg.value())
+    } else {
+        Addr(var_reg.value())
+    }
+}
+
+/// Most predicates one definition can define for [`PredDefLike::unify`]:
+/// the side of a [`Grid`].
+const MAX_HEADS: usize = 8;
+
+/// A set of head bindings. Bit `(i, j)`, at `i * MAX_HEADS + j`, says that
+/// the variable heading group `i` of the incoming definition's clauses is
+/// the constant heading group `j` of the stored definition's. A grid never
+/// has two bits in one row or one column: a predicate is one predicate.
+type Grid = u64;
+
+/// `grid` with `(i, j)` set, or `None` if that gives a row or column two
+/// bits.
+fn with_binding(grid: Grid, i: usize, j: usize) -> Option<Grid> {
+    let bit = 1 << (i * MAX_HEADS + j);
+    let row = 0xFF << (i * MAX_HEADS);
+    let column = 0x0101_0101_0101_0101 << j;
+    (grid & (row | column) & !bit == 0).then_some(grid | bit)
+}
+
+/// The bindings of both grids, or `None` if together they give a row or
+/// column two bits.
+fn with_bindings(grid: Grid, mut more: Grid) -> Option<Grid> {
+    let mut grid = grid;
+    while more != 0 {
+        let index = more.trailing_zeros() as usize;
+        grid = with_binding(grid, index / MAX_HEADS, index % MAX_HEADS)?;
+        more &= more - 1;
+    }
+    Some(grid)
+}
+
+/// What [`PredDefLike::unify`] works from: the predicates each definition
+/// defines, and for each clause of the incoming definition (row) and of
+/// the stored one (column), the head bindings that make the two the same
+/// clause.
+struct Pairings {
+    /// Clauses in each definition.
+    count: usize,
+    /// The variable heading each group of the incoming definition's clauses.
+    incoming_heads: SmallVec<[usize; MAX_HEADS]>,
+    /// The address of the constant heading each group of the stored
+    /// definition's clauses.
+    stored_heads: SmallVec<[usize; MAX_HEADS]>,
+    /// Row by row, the bindings each pairing needs. Empty for clauses that
+    /// cannot be paired: a pairing always binds the incoming clause's head.
+    table: SmallVec<[Grid; 16]>,
+}
+
+impl Pairings {
+    /// Group the clauses of each definition by head and fill the table, or
+    /// `None` if the definitions cannot unify whatever the pairing.
+    fn new<S: PredDefLike + ?Sized, I: PredDefLike>(
+        stored: &S,
+        incoming: &I,
+        heap: &QueryHeap,
+    ) -> Option<Self> {
+        let count = stored.clause_count();
+        let mut pairings = Pairings {
+            count,
+            incoming_heads: SmallVec::new(),
+            stored_heads: SmallVec::new(),
+            table: SmallVec::from_elem(0, count * count),
+        };
+
+        for clause in incoming.clauses() {
+            // A head already bound is not a predicate this definition
+            // introduces, which insertion order rules out.
+            let Some(VarId(var_id)) = clause.subs().next().map(|head| resolve(head, heap)) else {
+                debug_assert!(
+                    false,
+                    "an incoming definition's head predicates are unbound"
+                );
+                return None;
+            };
+            if !pairings.incoming_heads.contains(&var_id) {
+                pairings.incoming_heads.push(var_id);
+            }
+        }
+        for clause in stored.clauses() {
+            let Some(Addr(addr)) = clause.subs().next().map(|head| resolve(head, heap)) else {
+                return None;
+            };
+            if pairings.stored_group(addr, heap).is_none() {
+                pairings.stored_heads.push(addr);
+            }
+        }
+        // Each predicate of one is a predicate of the other.
+        if pairings.incoming_heads.len() != pairings.stored_heads.len() {
+            return None;
+        }
+        assert!(
+            pairings.incoming_heads.len() <= MAX_HEADS && count <= u32::BITS as usize,
+            "a predicate definition of more than {MAX_HEADS} predicates or {} clauses",
+            u32::BITS
+        );
+
+        for (row, clause) in incoming.clauses().enumerate() {
+            for (column, held) in stored.clauses().enumerate() {
+                if held.clause_idx() == clause.clause_idx() {
+                    pairings.table[row * count + column] =
+                        pairings.pair(held, clause, heap).unwrap_or(0);
+                }
+            }
+        }
+        Some(pairings)
+    }
+
+    /// The group of the stored definition's clauses headed by the constant
+    /// at `addr`.
+    fn stored_group(&self, addr: usize, heap: &QueryHeap) -> Option<usize> {
+        self.stored_heads
+            .iter()
+            .position(|&head| heap.term_equal(head, addr))
+    }
+
+    /// The bindings under which `incoming` is the clause `stored`, or
+    /// `None` if it cannot be.
+    fn pair<S, I>(&self, stored: &S, incoming: &I, heap: &QueryHeap) -> Option<Grid>
+    where
+        S: MetaSubTrait + ?Sized,
+        I: MetaSubTrait + ?Sized,
+    {
+        let mut needed: Grid = 0;
+        for (held, sub) in stored.subs().zip(incoming.subs()) {
+            match (resolve(held, heap), resolve(sub, heap)) {
+                (Addr(held), Addr(addr)) if heap.term_equal(held, addr) => {}
+                // A variable is one of the incoming definition's heads, so
+                // it can only be one of the stored definition's.
+                (Addr(held), VarId(var_id)) => {
+                    let i = self
+                        .incoming_heads
+                        .iter()
+                        .position(|&head| head == var_id)?;
+                    let j = self.stored_group(held, heap)?;
+                    needed = with_binding(needed, i, j)?;
+                }
+                _ => return None,
+            }
+        }
+        Some(needed)
+    }
+
+    /// Give incoming clause `row`, and each after it, a stored clause not
+    /// in `taken` whose bindings fit with those `chosen`. Returns the
+    /// bindings chosen once every clause has one.
+    fn assign(&self, row: usize, taken: u32, chosen: Grid) -> Option<Grid> {
+        if row == self.count {
+            return Some(chosen);
+        }
+        for column in 0..self.count {
+            let needed = self.table[row * self.count + column];
+            if needed == 0 || taken & (1 << column) != 0 {
+                continue;
+            }
+            let Some(chosen) = with_bindings(chosen, needed) else {
+                continue;
+            };
+            let assigned = self.assign(row + 1, taken | 1 << column, chosen);
+            if assigned.is_some() {
+                return assigned;
+            }
+        }
+        None
+    }
+}
+
 /// A predicate definition: clauses sorted by meta clause id.
 ///
 /// Implemented by the owned [`PredDef`] a worker sends and by the
@@ -252,57 +428,60 @@ pub(super) trait PredDefLike {
     /// Attempt to unify two clause definitions
     /// Self should be constant
     /// will update variable bindings on heap effecting other variable clause defintions waiting to unify
+    ///
+    /// The clauses of each definition are grouped by the predicate they
+    /// define, and every clause of `other` is compared once with every
+    /// clause of `self` from the same meta clause, giving a table of the
+    /// head bindings each pairing needs. The definitions unify if each
+    /// clause of `other` can be given a clause of `self` of its own, with
+    /// the bindings used pairing each predicate of one with one predicate
+    /// of the other.
     fn unify<O: PredDefLike>(&self, other: &O, heap: &mut QueryHeap) -> bool {
         // TODO consider if different meta_rules might result in the same clause
         if self.signature_cmp(other) != Equal {
             return false;
         }
-        let mut stack: Vec<(usize, Vec<usize>)> = Vec::new(); // (last matched index, bindings)
-        let mut unified = vec![false; self.clause_count()].into_boxed_slice();
-        let mut i = 0;
-        'outer: while i < other.clause_count() {
-            // Fresh visit to this position: search from the start. A revisit
-            // (backtrack) undoes the previous match at this position and
-            // resumes the search just after it.
-            let start = if i == stack.len() {
-                stack.push((0, Vec::new()));
-                0
-            } else {
-                let (last_j, bindings) = &stack[i];
-                unified[*last_j] = false;
-                heap.unbind(bindings);
-                last_j + 1
-            };
+        let Some(pairings) = Pairings::new(self, other, heap) else {
+            return false;
+        };
+        let Some(chosen) = pairings.assign(0, 0, 0) else {
+            return false;
+        };
+        for (i, &var_id) in pairings.incoming_heads.iter().enumerate() {
+            let row = (chosen >> (i * MAX_HEADS)) & 0xFF;
+            let j = row.trailing_zeros() as usize;
+            heap.bind(var_id, Addr(pairings.stored_heads[j]));
+        }
+        true
+    }
 
-            //Attempt to find clause to unify with
-            // Clauses are sorted by meta clause id, so skip the lower ids
-            // and stop at the first higher one.
-            let clause_idx = other.clause(i).clause_idx();
-            for j in start..self.clause_count() {
-                match self.clause(j).clause_idx().cmp(&clause_idx) {
-                    Less => continue,
-                    Greater => break,
-                    Equal => {}
-                }
-                if unified[j] {
+    /// Whether two ground definitions hold the same clauses, in any order.
+    #[cfg(test)]
+    fn same_clauses<O: PredDefLike>(&self, other: &O, heap: &QueryHeap) -> bool {
+        if self.signature_cmp(other) != Equal {
+            return false;
+        }
+        // Equality of ground clauses is an equivalence, so taking the first
+        // unused equal clause never rules out a later pairing.
+        let mut used = vec![false; self.clause_count()];
+        'clauses: for clause in other.clauses() {
+            for (j, stored) in self.clauses().enumerate() {
+                if used[j] || stored.clause_idx() != clause.clause_idx() {
                     continue;
                 }
-                if let Some(binding) = self.clause(j).unify(other.clause(i), heap) {
-                    unified[j] = true;
-                    stack[i] = (j, binding);
-                    i += 1;
-                    continue 'outer;
+                let equal = stored.subs().zip(clause.subs()).all(|(x, y)| {
+                    match (resolve(x, heap), resolve(y, heap)) {
+                        (Addr(x), Addr(y)) => heap.term_equal(x, y),
+                        _ => false,
+                    }
+                });
+                if equal {
+                    used[j] = true;
+                    continue 'clauses;
                 }
             }
-
-            if i == 0 {
-                return false;
-            } else {
-                stack.pop();
-                i -= 1;
-            }
+            return false;
         }
-
         true
     }
 
@@ -900,8 +1079,8 @@ mod tests {
         for i in 0..pdt.len() {
             for j in (i + 1)..pdt.len() {
                 assert!(
-                    !pdt.get(i).unify(&pdt.get(j), heap),
-                    "table entries {i} and {j} unify, so one of them is a duplicate"
+                    !pdt.get(i).same_clauses(&pdt.get(j), heap),
+                    "table entries {i} and {j} are the same, so one of them is a duplicate"
                 );
             }
         }
@@ -1698,5 +1877,52 @@ mod tests {
             panic!()
         };
         assert_eq!(heap[addr1], heap[addr2]);
+    }
+
+    /// Each predicate of one definition is one predicate of the other, so
+    /// a mutually recursive pair does not merge into a definition of one
+    /// predicate, even where giving both variables its constant would make
+    /// the clauses the same.
+    #[test]
+    fn a_mutual_pair_is_not_one_predicate() {
+        let mut prog_heap = ProgramHeap::new();
+        let meta0 = _build_clause(&mut prog_heap, "P(X):-Q(X),{P,Q}.");
+        let meta1 = _build_clause(&mut prog_heap, "P(X):-Q(X),R(X),[P,Q,R].");
+        let meta_rules = [(&meta0, 1), (&meta1, 1)];
+        let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
+
+        let mut heap = QueryHeap::new(&prog_heap, None);
+        let [p, x, y] = get_const_ids(&prog_heap, ["p", "x", "y"]);
+        let [p, x, y] = [p, x, y].map(|con_id| heap.heap_push((Con, con_id)));
+
+        // c:-c,x.  c:-c,y.
+        let mut single = build_hypothesis(
+            meta_rules,
+            [
+                (0, &[Addr(p), VarId(0)] as &[VarBind]),
+                (1, &[VarId(0), VarId(0), Addr(x)]),
+                (1, &[VarId(0), VarId(0), Addr(y)]),
+            ],
+            &mut heap,
+        );
+        // p1:-p2,x.  p2:-p1,y.
+        let mut pair = build_hypothesis(
+            meta_rules,
+            [
+                (0, &[Addr(p), VarId(1)] as &[VarBind]),
+                (1, &[VarId(1), VarId(2), Addr(x)]),
+                (1, &[VarId(2), VarId(1), Addr(y)]),
+            ],
+            &mut heap,
+        );
+
+        let mut pdt = PredDefTable::default();
+        pdt.extract_pred_defs_from_h(&mut single.meta_subs, &table, &mut heap);
+        pdt.extract_pred_defs_from_h(&mut pair.meta_subs, &table, &mut heap);
+
+        assert_eq!(pdt.len(), 2);
+        assert_ne!(heap.var_deref(1), heap.var_deref(0));
+        assert_ne!(heap.var_deref(2), heap.var_deref(0));
+        assert_ne!(heap.var_deref(1), heap.var_deref(2));
     }
 }
