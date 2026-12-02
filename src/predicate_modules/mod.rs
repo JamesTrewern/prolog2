@@ -51,6 +51,8 @@ use crate::{
 };
 use smallvec::SmallVec;
 
+pub(crate) type FnChoice = Vec<(usize, VarBind)>;
+
 /// Return type for predicate functions.
 ///
 /// A predicate either succeeds ([`PredReturn::True`]), fails ([`PredReturn::False`]),
@@ -82,7 +84,7 @@ pub enum PredReturn {
     /// Each element is a `(bindings, sub_goals)` pair, identical in meaning to
     /// [`Success`](PredReturn::Success). The engine stores these alternatives and
     /// pops one per attempt, undoing bindings on backtrack just like clause choices.
-    Choices(Vec<(Vec<(usize, VarBind)>, Vec<usize>)>),
+    Choices(Vec<(FnChoice, Vec<usize>)>),
 }
 
 impl From<bool> for PredReturn {

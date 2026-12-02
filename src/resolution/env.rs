@@ -10,9 +10,9 @@ use crate::{
         ArgRegs, Heap, HeapPoint, QueryHeap, SymbolDB, Tag,
         VarBind::{self, Addr, VarId},
     },
-    predicate_modules::{PredReturn, PredicateFunction},
+    predicate_modules::{FnChoice, PredReturn, PredicateFunction},
     program::{
-        Constraints, HypothesisTrait, {BitFlag64, Clause, MAX_ARG}, {PredicateRef, PredicateTable},
+        BitFlag64, Clause, Constraints, HypothesisTrait, PredicateRef, PredicateTable, MAX_ARG,
     },
     resolution::{
         build::{build, re_build_bound_arg_terms},
@@ -45,7 +45,7 @@ pub(crate) enum Strategy<'a> {
         function: PredicateFunction,
         /// Alternative results to try on backtracking. Each entry is a
         /// `(bindings, sub_goals)` pair, popped one at a time.
-        alternatives: Vec<(Vec<(usize, VarBind)>, Vec<usize>)>,
+        alternatives: Vec<(FnChoice, Vec<usize>)>,
         /// Whether the predicate function has been called yet.
         called: bool,
     },
