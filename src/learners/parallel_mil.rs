@@ -593,9 +593,9 @@ mod extraction_tests {
     #[test]
     fn clone_var_reg_reuses_ref_map_for_repeated_unbound_variable() {
         let prog = test_prog();
-        let mut proof_heap = QueryHeap::new(&prog, None);
+        let mut proof_heap = QueryHeap::new(prog, None);
         let v = proof_heap.new_var(VarReg::UNBOUND);
-        let mut dst = QueryHeap::detached(&prog);
+        let mut dst = QueryHeap::detached(prog);
         let mut ref_map = HashMap::new();
 
         let first = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut ref_map);
@@ -614,11 +614,11 @@ mod extraction_tests {
     #[test]
     fn clone_var_reg_clones_a_direct_address_binding() {
         let prog = test_prog();
-        let mut proof_heap = QueryHeap::new(&prog, None);
+        let mut proof_heap = QueryHeap::new(prog, None);
         let sym = prog.symbols().set_const("q");
         let addr_q = proof_heap.heap_push((Con, sym));
 
-        let mut dst = QueryHeap::detached(&prog);
+        let mut dst = QueryHeap::detached(prog);
         let mut ref_map = HashMap::new();
 
         let cloned = clone_var_reg(
@@ -638,13 +638,13 @@ mod extraction_tests {
         // Simulates a MetaSub recorded while an arg register was still an
         // unbound variable, with the proof later binding that variable to an
         // address before extraction runs.
-        let mut proof_heap = QueryHeap::new(&prog, None);
+        let mut proof_heap = QueryHeap::new(prog, None);
         let sym = prog.symbols().set_const("p");
         let addr_p = proof_heap.heap_push((Con, sym));
         let v = proof_heap.new_var(VarReg::UNBOUND);
         proof_heap.bind(v, Addr(addr_p));
 
-        let mut dst = QueryHeap::detached(&prog);
+        let mut dst = QueryHeap::detached(prog);
         let mut ref_map = HashMap::new();
 
         let cloned = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut ref_map);
@@ -659,7 +659,7 @@ mod extraction_tests {
     #[test]
     fn clone_meta_sub_preserves_clause_idx_and_translates_subs() {
         let prog = test_prog();
-        let mut proof_heap = QueryHeap::new(&prog, None);
+        let mut proof_heap = QueryHeap::new(prog, None);
         let v1 = proof_heap.new_var(VarReg::UNBOUND);
         let v2 = proof_heap.new_var(VarReg::UNBOUND);
         let meta_sub = MetaSub {
@@ -667,7 +667,7 @@ mod extraction_tests {
             subs: smallvec![VarReg::from_var(v1), VarReg::from_var(v2)],
         };
 
-        let mut dst = QueryHeap::detached(&prog);
+        let mut dst = QueryHeap::detached(prog);
         let mut ref_map = HashMap::new();
         let cloned = clone_meta_sub(&mut dst, &proof_heap, &meta_sub, &mut ref_map);
 
@@ -817,7 +817,6 @@ mod merge_tests {
 
     /// A fresh, 0-indexed thread-local heap to build a test's clauses and
     /// predicate definitions against.
-
     fn thread_heap() -> QueryHeap<'static> {
         QueryHeap::new(test_prog(), None)
     }
@@ -850,7 +849,7 @@ mod merge_tests {
 
         assert_eq!(pdt.len(), 1);
         assert_eq!(
-            pdt.get(0).get(0).subs().nth(0).unwrap(),
+            pdt.get(0).get(0).subs().next().unwrap(),
             VarReg::from_addr(0)
         );
     }
@@ -890,7 +889,7 @@ mod merge_tests {
             .get(0)
             .get(0)
             .subs()
-            .nth(0)
+            .next()
             .unwrap()
             .get_bind()
             .and_then(|b| if let Addr(a) = b { Some((a, ())) } else { None })
@@ -899,7 +898,7 @@ mod merge_tests {
             .get(1)
             .get(0)
             .subs()
-            .nth(0)
+            .next()
             .unwrap()
             .get_bind()
             .and_then(|b| if let Addr(a) = b { Some((a, ())) } else { None })
@@ -932,12 +931,12 @@ mod merge_tests {
             "different constants are different hypotheses"
         );
         assert_eq!(
-            hypotheses.get(0).get(0).subs().nth(0).unwrap(),
+            hypotheses.get(0).get(0).subs().next().unwrap(),
             VarReg::from_addr(0),
             "first message is not shifted"
         );
         assert_eq!(
-            hypotheses.get(1).get(0).subs().nth(0).unwrap(),
+            hypotheses.get(1).get(0).subs().next().unwrap(),
             VarReg::from_addr(1),
             "second message's substitution should be shifted past the first message's cells"
         );
@@ -991,8 +990,8 @@ mod merge_tests {
         assert_eq!(cells, vec![(Con, sym_p)]);
         assert_eq!(hypotheses.len(), 2);
         assert_eq!(
-            hypotheses.get(0).get(0).subs().nth(0).unwrap(),
-            hypotheses.get(1).get(0).subs().nth(0).unwrap()
+            hypotheses.get(0).get(0).subs().next().unwrap(),
+            hypotheses.get(1).get(0).subs().next().unwrap()
         );
     }
 
@@ -1030,7 +1029,7 @@ mod merge_tests {
         assert_eq!(cells, vec![(Comp, 2), (Con, sym_f), (Con, sym_a)]);
         assert_eq!(hypotheses.len(), 2);
         assert_eq!(
-            hypotheses.get(1).get(0).subs().nth(0).unwrap(),
+            hypotheses.get(1).get(0).subs().next().unwrap(),
             VarReg::from_addr(2),
             "`a` should reuse the argument cell of `f(a)`"
         );

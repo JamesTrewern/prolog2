@@ -175,7 +175,7 @@ pub trait Heap:
     fn _set_arg(&mut self, value: usize) -> usize {
         //If no address provided set addr to current heap len
         self.heap_push((Arg, value));
-        return self.heap_len() - 1;
+        self.heap_len() - 1
     }
 
     fn set_const(&mut self, id: usize) -> usize {
@@ -200,10 +200,8 @@ pub trait Heap:
         let mut walk = TermWalk::new(addr);
         let mut vars = Vec::new();
         while let Some((tag, value)) = walk.next_cell(self) {
-            if (!args && tag == Var) | (args && tag == Arg) {
-                if !vars.contains(&value) {
-                    vars.push(value);
-                }
+            if ((!args && tag == Var) || (args && tag == Arg)) && !vars.contains(&value) {
+                vars.push(value);
             }
         }
         vars
@@ -649,7 +647,7 @@ mod tests {
     #[test]
     fn var_deref() {
         let prog = test_prog();
-        let mut heap = QueryHeap::new(&prog, None);
+        let mut heap = QueryHeap::new(prog, None);
         heap.var_regs.extend_from_slice(&[
             VarId(1).into(),
             VarId(2).into(),
@@ -673,7 +671,7 @@ mod tests {
         let f = prog.symbols().set_const("f");
         let a = prog.symbols().set_const("a");
 
-        let mut heap = QueryHeap::new(&prog, None);
+        let mut heap = QueryHeap::new(prog, None);
         heap.var_regs.extend_from_slice(&[
             VarId(1).into(),
             VarId(2).into(),
@@ -728,8 +726,8 @@ mod tests {
         let p = prog.symbols().set_const("p");
 
         //Test simple
-        let mut heap = QueryHeap::new(&prog, None);
-        let mut other = QueryHeap::new(&prog, None);
+        let mut heap = QueryHeap::new(prog, None);
+        let mut other = QueryHeap::new(prog, None);
         other.cells = vec![(Comp, 3), (Con, f), (Con, a), (Arg, 0)];
         heap.clone_term_from_other(&other, 0, &mut HashMap::new());
         assert_eq!(&heap.cells, &[(Comp, 3), (Con, f), (Con, a), (Arg, 0),]);
@@ -834,7 +832,7 @@ mod tests {
         let f = prog.symbols().set_const("f");
         let a = prog.symbols().set_const("a");
 
-        let mut heap = QueryHeap::new(&prog, None);
+        let mut heap = QueryHeap::new(prog, None);
 
         //p(a)
         heap.cells = vec![(Comp, 2), (Con, p), (Con, a)];

@@ -919,7 +919,7 @@ pub(super) fn report_positive<B: ExampleSet>(
 
     // The noisy positive and its minimal negative set.
     report.list(
-        &format!(
+        format!(
             "Noisy positive (entailed by {})",
             hypotheses(positive.covering)
         ),
@@ -927,7 +927,7 @@ pub(super) fn report_positive<B: ExampleSet>(
     );
     if positive.shared_is_minimal() {
         report.list(
-            &format!(
+            format!(
                 "Minimal negatives (entailed alone by {})",
                 hypotheses(positive.smallest[0].1)
             ),
@@ -943,7 +943,7 @@ pub(super) fn report_positive<B: ExampleSet>(
         }
         for &(set, count) in &positive.smallest {
             report.list(
-                &format!(
+                format!(
                     "Smallest negative set (entailed alone by {})",
                     hypotheses(count)
                 ),
@@ -1054,7 +1054,7 @@ pub(super) fn report_positive<B: ExampleSet>(
 
         let (others, without) = (pair.others, pair.without_coverage);
         report.list(
-            &format!("Nearest hypothesis without it, {bound}"),
+            format!("Nearest hypothesis without it, {bound}"),
             clauses(&mut heap, pair.without),
         );
         report.list(
@@ -1110,7 +1110,7 @@ pub(super) fn report_positive<B: ExampleSet>(
             .as_slice()
             .clause_strings(&mut heap, ctx.predicate_table);
         report.list(
-            &format!(
+            format!(
                 "{heading} ({} sub {})",
                 group.len(),
                 if group.len() == 1 {

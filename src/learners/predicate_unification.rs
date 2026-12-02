@@ -1169,9 +1169,9 @@ mod tests {
         for (meta_idx, bindings) in meta_binds {
             let (meta_rule, reg_offset) = meta_rules[meta_idx];
             let bindings: Box<[(usize, VarBind)]> = bindings
-                .into_iter()
+                .iter()
                 .enumerate()
-                .map(|(i, bind)| (i + reg_offset, bind.clone()))
+                .map(|(i, bind)| (i + reg_offset, *bind))
                 .collect();
             let (_, arg_regs) = instantiate_meta_rule(heap, meta_rule, &bindings);
             // The rule's id for now: the table is built after the
@@ -1565,7 +1565,7 @@ mod tests {
         // coined for Var_1's head.
         let var_0_def = pdt
             .iter()
-            .find(|def| matches!(def.get(0).subs().nth(0).unwrap().get_bind(), Some(Addr(a)) if heap[a] == heap[var0]))
+            .find(|def| matches!(def.get(0).subs().next().unwrap().get_bind(), Some(Addr(a)) if heap[a] == heap[var0]))
             .expect("Var_0 should have a definition in the table");
         let Some(Addr(body)) = var_0_def.get(0).subs().nth(1).unwrap().get_bind() else {
             panic!("the body predicate should be ground");

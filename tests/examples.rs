@@ -316,7 +316,7 @@ fn map() {
         .query_session("map([1,2,3],[2,4,6],double).")
         .unwrap()
         .collect();
-    assert!(solutions.len() > 0, "Expected at least one solution");
+    assert!(!solutions.is_empty(), "Expected at least one solution");
     // Bind Double
     let solutions: Vec<Solution> = app
         .query_session("map([1,2,3],[2,4,6],X).")

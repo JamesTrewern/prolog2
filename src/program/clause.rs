@@ -234,7 +234,7 @@ impl Clause {
         if let Some(meta_data) = &self.meta_data {
             Ok(arg_id >= meta_data.meta_var_threshold)
         } else {
-            return Err("Clause is not a meta clause");
+            Err("Clause is not a meta clause")
         }
     }
 

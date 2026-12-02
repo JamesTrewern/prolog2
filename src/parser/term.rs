@@ -113,10 +113,8 @@ impl Term {
                     term.extract_vars(vars);
                 }
             }
-            Variable(symbol) => {
-                if !vars.contains(symbol) {
-                    vars.push(symbol.clone());
-                }
+            Variable(symbol) if !vars.contains(symbol) => {
+                vars.push(symbol.clone());
             }
             _ => (),
         }

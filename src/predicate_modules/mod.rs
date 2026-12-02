@@ -103,7 +103,7 @@ impl<const N: usize> From<[usize; N]> for PredReturn {
 
 impl From<&[usize]> for PredReturn {
     fn from(value: &[usize]) -> Self {
-        PredReturn::Success(SmallVec::from_slice(&value), vec![])
+        PredReturn::Success(SmallVec::from_slice(value), vec![])
     }
 }
 

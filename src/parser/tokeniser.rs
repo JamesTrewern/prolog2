@@ -144,7 +144,7 @@ fn walk_multi_line_comment(
         if characters[i] == '\n' {
             newlines += 1
         }
-        if &characters[i..i + 2] == ['*', '/'] {
+        if characters[i..i + 2] == ['*', '/'] {
             return Ok((i + 2, newlines));
         }
         i += 1;
@@ -206,11 +206,11 @@ fn form_known_symbols(tokens: &mut Vec<String>) {
     while i < tokens.len() - 1 {
         if DELIMINATORS.contains(&tokens[i].chars().next().unwrap()) {
             for &symbol in KNOWN_SYMBOLS {
-                if symbol.len() <= tokens.len() - i {
-                    if symbol == tokens[i..i + symbol.len()].concat() {
-                        tokens.drain(i..i + symbol.len());
-                        tokens.insert(i, symbol.into());
-                    }
+                if symbol.len() <= tokens.len() - i
+                    && symbol == tokens[i..i + symbol.len()].concat()
+                {
+                    tokens.drain(i..i + symbol.len());
+                    tokens.insert(i, symbol.into());
                 }
             }
         }
@@ -218,7 +218,7 @@ fn form_known_symbols(tokens: &mut Vec<String>) {
     }
 }
 
-pub(crate) fn tokenise<'a>(text: impl AsRef<str>) -> Result<Vec<String>, ParserError> {
+pub(crate) fn tokenise(text: impl AsRef<str>) -> Result<Vec<String>, ParserError> {
     let text = text.as_ref();
     let mut tokens = Vec::<String>::new();
     let mut last_i = 0;
@@ -272,7 +272,7 @@ pub(crate) fn tokenise<'a>(text: impl AsRef<str>) -> Result<Vec<String>, ParserE
         }
     }
     tokens.push(characters[last_i..].iter().collect());
-    tokens.retain(|token| "" != *token);
+    tokens.retain(|token| !token.is_empty());
     form_known_symbols(&mut tokens);
     join_decimal_nums(&mut tokens);
     form_negative_nums(&mut tokens);

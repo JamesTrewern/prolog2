@@ -364,8 +364,10 @@ pub struct TestWrapper {
 #[cfg(test)]
 impl TestWrapper {
     pub fn new(modules: &[PredicateModule]) -> Self {
-        let mut config = ResolutionConfig::default();
-        config.debug = true;
+        let config = ResolutionConfig {
+            debug: true,
+            ..Default::default()
+        };
         TestWrapper {
             app: modules.iter().fold(
                 App::new().resolution(|_| config),
@@ -375,9 +377,9 @@ impl TestWrapper {
     }
 
     pub fn query_result(&self, query: &str) -> Vec<String> {
-        let mut session = self.app.query_session(query).unwrap();
+        let session = self.app.query_session(query).unwrap();
         let mut results = Vec::new();
-        while let Some(solution) = session.next() {
+        for solution in session {
             for (_var, val) in &solution.bindings {
                 results.push(val.clone());
             }
@@ -391,9 +393,9 @@ impl TestWrapper {
     }
 
     pub fn all_bindings(&self, query: &str, var: &str) -> Vec<String> {
-        let mut session = self.app.query_session(query).unwrap();
+        let session = self.app.query_session(query).unwrap();
         let mut results = Vec::new();
-        while let Some(solution) = session.next() {
+        for solution in session {
             for (v, val) in &solution.bindings {
                 if v.as_ref() == var {
                     results.push(val.clone());

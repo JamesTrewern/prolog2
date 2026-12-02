@@ -124,7 +124,7 @@ fn bind_ref_to_complex(
     complex_addr: usize,
     walk: &mut TermWalk,
 ) -> bool {
-    let Some(needs_rebuild) = occurs(heap, &substitution, var_id, walk.sub_walk(heap)) else {
+    let Some(needs_rebuild) = occurs(heap, substitution, var_id, walk.sub_walk(heap)) else {
         return false;
     };
     heap.bind(var_id, Addr(complex_addr));
@@ -1186,7 +1186,7 @@ mod tests {
     /// `(A,A,A)` vs `(X,[a,b,c],[a,b,c])`:
     ///   1. `A = X`             (arg_reg[0] = Var(0), X still unbound)
     ///   2. `A = [a,b,c]`       (`A` derefs to `X`, so `X` binds to the list and
-    ///                           arg_reg[0] must be updated to that address)
+    ///      arg_reg[0] must be updated to that address)
     ///   3. `A = [a,b,c]`       (`A` must now jump straight to the bound list)
     ///
     /// Step 3 is the interesting one: the walk has to follow the arg through the
@@ -3544,7 +3544,7 @@ mod tests {
     /// The arg is threaded through every kind of target in one call:
     ///   1. `A = X`      — arg register holds `Var(0)`.
     ///   2. `A = [a]`    — `A` derefs to `X`, so `X` binds to the list and
-    ///                     `update_arg_regs` rewrites the arg to that address.
+    ///      `update_arg_regs` rewrites the arg to that address.
     ///   3. `f(A) = Y`   — `Y` binds to a term that still contains `(Arg, 0)`.
     ///
     /// Note the two bindings get different rebuild flags, in order.
@@ -3787,6 +3787,7 @@ mod tests {
     ///   - the final catch-all `_ => return None`,
     ///   - `(Set, Set) => return None`,
     ///   - both `bind_arg` arms.
+    ///
     /// Those leave the query variables bound to whatever they matched before
     /// the mismatch was found, which will corrupt the next clause attempt.
     ///

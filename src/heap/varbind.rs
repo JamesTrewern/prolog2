@@ -120,7 +120,7 @@ mod tests {
     fn bound() {
         let var_reg = VarReg(UNBOUND_VALUE);
         assert!(!var_reg.bound());
-        let var_reg = VarReg(0 | VAR_MASK);
+        let var_reg = VarReg(VAR_MASK);
         assert!(var_reg.bound());
         let var_reg = VarReg(0);
         assert!(var_reg.bound());
@@ -163,7 +163,7 @@ mod tests {
     fn bind() {
         let mut var_reg = VarReg::UNBOUND;
         var_reg.bind(VarId(0));
-        assert_eq!(var_reg.0, 0 | VAR_MASK);
+        assert_eq!(var_reg.0, VAR_MASK);
         assert!(var_reg.bound());
         assert!(var_reg.var());
         assert!(!var_reg.addr());

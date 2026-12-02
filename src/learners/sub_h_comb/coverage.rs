@@ -187,7 +187,7 @@ pub(super) fn build_profiles<B: BitFlag + Send>(
             // Throttled: one line per candidate would spend longer painting
             // the terminal than proving the examples.
             let done = profiled.fetch_add(1, Ordering::Relaxed) + 1;
-            if done % 256 == 0 || done == total as usize {
+            if done.is_multiple_of(256) || done == total as usize {
                 eprint!("\rCoverage: {done}/{total} {what} profiled  ");
                 let _ = io::stderr().flush();
             }

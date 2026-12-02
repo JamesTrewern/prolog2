@@ -310,8 +310,7 @@ mod packed_tests {
         super::reserve_slowly(&mut small, 1);
         assert!(small.capacity() >= 8, "a small Vec still doubles");
 
-        let mut large: Vec<u32> = Vec::with_capacity(1 << 20);
-        large.resize(1 << 20, 0);
+        let mut large: Vec<u32> = vec![0; 1 << 20];
         super::reserve_slowly(&mut large, 1);
         assert_eq!(large.capacity(), (1 << 20) + (1 << 17));
 

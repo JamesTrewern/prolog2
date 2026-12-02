@@ -100,7 +100,7 @@ fn infix_order(operator: &str) -> usize {
 }
 
 fn resolve_infix(term_stack: &mut Vec<Term>, op_stack: &mut Vec<String>, max_prescendence: usize) {
-    while let Some(p) = op_stack.last().map(|operator| infix_order(&operator)) {
+    while let Some(p) = op_stack.last().map(|operator| infix_order(operator)) {
         if p > max_prescendence {
             break;
         }
@@ -166,11 +166,9 @@ impl TokenStream {
                         Ok(List(head, tail))
                     }
                     "]" => Ok(List(head, Box::new(EmptyList))),
-                    token => {
-                        return Err(ParserError::UnexpectedToken {
-                            token: token.to_string(),
-                        })
-                    }
+                    token => Err(ParserError::UnexpectedToken {
+                        token: token.to_string(),
+                    }),
                 }
             }
             "[]" => {
@@ -281,7 +279,7 @@ impl TokenStream {
 
     pub(super) fn parse_clause(&mut self) -> Result<Option<TreeClause>, ParserError> {
         match self.peek() {
-            None => return Ok(None),
+            None => Ok(None),
             Some(_) => {
                 let mut literals = vec![self.parse_expression()?];
                 match self.next() {

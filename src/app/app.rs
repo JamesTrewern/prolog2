@@ -265,7 +265,7 @@ impl App {
             if path.metadata()?.is_dir() {
                 app = app.load_dir(path)?;
             } else {
-                app = app.load_file(&path)?;
+                app = app.load_file(path)?;
             }
         }
         app.add_body_predicates(config.body_predicates)
@@ -325,7 +325,7 @@ impl App {
     /// Returns [`Error::IO`] on filesystem errors or [`Error::Parser`] if any
     /// file contains a syntax error.
     pub fn load_dir(mut self, dir_path: &Path) -> Result<Self> {
-        let paths = fs::read_dir(&dir_path)?;
+        let paths = fs::read_dir(dir_path)?;
         for path_result in paths {
             let path = path_result?.path();
             if path.metadata()?.is_dir() {

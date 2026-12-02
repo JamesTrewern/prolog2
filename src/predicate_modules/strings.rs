@@ -345,7 +345,7 @@ pub fn atom_concat_pred(
     _: &PredicateTable,
     _: ResolutionConfig,
 ) -> PredReturn {
-    concat_impl(heap, goal, |h, s| push_const(h, s))
+    concat_impl(heap, goal, push_const)
 }
 
 /// `string_concat/3`: concatenate or split strings.
@@ -533,7 +533,7 @@ pub fn atom_chars_pred(
     _: &PredicateTable,
     _: ResolutionConfig,
 ) -> PredReturn {
-    chars_impl(heap, goal, |h, s| push_const(h, s))
+    chars_impl(heap, goal, push_const)
 }
 
 /// `string_chars/2`: convert between a string and a list of single-character constants.
@@ -619,7 +619,7 @@ pub fn atom_codes_pred(
     _: &PredicateTable,
     _: ResolutionConfig,
 ) -> PredReturn {
-    codes_impl(heap, goal, |h, s| push_const(h, s))
+    codes_impl(heap, goal, push_const)
 }
 
 /// `string_codes/2`: convert between a string and a list of Unicode code points.

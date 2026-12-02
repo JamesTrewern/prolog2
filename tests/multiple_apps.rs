@@ -15,9 +15,9 @@
 use prolog2::app::App;
 
 fn solutions(app: &App, query: &str) -> Vec<String> {
-    let mut session = app.query_session(query).unwrap();
+    let session = app.query_session(query).unwrap();
     let mut out = Vec::new();
-    while let Some(solution) = session.next() {
+    for solution in session {
         for (name, value) in &solution.bindings {
             out.push(format!("{name}={value}"));
         }
