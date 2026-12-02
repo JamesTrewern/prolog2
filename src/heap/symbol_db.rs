@@ -49,6 +49,12 @@ const KNOWN_SYMBOLS: &[&str] = &[
 /// Start of an invented symbol's name; its number follows.
 const INVENTED_PREFIX: &str = "pred_";
 
+#[derive(Default)]
+struct Consts {
+    symbols: Vec<Arc<str>>,
+    indexes: HashMap<Arc<str>, usize>,
+}
+
 /// Symbol table for one program.
 ///
 /// Maps between string representations and numeric IDs so the heap can work
@@ -65,7 +71,7 @@ const INVENTED_PREFIX: &str = "pred_";
 /// non-reentrant `RwLock`.
 pub struct SymbolDB {
     /// Interned constants, and a reverse index so interning is not a scan.
-    consts: RwLock<(Vec<Arc<str>>, HashMap<Arc<str>, usize>)>,
+    consts: RwLock<Consts>,
     strings: RwLock<Vec<Arc<str>>>,
     /// Id the next invented symbol takes, or 0 before the first is invented.
     ///
@@ -87,14 +93,14 @@ impl SymbolDB {
         let preloaded = KNOWN_SYMBOLS.iter().map(|&symbol| Arc::<str>::from(symbol));
 
         let mut symbols = Vec::new();
-        let mut index = HashMap::new();
+        let mut indexes = HashMap::new();
         for symbol in preloaded {
-            index.insert(symbol.clone(), symbols.len());
+            indexes.insert(symbol.clone(), symbols.len());
             symbols.push(symbol);
         }
 
         SymbolDB {
-            consts: RwLock::new((symbols, index)),
+            consts: RwLock::new(Consts { symbols, indexes }),
             strings: RwLock::new(Vec::new()),
             next_inv: AtomicUsize::new(0),
         }
@@ -103,12 +109,12 @@ impl SymbolDB {
     /// Intern a constant, returning its ID. Idempotent.
     pub fn set_const(&self, symbol: impl Into<Arc<str>>) -> usize {
         let symbol: Arc<str> = symbol.into();
-        if let Some(&id) = self.consts.read().unwrap().1.get(&symbol) {
+        if let Some(&id) = self.consts.read().unwrap().indexes.get(&symbol) {
             return id;
         }
-        let (symbols, index) = &mut *self.consts.write().unwrap();
+        let Consts { symbols, indexes } = &mut *self.consts.write().unwrap();
         // Re-check: another thread may have interned it between the two locks.
-        *index.entry(symbol.clone()).or_insert_with(|| {
+        *indexes.entry(symbol.clone()).or_insert_with(|| {
             debug_assert_eq!(
                 self.next_inv.load(Ordering::Relaxed),
                 0,
@@ -127,7 +133,7 @@ impl SymbolDB {
         let mut current = self.next_inv.load(Ordering::Relaxed);
         loop {
             let id = match current {
-                0 => self.consts.read().unwrap().0.len(),
+                0 => self.consts.read().unwrap().symbols.len(),
                 id => id,
             };
             match self.next_inv.compare_exchange_weak(
@@ -143,7 +149,7 @@ impl SymbolDB {
     }
 
     pub fn get_const(&self, id: usize) -> Arc<str> {
-        let symbols = &self.consts.read().unwrap().0;
+        let symbols = &self.consts.read().unwrap().symbols;
         match symbols.get(id) {
             Some(symbol) => symbol.clone(),
             None => format!("{INVENTED_PREFIX}{}", id - symbols.len()).into(),
