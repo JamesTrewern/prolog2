@@ -299,7 +299,7 @@ impl<'a> Iterator for QuerySession<'a> {
                     )
                 })
                 .collect();
-            let hypothesis = if self.proof.hypothesis.len() > 0 {
+            let hypothesis = if !self.proof.hypothesis.is_empty() {
                 let clause_strings = self
                     .proof
                     .hypothesis

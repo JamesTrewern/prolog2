@@ -198,7 +198,7 @@ mod learning_switch_tests {
             "with learning off there is no clause for t/1, so the goal must fail -- \
              this is what the six test-proof call sites rely on"
         );
-        assert_eq!(testing.hypothesis.len(), 0);
+        assert!(testing.hypothesis.is_empty());
     }
 
     /// The switch is on the proof, not the config: `max_clause` still has

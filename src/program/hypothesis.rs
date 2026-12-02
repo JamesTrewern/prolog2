@@ -85,6 +85,10 @@ impl Hypothesis {
         self.meta_subs.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.meta_subs.len() == 0
+    }
+
     /// Record the clause the registers `arg_regs` make of the meta clause
     /// `template`, which sits at `clause_idx` in the predicate table.
     pub fn push_clause(
