@@ -72,17 +72,17 @@ pub enum Number {
 }
 
 impl Number {
-    fn float(&self) -> fsize {
+    fn float(self) -> fsize {
         match self {
-            Number::Flt(v) => *v,
-            Number::Int(v) => *v as fsize,
+            Number::Flt(v) => v,
+            Number::Int(v) => v as fsize,
         }
     }
 
-    fn to_cell(&self) -> Cell {
+    fn to_cell(self) -> Cell {
         match self {
-            Number::Flt(value) => (Flt, f64::to_bits(*value) as usize),
-            Number::Int(value) => (Int, isize::cast_unsigned(*value)),
+            Number::Flt(value) => (Flt, f64::to_bits(value) as usize),
+            Number::Int(value) => (Int, isize::cast_unsigned(value)),
         }
     }
 
