@@ -11,7 +11,7 @@
 //! - each step scores the candidates and keeps the best
 //!   [`BRANCHING_FACTOR`] as its choices ([`Search::step`]);
 //! - the first step keeps twice as many, each a starting point, and the
-//!   search from each is separate ([`Search::from_start`]);
+//!   search from each is separate ([`Search::groups_from`]);
 //! - a choice excludes those taken before it at the same step from
 //!   everything below it, so no group is built twice;
 //! - once a starting point has given a group, nothing bigger is looked for
@@ -176,7 +176,7 @@ impl<B: BitFlag> Search<'_, B> {
 
         let mut pool = Vec::new();
         for &start in &first.choices {
-            pool.extend(self.from_start(start, &mut excluded));
+            pool.extend(self.groups_from(start, &mut excluded));
             // Every group with it has had its chance.
             excluded[start] = true;
         }
@@ -185,7 +185,7 @@ impl<B: BitFlag> Search<'_, B> {
 
     /// The groups found with `start` as first member. `excluded` is left as
     /// it was given.
-    fn from_start(&self, start: usize, excluded: &mut [bool]) -> Vec<Group> {
+    fn groups_from(&self, start: usize, excluded: &mut [bool]) -> Vec<Group> {
         let first = &self.profiles[start];
         let covered = self.dropped.union(&first.coverage);
         if covered.is_full(self.n_pos) {
@@ -296,8 +296,12 @@ impl<B: BitFlag> Search<'_, B> {
         let budget = self.neg_noise.saturating_sub(negatives.count());
         let places = limit.map(|limit| limit.saturating_sub(members));
 
-        // The best so far, in order.
-        let mut best: Vec<((Reverse<i64>, (u8, u8), usize), usize)> = Vec::with_capacity(width + 1);
+        /// Highest score first, then the smaller sub hypothesis, then the
+        /// earlier.
+        type Rank = (Reverse<i64>, (u8, u8), usize);
+
+        // The best so far, in order, each with its index.
+        let mut best: Vec<(Rank, usize)> = Vec::with_capacity(width + 1);
         for (i, profile) in self.profiles.iter().enumerate() {
             if excluded[i] {
                 continue;

@@ -504,7 +504,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
 
         // The candidates: per set and per list of shared literals, a cover
         // and the smallest clean hypothesis with a nearest coverage.
-        let mut candidates: HashMap<(B, Vec<String>), (&Cover<B>, &HProfile<B>)> = HashMap::new();
+        let mut candidates: HashMap<(B, Vec<String>), _> = HashMap::new();
         for without in kept {
             let Some(sets) = nearest_to.get(&without.coverage) else {
                 continue;

@@ -358,7 +358,10 @@ mod tests {
     fn profiles_are_the_same_at_every_width() {
         use crate::bitflag::BitFlag;
 
-        fn seen<B: BitFlag + Send>() -> Vec<(u32, Vec<usize>, Vec<usize>, u8, u8)> {
+        /// Hypothesis, positives and negatives proved, clauses, literals.
+        type Seen = (u32, Vec<usize>, Vec<usize>, u8, u8);
+
+        fn seen<B: BitFlag + Send>() -> Vec<Seen> {
             let mut fixture = fixture(&CLAUSES, &["p(c)"]);
             let pos_goals = compile_examples(&["p(d)".to_string()], &mut fixture.prog_heap);
             let ctx = fixture.ctx(ParallelConfig::default());
