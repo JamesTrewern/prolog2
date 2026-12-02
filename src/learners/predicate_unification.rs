@@ -1152,7 +1152,7 @@ mod tests {
         meta_binds: [(usize, &[VarBind]); M],
         heap: &mut QueryHeap,
     ) -> Hypothesis {
-        let mut h = Hypothesis::new();
+        let mut h = Hypothesis::default();
         // Ensure heap has var regs
         let mut max_var_id = 0;
         for (_, binds) in &meta_binds {
@@ -2068,7 +2068,7 @@ mod tests {
         let mut pdt = PredDefTable::default();
         let mut vars = 0;
         for clauses in hypotheses {
-            let mut h = Hypothesis::new();
+            let mut h = Hypothesis::default();
             for clause in *clauses {
                 let binds: Vec<VarBind> = clause
                     .iter()

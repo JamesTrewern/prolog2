@@ -26,7 +26,7 @@ pub struct Proof<'a, H: HypothesisTrait = Hypothesis> {
 impl<'a> Proof<'a> {
     /// A learning proof starting from an empty hypothesis.
     pub fn new(heap: &QueryHeap, goals: &[usize]) -> Self {
-        Self::with_hypothesis(heap, goals, Hypothesis::new())
+        Self::with_hypothesis(heap, goals, Hypothesis::default())
     }
 }
 
@@ -191,7 +191,7 @@ mod learning_switch_tests {
 
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         // Borrowed, so read only.
-        let empty = Hypothesis::new();
+        let empty = Hypothesis::default();
         let mut testing = Proof::with_hypothesis(&heap, &[goal], &empty);
         assert!(
             !testing.prove(&mut heap, &app.predicate_table, app.resolution),

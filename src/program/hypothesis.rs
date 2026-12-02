@@ -23,7 +23,7 @@ static PRED_N: AtomicUsize = AtomicUsize::new(0);
 ///
 /// A clause is held as a `MetaSub` -- the meta clause it instantiates and
 /// the bindings of that clause's meta variables -- and never built.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Hypothesis {
     pub meta_subs: Vec<MetaSub>,
     pub constraints: Vec<Constraints>,
@@ -43,14 +43,6 @@ pub struct Hypothesis {
 }
 
 impl Hypothesis {
-    pub fn new() -> Self {
-        Hypothesis {
-            meta_subs: Vec::new(),
-            constraints: Vec::new(),
-            invented_preds: Vec::new(),
-        }
-    }
-
     /// Is this predicate variable the head of an invented predicate?
     ///
     /// Compared modulo dereference: unification of two predicate variables
@@ -381,7 +373,7 @@ mod invented_pred_tests {
         heap.var_regs = vec![VarReg::UNBOUND; 3];
         heap.var_regs[1] = VarId(0).into();
 
-        let mut h = Hypothesis::new();
+        let mut h = Hypothesis::default();
         assert!(h.add_invented_pred(&heap, 1));
         assert!(h.is_invented_pred(&heap, 0));
         assert!(!h.is_invented_pred(&heap, 2));
@@ -393,7 +385,7 @@ mod invented_pred_tests {
         heap.var_regs = vec![VarReg::UNBOUND; 2];
         heap.var_regs[1] = VarId(0).into();
 
-        let mut h = Hypothesis::new();
+        let mut h = Hypothesis::default();
         assert!(h.add_invented_pred(&heap, 0));
         assert!(
             !h.add_invented_pred(&heap, 0),

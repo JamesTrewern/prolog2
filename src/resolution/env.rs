@@ -805,7 +805,7 @@ mod tests {
     fn a_head_bound_to_an_invented_predicate_variable_is_invented() {
         let mut heap = QueryHeap::new(test_prog(), None);
         let head = template_head(&mut heap);
-        let mut hypothesis = Hypothesis::new();
+        let mut hypothesis = Hypothesis::default();
         hypothesis.add_invented_pred(&heap, 0);
 
         let mut substitution = Substitution::new(2);
@@ -821,7 +821,7 @@ mod tests {
     fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
         let mut heap = QueryHeap::new(test_prog(), None);
         let head = template_head(&mut heap);
-        let mut hypothesis = Hypothesis::new();
+        let mut hypothesis = Hypothesis::default();
         hypothesis.add_invented_pred(&heap, 0);
         let mut substitution = Substitution::new(2);
         substitution.set_arg(1, VarId(1));
@@ -843,7 +843,7 @@ mod tests {
         let head = template_head(&mut heap);
         let p = heap.symbols().set_const("env_tests_p");
         let p_addr = heap.heap_push((Con, p));
-        let mut hypothesis = Hypothesis::new();
+        let mut hypothesis = Hypothesis::default();
         hypothesis.add_invented_pred(&heap, 0);
 
         let mut substitution = Substitution::new(2);
@@ -857,7 +857,7 @@ mod tests {
         let p = heap.symbols().set_const("env_tests_p");
         heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0)];
         heap.var_regs = vec![VarReg::UNBOUND];
-        let mut hypothesis = Hypothesis::new();
+        let mut hypothesis = Hypothesis::default();
         hypothesis.add_invented_pred(&heap, 0);
 
         let mut substitution = Substitution::new(2);
