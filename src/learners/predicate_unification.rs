@@ -250,6 +250,35 @@ fn symmetries(predicate_table: &PredicateTable, clause_idx: usize) -> impl Itera
         .flat_map(|clause| clause.symmetries())
 }
 
+/// Reorder the bindings of a clause of the meta clause at `clause_idx` to
+/// the least, by `key`, of its reorderings under that meta clause's
+/// symmetries. Two sets of bindings that give the same clause with its body
+/// in another order come out the same.
+pub(super) fn least_reordering<T: Copy, K: Ord>(
+    bindings: &mut [T],
+    key: impl Fn(T) -> K,
+    predicate_table: &PredicateTable,
+    clause_idx: usize,
+) {
+    let mut written: SmallVec<[T; 8]> = SmallVec::new();
+    for symmetry in symmetries(predicate_table, clause_idx) {
+        if written.is_empty() {
+            written.extend_from_slice(bindings);
+        }
+        debug_assert_eq!(symmetry.len(), written.len());
+        let reordered = symmetry.iter().map(|&slot| written[slot as usize]);
+        if reordered
+            .clone()
+            .map(&key)
+            .lt(bindings.iter().copied().map(&key))
+        {
+            for (binding, reordered) in bindings.iter_mut().zip(reordered) {
+                *binding = reordered;
+            }
+        }
+    }
+}
+
 /// What [`PredDefLike::unify`] works from: the predicates each definition
 /// defines, and for each clause of the incoming definition (row) and of
 /// the stored one (column), the head bindings that make the two the same
@@ -718,14 +747,7 @@ pub(super) fn key_from_profile(
                 .iter()
                 .map(|pos| if flips.contains(pos) { OWN } else { *pos })
                 .collect();
-            let written = positions.clone();
-            for symmetry in symmetries(predicate_table, *clause_idx) {
-                debug_assert_eq!(symmetry.len(), written.len());
-                let reordered = symmetry.iter().map(|&slot| written[slot as usize]);
-                if reordered.clone().lt(positions.iter().copied()) {
-                    positions = reordered.collect();
-                }
-            }
+            least_reordering(&mut positions, |pos| pos, predicate_table, *clause_idx);
             (*clause_idx, positions)
         })
         .collect();

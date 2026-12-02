@@ -18,7 +18,7 @@ use crate::{
         VarBind::{Addr, VarId},
         VarReg, Walk,
     },
-    learners::predicate_unification::{PredDef, PredDefTable, MAX_PRED_DEFS},
+    learners::predicate_unification::{least_reordering, PredDef, PredDefTable, MAX_PRED_DEFS},
     program::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubs, PredicateTable},
     resolution::Proof,
     ResolutionConfig,
@@ -179,7 +179,8 @@ fn generalise(
 ///   - the hypothesis is dropped if an equal one was already collected.
 ///
 /// Hypotheses are compared order-independently, by hash confirmed with an
-/// exact check.
+/// exact check, and with each clause's body in one fixed order of those its
+/// meta clause's symmetries allow.
 fn merge_thread_results(
     thread_results: impl IntoIterator<Item = HypothesisMsg>,
     predicate_table: &PredicateTable,
@@ -247,6 +248,17 @@ fn merge_thread_results(
 
         for var_reg in &mut acc_heap.var_regs[..var_count] {
             *var_reg = VarReg::UNBOUND;
+        }
+
+        // A clause and its body reordered by a symmetry of its meta clause
+        // are one clause: keep the least reordering of each.
+        for meta_sub in &mut hypothesis {
+            least_reordering(
+                &mut meta_sub.subs,
+                |sub| sub.0,
+                predicate_table,
+                meta_sub.clause_idx,
+            );
         }
 
         // Sort so that clause order does not affect equality. Interned
@@ -1063,5 +1075,51 @@ mod merge_tests {
             vec![(smallvec![meta_sub], Vec::new(), parts(heap))],
             test_prog(),
         );
+    }
+
+    /// `p:-q,r` and `p:-r,q` from `P(X):-Q(X),R(X)` are one hypothesis; from
+    /// chain, which has no symmetry, they are two.
+    #[test]
+    fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
+        use crate::{parser::_build_clause, program::Clause};
+
+        let mut prog = ProgramHeap::new();
+        let rules = [
+            _build_clause(&mut prog, "P(X):-Q(X),R(X),{P,Q,R}."),
+            _build_clause(&mut prog, "P(X,Y):-Q(X,Z),R(Z,Y),{P,Q,R}."),
+        ];
+        let symbols = ["p", "q", "r"].map(|name| prog.symbols().set_const(name));
+        let prog: &'static ProgramHeap = Box::leak(Box::new(prog));
+        let mut table = PredicateTable::new();
+        for rule in &rules {
+            table
+                .add_clause_to_predicate(rule.clone(), prog.symbol_arity(rule.head()))
+                .unwrap();
+        }
+
+        let merged = |rule: &Clause| {
+            let id = rule.meta_data.as_ref().unwrap().id;
+            let clause_idx = table.index_of(table.get_meta_clause(id).unwrap()).unwrap();
+            let message = |order: [usize; 3]| {
+                // As a worker sends it: addressed past the program's cells.
+                let mut heap = QueryHeap::detached(prog);
+                let subs = order
+                    .iter()
+                    .map(|&symbol| VarReg::from_addr(heap.heap_push((Con, symbols[symbol]))))
+                    .collect();
+                (
+                    smallvec![MetaSub { clause_idx, subs }],
+                    Vec::new(),
+                    parts(heap),
+                )
+            };
+            let messages = vec![message([0, 1, 2]), message([0, 2, 1])];
+            let (_, hypotheses, _) =
+                merge_thread_results(messages, &table, prog, 2, &AtomicUsize::new(2));
+            hypotheses.len()
+        };
+
+        assert_eq!(merged(&rules[0]), 1);
+        assert_eq!(merged(&rules[1]), 2);
     }
 }
