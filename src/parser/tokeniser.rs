@@ -102,7 +102,7 @@ fn form_empty_tuple_token(tokens: &mut Vec<String>) {
 }
 
 fn walk_string(
-    characters: &Vec<char>,
+    characters: &[char],
     mut i: usize,
     mark: char,
 ) -> Result<(String, usize), ParserError> {
@@ -136,7 +136,7 @@ fn walk_string(
 }
 
 fn walk_multi_line_comment(
-    characters: &Vec<char>,
+    characters: &[char],
     mut i: usize,
 ) -> Result<(usize, usize), ParserError> {
     let mut newlines = 0;
@@ -152,7 +152,7 @@ fn walk_multi_line_comment(
     Err(ParserError::UnclosedComment)
 }
 
-fn walk_single_line_comment(characters: &Vec<char>, mut i: usize) -> Result<usize, ()> {
+fn walk_single_line_comment(characters: &[char], mut i: usize) -> Result<usize, ()> {
     while let Some(&c) = characters.get(i) {
         if c == '\n' {
             return Ok(i + 1);
