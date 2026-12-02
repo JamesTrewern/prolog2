@@ -31,7 +31,7 @@ pub(crate) enum Term {
     Variable(String),
     Int(isize),
     Float(fsize),
-    TermString(String),
+    Text(String),
     AnonVar,
 }
 
@@ -40,7 +40,7 @@ impl Term {
         let c = token.chars().next()?;
         match c {
             '\'' => Some(Constant(token[1..token.len() - 1].into())),
-            '"' => Some(TermString(token[1..token.len() - 1].into())),
+            '"' => Some(Text(token[1..token.len() - 1].into())),
             '_' => Some(AnonVar),
             c if c.is_lowercase() => Some(Constant(token.into())),
             c if c.is_uppercase() => Some(Variable(token.into())),
@@ -92,7 +92,7 @@ impl Term {
             Float(value) => {
                 heap.heap_push((Tag::Flt, unsafe { mem::transmute_copy(&value) }));
             }
-            TermString(text) => {
+            Text(text) => {
                 let str_id = heap.symbols().set_string(text.clone());
                 heap.heap_push((Tag::Stri, str_id));
             }
