@@ -412,7 +412,10 @@ mod template_tests {
         let mut prog_heap = ProgramHeap::new();
         let first = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
         let second = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-        let (first_id, second_id) = (first.meta_data.as_ref().unwrap().id, second.meta_data.as_ref().unwrap().id);
+        let (first_id, second_id) = (
+            first.meta_data.as_ref().unwrap().id,
+            second.meta_data.as_ref().unwrap().id,
+        );
 
         let mut predicate_table = PredicateTable::new();
         // Both are variable-headed, so both land under (0, 2), the second

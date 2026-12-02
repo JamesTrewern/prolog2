@@ -67,7 +67,6 @@ impl Substitution {
         self.arg_regs[arg_id] = binding.into();
     }
 
-
     pub fn push_bound_var(&mut self, var_id: usize, needs_rebuild: bool, binding: VarBind) {
         self.bound_vars.push(var_id);
         self.needs_rebuild.push(needs_rebuild);
@@ -82,4 +81,3 @@ impl Substitution {
         self.arg_regs.find_replace(find, replace);
     }
 }
-

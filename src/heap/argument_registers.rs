@@ -36,7 +36,6 @@ impl ArgRegs {
             ArgRegs::A64(regs) => find_replace_64(regs, find, replace),
         }
     }
-
 }
 
 #[multiversion(targets = "simd")] // generates avx512/avx2/sse2/neon clones + runtime dispatch

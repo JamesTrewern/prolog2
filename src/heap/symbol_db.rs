@@ -84,9 +84,7 @@ impl Default for SymbolDB {
 impl SymbolDB {
     /// A table holding only the preloaded symbols.
     pub fn new() -> Self {
-        let preloaded = KNOWN_SYMBOLS
-            .iter()
-            .map(|&symbol| Arc::<str>::from(symbol));
+        let preloaded = KNOWN_SYMBOLS.iter().map(|&symbol| Arc::<str>::from(symbol));
 
         let mut symbols = Vec::new();
         let mut index = HashMap::new();
