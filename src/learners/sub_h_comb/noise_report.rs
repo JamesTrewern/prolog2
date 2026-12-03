@@ -42,7 +42,7 @@ use super::{
 };
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
-    learners::utils::SearchCtx,
+    learners::sub_h_comb::SearchCtx,
     program::HypothesisTrait,
     resolution::{build, Substitution},
 };
@@ -1222,9 +1222,10 @@ pub(super) mod toy_model {
         report_positive, DefUse, Definitions, Examples, LiteralUse, NoiseReport, NoisyPositive,
         Profiled,
     };
-    use crate::bitflag::BitFlag;
+    use crate::utils::BitFlag;
     use crate::{
         learners::{
+            compile_examples,
             sub_h_comb::{
                 coverage::{
                     build_profiles,
@@ -1233,7 +1234,6 @@ pub(super) mod toy_model {
                 },
                 noise::noisy_positives,
             },
-            utils::compile_examples,
         },
         ParallelConfig,
     };

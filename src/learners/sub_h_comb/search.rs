@@ -22,7 +22,7 @@
 use std::{cmp::Reverse, collections::HashMap, hash::Hash};
 
 use super::coverage::HProfile;
-use crate::bitflag::BitFlag;
+use crate::utils::BitFlag;
 
 /// Choices kept at each step; twice as many at the first.
 pub(super) const BRANCHING_FACTOR: usize = 10;
@@ -357,7 +357,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::{undominated, Group, Search, BRANCHING_FACTOR, MAX_EFFORT};
-    use crate::{bitflag::BitFlag, learners::sub_h_comb::coverage::HProfile};
+    use crate::{learners::sub_h_comb::coverage::HProfile, utils::BitFlag};
 
     type Set = u8;
 

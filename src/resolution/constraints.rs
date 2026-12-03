@@ -1,7 +1,7 @@
 use crate::{
-    bitflag::BitFlag,
     heap::{QueryHeap, VarReg},
     program::BitFlag64,
+    utils::BitFlag,
 };
 
 pub(super) fn pre_pass_constraint(

@@ -25,8 +25,8 @@ use crate::{
 };
 
 use super::{
-    sub_h_comb::combine,
-    utils::{compile_examples, SearchCtx},
+    compile_examples,
+    sub_h_comb::{combine, SearchCtx},
 };
 
 use hashbrown::HashTable;

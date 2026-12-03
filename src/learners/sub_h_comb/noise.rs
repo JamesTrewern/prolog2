@@ -122,11 +122,11 @@ pub(super) fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseRep
 mod tests {
     use super::{uncovered, uncovered_report};
     use crate::{
-        bitflag::BitFlag,
         learners::sub_h_comb::{
             coverage::{within, Profiled},
             noise_report::toy_model::{model, single, Model, BASE},
         },
+        utils::BitFlag,
         ParallelConfig,
     };
 

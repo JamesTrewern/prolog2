@@ -24,11 +24,49 @@ use noise::{uncovered, uncovered_report};
 use pool::best_of_pool;
 use search::{undominated, Search, BRANCHING_FACTOR, MAX_EFFORT};
 
-use super::utils::SearchCtx;
+use super::predicate_unification::PredDefTable;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
-    program::{HypothesisTrait, PredicateTable},
+    program::{HypothesisTrait, PackedMetaSubs, PredicateTable},
+    ParallelConfig, ResolutionConfig,
 };
+
+/// The read-only program context every stage after generalisation needs.
+///
+/// These travel together through profiling, the noise report and the pool,
+/// so they are passed as one value rather than re-listed at each hop.
+/// `Copy`, so handing it on costs nothing.
+#[derive(Clone, Copy)]
+pub(super) struct SearchCtx<'a> {
+    pub(super) heap: &'a ProgramHeap,
+    pub(super) predicate_table: &'a PredicateTable,
+    /// The hypotheses, named by index.
+    pub(super) hypotheses: &'a PackedMetaSubs,
+    /// The definitions of the predicates they invent.
+    pub(super) pdt: &'a PredDefTable,
+    pub(super) config: ResolutionConfig,
+    pub(super) parallel: ParallelConfig,
+}
+
+impl<'a> SearchCtx<'a> {
+    pub(super) fn new(
+        heap: &'a ProgramHeap,
+        predicate_table: &'a PredicateTable,
+        hypotheses: &'a PackedMetaSubs,
+        pdt: &'a PredDefTable,
+        config: ResolutionConfig,
+        parallel: ParallelConfig,
+    ) -> Self {
+        Self {
+            heap,
+            predicate_table,
+            hypotheses,
+            pdt,
+            config,
+            parallel,
+        }
+    }
+}
 
 /// The hypotheses learned from the sub hypotheses in `ctx`, as Prolog
 /// source and best first; `None` when there is none to return.

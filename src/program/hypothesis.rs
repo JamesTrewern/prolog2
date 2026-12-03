@@ -3,9 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use smallvec::SmallVec;
 
 use crate::{
-    bitflag::BitFlag,
     heap::{ArgRegs, Heap, VarBind::*, VarReg},
     resolution::{build, Substitution},
+    utils::BitFlag,
     CONSTRAINTS_DEFAULT_SIZE,
 };
 

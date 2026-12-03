@@ -1,6 +1,6 @@
 use smallvec::SmallVec;
 
-use crate::bitflag::{BitFlag, BitTable};
+use super::bitflag::{BitFlag, BitTable};
 
 /// A directed graph of up to [`BitTable::SIDE`] nodes: cell `(from, to)`
 /// of `edges` is an edge.
@@ -176,7 +176,7 @@ struct Group<T: BitTable> {
 #[cfg(test)]
 mod tests {
     use super::{DirGraph16, DirGraph4, DirGraph8};
-    use crate::bitflag::BitTable;
+    use crate::utils::BitTable;
 
     #[test]
     fn cycle_groups_graph16() {

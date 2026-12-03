@@ -1,7 +1,7 @@
 //! Clause representation and metadata.
 use crate::{
-    bitflag::BitFlag,
     heap::{Heap, Tag},
+    utils::BitFlag,
     LITERALS_DEFAULT_SIZE,
 };
 use smallvec::SmallVec;

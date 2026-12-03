@@ -21,12 +21,12 @@ use super::{
     search::Group,
 };
 use crate::{
-    bitflag::BitFlag,
-    learners::{
-        predicate_unification::PredDefTable,
-        utils::{reduce, SearchCtx},
-    },
-    program::PackedMetaSubs,
+    heap::{ProgramHeap, QueryHeap},
+    learners::{predicate_unification::PredDefTable, sub_h_comb::SearchCtx},
+    program::{PackedMetaSubs, PredicateTable},
+    resolution::Proof,
+    utils::BitFlag,
+    ResolutionConfig,
 };
 
 /// The hypotheses chosen from a pool of groups.
@@ -141,15 +141,51 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
     }
 }
 
+/// Plotkin's program reduction (Algorithm 3).
+/// Sequentially tries removing each clause; if all positives are still provable
+/// without it, the clause is redundant and permanently removed.
+fn reduce<'m>(
+    pos_goals: &[usize],
+    mut hypothesis: Vec<&'m [usize]>,
+    heap: &ProgramHeap,
+    predicate_table: &PredicateTable,
+    config: ResolutionConfig,
+) -> Vec<&'m [usize]> {
+    // Learning is off on the proofs below, not here.
+    let config = ResolutionConfig {
+        debug: false,
+        ..config
+    };
+
+    let mut i = 0;
+    while i < hypothesis.len() {
+        let clause = hypothesis.remove(i);
+
+        // Are all the positives still provable without it?
+        let redundant = pos_goals.iter().all(|&goal| {
+            let mut query_heap = QueryHeap::new(heap, None);
+            let mut proof = Proof::with_hypothesis(&query_heap, &[goal], hypothesis.as_slice());
+            proof.prove(&mut query_heap, predicate_table, config)
+        });
+
+        // A redundant clause stays out, and the next slides into its place.
+        if !redundant {
+            hypothesis.insert(i, clause);
+            i += 1;
+        }
+    }
+    hypothesis
+}
+
 #[cfg(test)]
 mod tests {
     use super::{best_of_pool, Pool};
     use crate::{
-        bitflag::BitFlag,
         learners::{
+            compile_examples,
             sub_h_comb::coverage::{build_profiles, fixture::fixture, HProfile},
-            utils::compile_examples,
         },
+        utils::BitFlag,
         ParallelConfig,
     };
 

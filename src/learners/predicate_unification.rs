@@ -7,7 +7,6 @@ use std::{
 use smallvec::SmallVec;
 
 use crate::{
-    bitflag::{BitFlag, BitTable},
     heap::{
         Heap, QueryHeap,
         Tag::*,
@@ -15,7 +14,7 @@ use crate::{
         VarReg,
     },
     program::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubs, PredicateTable},
-    utils::DirGraph,
+    utils::{BitFlag, BitTable, DirGraph},
     PRED_DEF_DEFAULT_SIZE,
 };
 

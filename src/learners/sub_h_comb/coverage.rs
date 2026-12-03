@@ -19,9 +19,9 @@ use std::{
 
 use rayon::prelude::*;
 
-use crate::learners::utils::SearchCtx;
+use super::SearchCtx;
 use crate::{
-    bitflag::BitFlag, heap::QueryHeap, program::MetaSubTrait, resolution::Proof, ResolutionConfig,
+    heap::QueryHeap, program::MetaSubTrait, resolution::Proof, utils::BitFlag, ResolutionConfig,
 };
 
 /// A set of examples, a bit each: those a hypothesis proves.
@@ -133,7 +133,7 @@ fn test_config(config: ResolutionConfig) -> ResolutionConfig {
 /// Which of `goals` the ground clauses `meta_subs` prove.
 ///
 /// `goals` are addresses of goals compiled onto the program heap by
-/// [`compile_examples`](crate::learners::utils::compile_examples).
+/// [`compile_examples`](crate::learners::compile_examples).
 fn proved<B: BitFlag>(goals: &[usize], meta_subs: &[&[usize]], ctx: SearchCtx) -> B {
     let config = test_config(ctx.config);
     let mut coverage = B::empty();
@@ -215,9 +215,7 @@ pub(super) fn within<B: BitFlag>(
 pub(super) mod fixture {
     use crate::{
         heap::{Heap, ProgramHeap, Tag::Con, VarReg},
-        learners::{
-            predicate_unification::PredDefTable, utils::compile_examples, utils::SearchCtx,
-        },
+        learners::{compile_examples, predicate_unification::PredDefTable, sub_h_comb::SearchCtx},
         parser::_build_clause,
         program::{MetaSub, PackedMetaSubs, PredicateTable},
         ParallelConfig, ResolutionConfig,
@@ -316,8 +314,8 @@ pub(super) mod fixture {
 #[cfg(test)]
 mod tests {
     use super::{build_profiles, fixture::fixture, within};
-    use crate::bitflag::BitFlag;
-    use crate::{learners::utils::compile_examples, ParallelConfig};
+    use crate::utils::BitFlag;
+    use crate::{learners::compile_examples, ParallelConfig};
 
     /// Given `good(d)` and `bad(c)`: sub hypothesis 0 proves the positive
     /// `p(d)`, 1 proves the negative `p(c)`, and 2 proves neither.
@@ -356,7 +354,7 @@ mod tests {
     /// same examples.
     #[test]
     fn profiles_are_the_same_at_every_width() {
-        use crate::bitflag::BitFlag;
+        use crate::utils::BitFlag;
 
         /// Hypothesis, positives and negatives proved, clauses, literals.
         type Seen = (u32, Vec<usize>, Vec<usize>, u8, u8);
