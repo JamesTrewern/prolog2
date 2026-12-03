@@ -1,0 +1,343 @@
+use super::{
+    super::{utils::TestWrapper, DEFAULTS},
+    STRINGS,
+};
+
+/// Strings tests that also need DEFAULTS (for atomic/1, type checks, etc.)
+fn tw() -> TestWrapper {
+    TestWrapper::new(&[DEFAULTS, STRINGS])
+}
+
+// ── atom_string/2 ─────────────────────────────────────────────────────
+
+#[test]
+fn atom_string_forward() {
+    assert_eq!(
+        tw().binding("atom_string(hello, S).", "S").as_deref(),
+        Some("\"hello\"")
+    );
+}
+
+#[test]
+fn atom_string_backward() {
+    assert_eq!(
+        tw().binding("atom_string(A, \"world\").", "A").as_deref(),
+        Some("world")
+    );
+}
+
+#[test]
+fn atom_string_check() {
+    tw().assert_true("atom_string(hello, \"hello\").");
+    tw().assert_false("atom_string(hello, \"world\").");
+}
+
+// ── atom_number/2 ─────────────────────────────────────────────────────
+
+#[test]
+fn atom_number_forward() {
+    assert_eq!(
+        tw().binding("atom_number('42', N).", "N").as_deref(),
+        Some("42")
+    );
+    assert_eq!(
+        tw().binding("atom_number('3.14', N).", "N").as_deref(),
+        Some("3.14")
+    );
+}
+
+#[test]
+fn atom_number_backward() {
+    assert_eq!(
+        tw().binding("atom_number(A, 42).", "A").as_deref(),
+        Some("42")
+    );
+}
+
+// ── number_string/2 ───────────────────────────────────────────────────
+
+#[test]
+fn number_string_forward() {
+    assert_eq!(
+        tw().binding("number_string(42, S).", "S").as_deref(),
+        Some("\"42\"")
+    );
+}
+
+#[test]
+fn number_string_backward() {
+    assert_eq!(
+        tw().binding("number_string(N, \"42\").", "N").as_deref(),
+        Some("42")
+    );
+}
+
+// ── term_string/2 ─────────────────────────────────────────────────────
+
+#[test]
+fn term_string_atom() {
+    assert_eq!(
+        tw().binding("term_string(hello, S).", "S").as_deref(),
+        Some("\"hello\"")
+    );
+}
+
+#[test]
+fn term_string_number() {
+    assert_eq!(
+        tw().binding("term_string(42, S).", "S").as_deref(),
+        Some("\"42\"")
+    );
+}
+
+// ── char_code/2 ───────────────────────────────────────────────────────
+
+#[test]
+fn char_code_forward() {
+    assert_eq!(tw().binding("char_code(a, C).", "C").as_deref(), Some("97"));
+}
+
+#[test]
+fn char_code_backward() {
+    assert_eq!(
+        tw().binding("char_code(Ch, 65).", "Ch").as_deref(),
+        Some("A")
+    );
+}
+
+#[test]
+fn char_code_check() {
+    tw().assert_true("char_code(a, 97).");
+    tw().assert_false("char_code(a, 98).");
+}
+
+// ── atom_length/2 ─────────────────────────────────────────────────────
+
+#[test]
+fn atom_length_bind() {
+    assert_eq!(
+        tw().binding("atom_length(hello, N).", "N").as_deref(),
+        Some("5")
+    );
+    assert_eq!(
+        tw().binding("atom_length('', N).", "N").as_deref(),
+        Some("0")
+    );
+}
+
+#[test]
+fn atom_length_check() {
+    tw().assert_true("atom_length(hello, 5).");
+    tw().assert_false("atom_length(hello, 4).");
+    tw().assert_binding("atom_length(hello, N).", ("N", "5"));
+    // Each predicate keeps to its own representation, even though both
+    // are readable as text.
+    tw().assert_false("atom_length(\"hello\", 5).");
+    tw().assert_true("string_length(\"hello\", 5).");
+    tw().assert_false("string_length(\"hello\", 4).");
+    tw().assert_binding("string_length(\"hello\", N).", ("N", "5"));
+    tw().assert_false("string_length(hello, 5).");
+}
+
+// ── string_length/2 ───────────────────────────────────────────────────
+
+#[test]
+fn string_length_bind() {
+    assert_eq!(
+        tw().binding("string_length(\"hello\", N).", "N").as_deref(),
+        Some("5")
+    );
+}
+
+// ── atom_concat/3 ─────────────────────────────────────────────────────
+
+#[test]
+fn atom_concat_forward() {
+    assert_eq!(
+        tw().binding("atom_concat(hello, world, X).", "X")
+            .as_deref(),
+        Some("helloworld")
+    );
+}
+
+#[test]
+fn atom_concat_strip_prefix() {
+    assert_eq!(
+        tw().binding("atom_concat(hello, B, helloworld).", "B")
+            .as_deref(),
+        Some("world")
+    );
+}
+
+#[test]
+fn atom_concat_strip_suffix() {
+    assert_eq!(
+        tw().binding("atom_concat(A, world, helloworld).", "A")
+            .as_deref(),
+        Some("hello")
+    );
+}
+
+#[test]
+fn atom_concat_check() {
+    tw().assert_true("atom_concat(foo, bar, foobar).");
+    tw().assert_false("atom_concat(foo, bar, foobaz).");
+}
+
+// ── string_concat/3 ───────────────────────────────────────────────────
+
+#[test]
+fn string_concat_forward() {
+    assert_eq!(
+        tw().binding("string_concat(\"foo\", \"bar\", X).", "X")
+            .as_deref(),
+        Some("\"foobar\""),
+    );
+}
+
+// ── Case conversion ───────────────────────────────────────────────────
+
+#[test]
+fn upcase_atom() {
+    assert_eq!(
+        tw().binding("upcase_atom(hello, U).", "U").as_deref(),
+        Some("HELLO")
+    );
+}
+
+#[test]
+fn downcase_atom() {
+    assert_eq!(
+        tw().binding("downcase_atom('HELLO', D).", "D").as_deref(),
+        Some("hello")
+    );
+}
+
+#[test]
+fn upcase_string() {
+    assert_eq!(
+        tw().binding("upcase_string(\"hello\", U).", "U").as_deref(),
+        Some("\"HELLO\"")
+    );
+}
+
+// ── atom_chars/2 ─────────────────────────────────────────────────────
+
+#[test]
+fn atom_chars_forward() {
+    assert_eq!(
+        tw().binding("atom_chars(hi, Cs).", "Cs").as_deref(),
+        Some("[h,i]")
+    );
+}
+
+#[test]
+fn atom_chars_backward() {
+    assert_eq!(
+        tw().binding("atom_chars(A, [h, i]).", "A").as_deref(),
+        Some("hi")
+    );
+}
+
+#[test]
+fn atom_chars_empty() {
+    assert_eq!(
+        tw().binding("atom_chars('', Cs).", "Cs").as_deref(),
+        Some("[]")
+    );
+}
+
+// ── atom_codes/2 ─────────────────────────────────────────────────────
+
+#[test]
+fn atom_codes_forward() {
+    assert_eq!(
+        tw().binding("atom_codes(hi, Cs).", "Cs").as_deref(),
+        Some("[104,105]")
+    );
+}
+
+#[test]
+fn atom_codes_backward() {
+    assert_eq!(
+        tw().binding("atom_codes(A, [104, 105]).", "A").as_deref(),
+        Some("hi")
+    );
+}
+
+// ── string_chars/2 ────────────────────────────────────────────────────
+
+#[test]
+fn string_chars_forward() {
+    assert_eq!(
+        tw().binding("string_chars(\"hi\", Cs).", "Cs").as_deref(),
+        Some("[h,i]")
+    );
+}
+
+// ── sub_atom/5 ───────────────────────────────────────────────────────
+
+// #[test]
+// fn sub_atom_check() {
+//     tw().assert_true("sub_atom(abcde, 1, 3, 1, bcd).");
+//     tw().assert_false("sub_atom(abcde, 1, 3, 1, xyz).");
+//     tw().assert_false("sub_atom(abcde, 1, 3, 2, bcd).");
+// }
+
+// #[test]
+// fn sub_atom_extract() {
+//     assert_eq!(
+//         tw().binding("sub_atom(abcde, 1, 3, After, Sub).", "Sub")
+//             .as_deref(),
+//         Some("bcd")
+//     );
+//     assert_eq!(
+//         tw().binding("sub_atom(abcde, 1, 3, After, Sub).", "After")
+//             .as_deref(),
+//         Some("1")
+//     );
+// }
+
+// #[test]
+// fn sub_atom_find_first() {
+//     assert_eq!(
+//         tw().binding("sub_atom(abcabc, B, L, A, bc).", "B")
+//             .as_deref(),
+//         Some("1")
+//     );
+//     assert_eq!(
+//         tw().binding("sub_atom(abcabc, B, L, A, bc).", "L")
+//             .as_deref(),
+//         Some("2")
+//     );
+// }
+
+// ── Prolog-source predicates ──────────────────────────────────────────
+
+#[test]
+fn string_to_atom() {
+    assert_eq!(
+        tw().binding("string_to_atom(\"hello\", A).", "A")
+            .as_deref(),
+        Some("hello")
+    );
+}
+
+#[test]
+fn atomic_type() {
+    // atomic/1 is now defined in defaults.pl
+    tw().assert_true("atomic(hello).");
+    tw().assert_true("atomic(42).");
+    tw().assert_true("atomic(\"hi\").");
+    tw().assert_false("atomic(X).");
+    tw().assert_false("atomic(f(x)).");
+}
+
+#[test]
+fn atomic_list_concat_test() {
+    assert_eq!(
+        tw().binding("atomic_list_concat([hello, ' ', world], R).", "R")
+            .as_deref(),
+        Some("hello world"),
+    );
+}

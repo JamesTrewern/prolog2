@@ -1,0 +1,168 @@
+mod packed_tests {
+    use super::super::{MetaSub, MetaSubTrait, PackedMetaSubs};
+    use crate::heap::VarReg;
+
+    fn meta_sub(clause_idx: usize, subs: &[usize]) -> MetaSub {
+        MetaSub {
+            clause_idx,
+            subs: subs.iter().map(|&addr| VarReg::from_addr(addr)).collect(),
+        }
+    }
+
+    #[test]
+    fn groups_read_back_as_pushed() {
+        let groups = vec![
+            vec![meta_sub(3, &[10, 11, 12]), meta_sub(4, &[13])],
+            vec![],
+            vec![
+                meta_sub(5, &[]),
+                meta_sub(6, &[14, 15]),
+                meta_sub(7, &[16, 17, 18, 19]),
+            ],
+        ];
+        let mut packed = PackedMetaSubs::default();
+        for group in &groups {
+            packed.push(group);
+        }
+
+        assert_eq!(packed.len(), groups.len());
+        for (stored, group) in packed.iter().zip(&groups) {
+            assert_eq!(stored.len(), group.len());
+            for (clause, meta_sub) in stored.iter().zip(group) {
+                assert_eq!(clause.clause_idx(), meta_sub.clause_idx);
+                assert!(clause.subs().eq(meta_sub.subs()));
+            }
+        }
+    }
+
+    #[test]
+    fn a_large_vec_grows_by_an_eighth() {
+        let mut small: Vec<u32> = Vec::with_capacity(4);
+        small.extend([0; 4]);
+        super::super::reserve_slowly(&mut small, 1);
+        assert!(small.capacity() >= 8, "a small Vec still doubles");
+
+        let mut large: Vec<u32> = vec![0; 1 << 20];
+        super::super::reserve_slowly(&mut large, 1);
+        assert_eq!(large.capacity(), (1 << 20) + (1 << 17));
+
+        // Room already there: nothing changes.
+        super::super::reserve_slowly(&mut large, 1);
+        assert_eq!(large.capacity(), (1 << 20) + (1 << 17));
+    }
+
+    #[test]
+    fn a_packed_clause_can_be_pushed_again() {
+        let mut first = PackedMetaSubs::default();
+        first.push(&[meta_sub(3, &[10, 11])]);
+        let mut second = PackedMetaSubs::default();
+        second.push(first.get(0).iter());
+
+        assert_eq!(second.get(0).get(0), first.get(0).get(0));
+    }
+}
+
+mod template_tests {
+    use super::super::{MetaSub, MetaSubTrait};
+    use crate::{
+        heap::{Heap, ProgramHeap, Tag::*, VarReg},
+        parser::_build_clause,
+        program::{Clause, PredicateTable},
+    };
+
+    /// A table holding the meta clause `P(X,Y):-Q(X,Y)` under `(0, 2)`, and
+    /// a `MetaSub` recorded against it.
+    fn table_and_recorded_meta_sub(
+        prog_heap: &mut ProgramHeap,
+    ) -> (PredicateTable, Clause, MetaSub) {
+        let meta = _build_clause(prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
+        let mut predicate_table = PredicateTable::new();
+        predicate_table
+            .add_clause_to_predicate(meta.clone(), (0, 2))
+            .unwrap();
+        let stored = predicate_table
+            .get_meta_clause(meta.meta_data.as_ref().unwrap().id)
+            .unwrap();
+        let p = prog_heap.symbols().set_const("p");
+        let p = prog_heap.heap_push((Con, p));
+        let meta_sub = MetaSub {
+            clause_idx: predicate_table.index_of(stored).unwrap(),
+            subs: [p, p].map(VarReg::from_addr).into_iter().collect(),
+        };
+        (predicate_table, meta, meta_sub)
+    }
+
+    #[test]
+    fn template_reads_the_meta_clause_by_arena_index() {
+        let mut prog_heap = ProgramHeap::new();
+        let (predicate_table, meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap);
+
+        assert_eq!(meta_sub.template(&predicate_table), &meta);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "the predicate table was changed while this MetaSub was held")]
+    fn template_refuses_an_index_that_no_longer_holds_its_meta_clause() {
+        let mut prog_heap = ProgramHeap::new();
+        let (mut predicate_table, _meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap);
+
+        // (0, 1) sorts before (0, 2), so this moves the meta clause along.
+        let fact = _build_clause(&mut prog_heap, "a(X).");
+        predicate_table
+            .add_clause_to_predicate(fact, (0, 1))
+            .unwrap();
+
+        meta_sub.template(&predicate_table);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "the predicate table was changed while this MetaSub was held")]
+    fn template_refuses_a_meta_clause_with_a_different_number_of_meta_variables() {
+        let mut prog_heap = ProgramHeap::new();
+        let (mut predicate_table, _meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap);
+
+        // Put a three-variable meta clause where the two-variable one was.
+        predicate_table.remove_predicate((0, 2));
+        let wider = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+        predicate_table
+            .add_clause_to_predicate(wider, (0, 2))
+            .unwrap();
+
+        meta_sub.template(&predicate_table);
+    }
+
+    #[test]
+    fn index_survives_entries_being_inserted_before_it() {
+        // `predicates` is sorted, so adding a predicate that sorts earlier
+        // shifts every entry index after it. The index is keyed on
+        // symbol_arity precisely so that this does not disturb it.
+        let mut prog_heap = ProgramHeap::new();
+        let first = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+        let second = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
+        let (first_id, second_id) = (
+            first.meta_data.as_ref().unwrap().id,
+            second.meta_data.as_ref().unwrap().id,
+        );
+
+        let mut predicate_table = PredicateTable::new();
+        // Both are variable-headed, so both land under (0, 2), the second
+        // appended after the first.
+        predicate_table
+            .add_clause_to_predicate(first.clone(), (0, 2))
+            .unwrap();
+        predicate_table
+            .add_clause_to_predicate(second.clone(), (0, 2))
+            .unwrap();
+
+        // (0, 1) sorts before (0, 2) and so shifts that entry along.
+        let fact = _build_clause(&mut prog_heap, "a(X).");
+        predicate_table
+            .add_clause_to_predicate(fact, (0, 1))
+            .unwrap();
+
+        assert_eq!(predicate_table.get_meta_clause(first_id), Some(&first));
+        assert_eq!(predicate_table.get_meta_clause(second_id), Some(&second));
+    }
+}

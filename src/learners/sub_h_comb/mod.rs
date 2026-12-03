@@ -19,6 +19,10 @@ mod noise_report;
 mod pool;
 mod search;
 
+#[cfg(test)]
+#[path = "../../../unit_tests/learners/sub_h_comb/test_helpers.rs"]
+mod test_helpers;
+
 use coverage::{build_profiles, within, ExampleSet, HProfile, Profiled};
 use noise::{uncovered, uncovered_report};
 use pool::best_of_pool;
