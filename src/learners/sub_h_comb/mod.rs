@@ -28,10 +28,10 @@ use noise::{uncovered, uncovered_report};
 use pool::best_of_pool;
 use search::{undominated, Search, BRANCHING_FACTOR, MAX_EFFORT};
 
-use super::predicate_unification::PredDefTable;
+use super::{inline::inline, predicate_unification::PredDefTable};
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
-    program::{HypothesisTrait, PackedMetaSubs, PredicateTable},
+    program::{HypothesisTrait, PackedMetaSubs, PredicateTable, SymbolArity},
     ParallelConfig, ResolutionConfig,
 };
 
@@ -206,12 +206,22 @@ fn combine_as<B: ExampleSet>(
         return None;
     }
 
+    // The predicates being learned, which are never unfolded.
+    let mut targets: Vec<SymbolArity> = pos_goals
+        .iter()
+        .chain(neg_goals)
+        .map(|&goal| ctx.heap.symbol_arity(goal))
+        .collect();
+    targets.sort_unstable();
+    targets.dedup();
+
     let mut buffer = Vec::new();
     for (i, profile) in pool.best.iter().enumerate() {
         println!("Hypothesis {i}");
         let hypothesis: Vec<&[usize]> = pool.hypotheses.get(profile.h as usize).iter().collect();
         buffer.push(hypothesis_string(
             &hypothesis,
+            &targets,
             ctx.heap,
             ctx.predicate_table,
         ));
@@ -231,20 +241,24 @@ fn combine_as<B: ExampleSet>(
     Some(buffer)
 }
 
-/// `hypothesis` as Prolog source, a clause to a line. Printed as well.
+/// `hypothesis` as Prolog source, a clause to a line, with the predicates
+/// it defines in one clause unfolded apart from `targets`. Printed as well.
 fn hypothesis_string(
     hypothesis: &[&[usize]],
+    targets: &[SymbolArity],
     heap: &ProgramHeap,
     predicate_table: &PredicateTable,
 ) -> String {
     // Clauses are built to be printed, on a scratch heap.
     let mut scratch = QueryHeap::new(heap, None);
+    let clauses = hypothesis.clauses(&mut scratch, predicate_table);
+    let clauses = inline(clauses, targets, &mut scratch, predicate_table);
     let mut buffer = String::new();
-    for clause in hypothesis.clause_strings(&mut scratch, predicate_table) {
-        buffer += &clause;
+    for clause in &clauses {
+        buffer += &clause.to_string(&scratch);
         buffer += "\n";
     }
-    println!("\n=== Top Program ({} clauses) ===", hypothesis.len());
+    println!("\n=== Top Program ({} clauses) ===", clauses.len());
     println!("{buffer}");
     buffer
 }

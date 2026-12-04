@@ -203,7 +203,19 @@ pub(crate) trait HypothesisTrait {
         predicate_table: &PredicateTable,
     ) -> Vec<String> {
         let heap_point = heap.heap_point();
-        let strings = (0..self.len())
+        let strings = self
+            .clauses(heap, predicate_table)
+            .iter()
+            .map(|clause| clause.to_string(heap))
+            .collect();
+        heap.truncate(heap_point);
+        strings
+    }
+
+    /// Each clause built onto `heap` and left there. Its first-order
+    /// variables stay `Arg` cells.
+    fn clauses(&self, heap: &mut impl Heap, predicate_table: &PredicateTable) -> Vec<Clause> {
+        (0..self.len())
             .map(|index| {
                 let template = self.template(index, predicate_table);
                 let threshold = template
@@ -216,11 +228,9 @@ pub(crate) trait HypothesisTrait {
                     .iter()
                     .map(|&literal| build(heap, &mut substitution, Some(threshold), literal))
                     .collect();
-                Clause::new(literals, None, template.max_arg_id).to_string(heap)
+                Clause::new(literals, None, template.max_arg_id)
             })
-            .collect();
-        heap.truncate(heap_point);
-        strings
+            .collect()
     }
 
     /// [`Self::clause_strings`], one per line.

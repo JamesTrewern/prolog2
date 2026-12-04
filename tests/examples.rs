@@ -434,10 +434,9 @@ fn parallel_trains() {
         .auto(true);
     test_parallel_solutions(
         app,
-        &[&[
-            "e(A):-has_car(A,B),pred_1(B).",
-            "pred_1(A):-short(A),closed(A).",
-        ]],
+        // The invented `pred_1(A):-short(A),closed(A).` is unfolded into
+        // its caller.
+        &[&["e(A):-has_car(A,B),short(B),closed(B)."]],
     );
 }
 

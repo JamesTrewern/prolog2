@@ -26,3 +26,4 @@ pub(crate) use clause::{BitFlag64, Clause, MAX_ARG};
 pub(crate) use hypothesis::Constraints;
 pub(crate) use meta_sub::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubs};
 pub use predicate_table::PredicateRef;
+pub(crate) use predicate_table::SymbolArity;
