@@ -218,6 +218,10 @@ pub mod resolution;
 /// bit tables and a graph over them.
 mod utils;
 
+#[cfg(test)]
+#[path = "../unit_tests/test_helpers.rs"]
+mod test_helpers;
+
 // Re-export commonly used types at crate root.
 pub use app::{BodyPred, Config, ExampleSource, Examples, ParallelConfig, ResolutionConfig};
 pub use parser::ParserError;

@@ -1,5 +1,5 @@
 use super::MATHS;
-use crate::predicate_modules::utils::TestWrapper;
+use crate::test_helpers::TestWrapper;
 
 // ── helpers ──────────────────────────────────────────────────────────────
 

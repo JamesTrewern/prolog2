@@ -1,7 +1,5 @@
-use super::{
-    super::{utils::TestWrapper, DEFAULTS},
-    STRINGS,
-};
+use super::{super::DEFAULTS, STRINGS};
+use crate::test_helpers::TestWrapper;
 
 /// Strings tests that also need DEFAULTS (for atomic/1, type checks, etc.)
 fn tw() -> TestWrapper {

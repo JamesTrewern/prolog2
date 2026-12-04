@@ -1,4 +1,5 @@
-use super::{super::utils::TestWrapper, DEFAULTS};
+use super::DEFAULTS;
+use crate::test_helpers::TestWrapper;
 
 fn tw() -> TestWrapper {
     TestWrapper::new(&[DEFAULTS])

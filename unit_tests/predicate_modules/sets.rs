@@ -1,5 +1,8 @@
 use super::SETS;
-use crate::predicate_modules::{utils::TestWrapper, DEFAULTS, MATHS};
+use crate::{
+    predicate_modules::{DEFAULTS, MATHS},
+    test_helpers::TestWrapper,
+};
 
 pub(super) fn test_wrapper() -> TestWrapper {
     TestWrapper::new(&[DEFAULTS, MATHS, SETS])

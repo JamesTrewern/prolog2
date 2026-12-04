@@ -1,7 +1,8 @@
 use super::{
-    super::{utils::TestWrapper, DEFAULTS, MATHS, META_PREDICATES},
+    super::{DEFAULTS, MATHS, META_PREDICATES},
     LISTS,
 };
+use crate::test_helpers::TestWrapper;
 
 fn tw() -> TestWrapper {
     TestWrapper::new(&[DEFAULTS, LISTS, MATHS, META_PREDICATES])
