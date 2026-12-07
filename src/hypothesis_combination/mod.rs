@@ -17,10 +17,11 @@ mod coverage;
 mod noise;
 mod noise_report;
 mod pool;
+pub(crate) mod predicate_unification;
 mod search;
 
 #[cfg(test)]
-#[path = "../../../unit_tests/learners/sub_h_comb/test_helpers.rs"]
+#[path = "../../unit_tests/hypothesis_combination/test_helpers.rs"]
 mod test_helpers;
 
 use coverage::{build_profiles, within, ExampleSet, HProfile, Profiled};
@@ -28,13 +29,13 @@ use noise::{uncovered, uncovered_report};
 use pool::best_of_pool;
 use search::{undominated, Search, BRANCHING_FACTOR, MAX_EFFORT};
 
-use super::predicate_unification::PredDefTable;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
     hypothesis::{Hypothesis, OwnedPackedH, PackedH, PackedMetaSubGroups},
     program::{PredicateTable, SymbolArity},
     ParallelConfig, ResolutionConfig,
 };
+use predicate_unification::PredDefTable;
 
 /// The read-only program context every stage after generalisation needs.
 ///
@@ -42,7 +43,7 @@ use crate::{
 /// so they are passed as one value rather than re-listed at each hop.
 /// `Copy`, so handing it on costs nothing.
 #[derive(Clone, Copy)]
-pub(super) struct SearchCtx<'a> {
+pub(crate) struct SearchCtx<'a> {
     pub(super) heap: &'a ProgramHeap,
     pub(super) predicate_table: &'a PredicateTable,
     /// The hypotheses, named by index.
@@ -78,7 +79,7 @@ impl<'a> SearchCtx<'a> {
 ///
 /// `pos_goals` and `neg_goals` are the examples, compiled onto the program
 /// heap. At most 1024 of either can be learned from.
-pub(super) fn combine(
+pub(crate) fn combine(
     pos_goals: &[usize],
     neg_goals: &[usize],
     ctx: SearchCtx,

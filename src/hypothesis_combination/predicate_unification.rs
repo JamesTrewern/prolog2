@@ -25,10 +25,10 @@ use crate::{
 /// ([`DirGraph`] over `[u16; 16]`). A hypothesis cannot invent
 /// more predicates than it has clauses, so bounding `max_clause` by this
 /// bounds the number of clause sets too.
-pub(super) const MAX_PRED_DEFS: usize = 16;
+pub(crate) const MAX_PRED_DEFS: usize = 16;
 
 #[derive(Debug)]
-pub(super) struct PredDef {
+pub(crate) struct PredDef {
     /// Sorted by `clause_idx`.
     pub meta_subs: SmallVec<[MetaSub; PRED_DEF_DEFAULT_SIZE]>,
 }
@@ -47,7 +47,7 @@ impl DerefMut for PredDef {
 
 impl PredDef {
     /// Take clauses to form new predicate definition (orders clauses)
-    pub(super) fn new(mut meta_subs: SmallVec<[MetaSub; PRED_DEF_DEFAULT_SIZE]>) -> Self {
+    pub(crate) fn new(mut meta_subs: SmallVec<[MetaSub; PRED_DEF_DEFAULT_SIZE]>) -> Self {
         meta_subs.sort_by_key(|meta_sub| meta_sub.clause_idx);
         Self { meta_subs }
     }
@@ -121,7 +121,7 @@ impl PredDef {
     /// invented predicate when its head predicate is still a variable, and
     /// depends on the body predicates that are. `heap` is the heap the
     /// substitutions' variables live on.
-    pub(super) fn extract_pred_defs_from_h(
+    pub(crate) fn extract_pred_defs_from_h(
         meta_subs: &mut Vec<MetaSub>,
         predicate_table: &PredicateTable,
         heap: &impl Heap,
@@ -254,7 +254,7 @@ fn symmetries(predicate_table: &PredicateTable, clause_idx: usize) -> impl Itera
 /// the least, by `key`, of its reorderings under that meta clause's
 /// symmetries. Two sets of bindings that give the same clause with its body
 /// in another order come out the same.
-pub(super) fn least_reordering<T: Copy, K: Ord>(
+pub(crate) fn least_reordering<T: Copy, K: Ord>(
     bindings: &mut [T],
     key: impl Fn(T) -> K,
     predicate_table: &PredicateTable,
@@ -759,7 +759,7 @@ pub(super) fn key_from_profile(
 }
 
 #[derive(Default, Debug)]
-pub(super) struct PredDefTable {
+pub(crate) struct PredDefTable {
     /// Every definition, grounded, one group each.
     pred_defs: PackedMetaSubGroups,
     /// Symbol id of each constant coined to name a predicate defined here,
@@ -791,7 +791,7 @@ impl PredDefTable {
     /// subsets for: past this, `2^n` probes lose to one signature scan.
     const MAX_FLIPPABLE: usize = 8;
 
-    pub(super) fn insert(
+    pub(crate) fn insert(
         &mut self,
         pred_def: PredDef,
         predicate_table: &PredicateTable,
@@ -882,11 +882,11 @@ impl PredDefTable {
     }
 
     /// Number of definitions.
-    pub(super) fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.pred_defs.len()
     }
 
-    pub(super) fn get(&self, index: usize) -> PredDefRef<'_> {
+    pub(crate) fn get(&self, index: usize) -> PredDefRef<'_> {
         self.pred_defs.get(index)
     }
 
@@ -1089,5 +1089,5 @@ impl PredDef {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/learners/predicate_unification.rs"]
+#[path = "../../unit_tests/hypothesis_combination/predicate_unification.rs"]
 mod tests;

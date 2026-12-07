@@ -135,7 +135,7 @@ mod hypothesis_resolution_tests {
     use crate::{
         app::App,
         heap::QueryHeap,
-        hypothesis::{PackedH, OwnedPackedH, PackedMetaSubGroups},
+        hypothesis::{OwnedPackedH, PackedH, PackedMetaSubGroups},
         parser::_build_clause,
     };
 

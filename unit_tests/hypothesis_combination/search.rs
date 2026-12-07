@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{undominated, Group, Search, BRANCHING_FACTOR, MAX_EFFORT};
-use crate::{learners::sub_h_comb::coverage::HProfile, utils::BitFlag};
+use crate::{hypothesis_combination::coverage::HProfile, utils::BitFlag};
 
 type Set = u8;
 

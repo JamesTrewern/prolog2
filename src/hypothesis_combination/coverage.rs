@@ -216,5 +216,5 @@ pub(super) fn within<B: BitFlag>(
 }
 
 #[cfg(test)]
-#[path = "../../../unit_tests/learners/sub_h_comb/coverage.rs"]
+#[path = "../../unit_tests/hypothesis_combination/coverage.rs"]
 mod tests;

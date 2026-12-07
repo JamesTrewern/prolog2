@@ -1,6 +1,6 @@
 use super::{uncovered, uncovered_report};
 use crate::{
-    learners::sub_h_comb::{
+    hypothesis_combination::{
         coverage::{within, Profiled},
         test_helpers::toy_model::{model, single, Model, BASE},
     },
@@ -66,7 +66,7 @@ fn the_report_is_on_each_uncovered_positive() {
 /// The report does not depend on how wide the profiles' sets are.
 #[test]
 fn the_report_is_the_same_at_every_width() {
-    use crate::learners::sub_h_comb::coverage::{ExampleSet, HProfile};
+    use crate::hypothesis_combination::coverage::{ExampleSet, HProfile};
 
     fn narrowed<B: ExampleSet>(profiles: &[HProfile]) -> Vec<HProfile<B>> {
         profiles

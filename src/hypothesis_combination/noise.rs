@@ -119,5 +119,5 @@ pub(super) fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseRep
 }
 
 #[cfg(test)]
-#[path = "../../../unit_tests/learners/sub_h_comb/noise.rs"]
+#[path = "../../unit_tests/hypothesis_combination/noise.rs"]
 mod tests;

@@ -43,7 +43,7 @@ use super::{
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
     hypothesis::{Hypothesis, OwnedPackedH},
-    learners::sub_h_comb::SearchCtx,
+    hypothesis_combination::SearchCtx,
     resolution::{build, Substitution},
 };
 
@@ -170,7 +170,7 @@ impl Boundary {
 
 /// The example hypotheses for one noisy positive.
 #[derive(Debug)]
-pub(super) struct Examples<B = crate::learners::sub_h_comb::coverage::Coverage> {
+pub(super) struct Examples<B = crate::hypothesis_combination::coverage::Coverage> {
     pub(super) lone: Vec<Lone<B>>,
     pub(super) pairs: Vec<Pair<B>>,
     pub(super) definitions: Definitions,
@@ -1217,5 +1217,5 @@ pub(super) fn report_positive<B: ExampleSet>(
 /// nothing more), `p4` only with a negative but no one negative in
 /// particular, and nothing covers `p5`.
 #[cfg(test)]
-#[path = "../../../unit_tests/learners/sub_h_comb/noise_report.rs"]
+#[path = "../../unit_tests/hypothesis_combination/noise_report.rs"]
 mod tests;

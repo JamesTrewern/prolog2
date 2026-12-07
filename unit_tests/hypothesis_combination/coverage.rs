@@ -1,5 +1,5 @@
 use super::{build_profiles, within};
-use crate::learners::sub_h_comb::test_helpers::fixture::fixture;
+use crate::hypothesis_combination::test_helpers::fixture::fixture;
 use crate::utils::BitFlag;
 use crate::{learners::compile_examples, ParallelConfig};
 

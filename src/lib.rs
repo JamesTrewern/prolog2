@@ -198,6 +198,9 @@ pub mod app;
 pub mod heap;
 /// The clauses a proof learns, and the forms a hypothesis is held in.
 pub mod hypothesis;
+/// Combination of the sub hypotheses a learner finds into the hypotheses
+/// returned.
+mod hypothesis_combination;
 /// Learning strategies built on top of prolog^2 engine.
 ///
 /// Private: the strategies are reached through [`App`](app::App), not named

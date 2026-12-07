@@ -19,16 +19,17 @@ use crate::{
         VarReg, Walk,
     },
     hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubGroups},
-    learners::predicate_unification::{least_reordering, PredDef, PredDefTable, MAX_PRED_DEFS},
+    hypothesis_combination::{
+        combine,
+        predicate_unification::{least_reordering, PredDef, PredDefTable, MAX_PRED_DEFS},
+        SearchCtx,
+    },
     program::PredicateTable,
     resolution::Proof,
     ResolutionConfig,
 };
 
-use super::{
-    compile_examples,
-    sub_h_comb::{combine, SearchCtx},
-};
+use super::compile_examples;
 
 use hashbrown::HashTable;
 use lazy_static::lazy_static;
