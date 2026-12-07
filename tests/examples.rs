@@ -440,6 +440,9 @@ fn parallel_trains() {
     );
 }
 
+/// Smaller bounds than the colreg configs set, to keep the tests short.
+/// Each must still find a hypothesis: a run that finds none writes a noise
+/// report to the working directory.
 const COLREG_CONF: ResolutionConfig = ResolutionConfig {
     max_depth: 5,
     max_clause: 2,
@@ -451,8 +454,11 @@ const COLREG_CONF: ResolutionConfig = ResolutionConfig {
 fn cpa_side() {
     let mut app = App::from_config_json("examples/colreg/cpa_side.json")
         .expect("failed to load config")
-        .resolution(|_| COLREG_CONF);
-    let _result = app.run_parallel();
+        .resolution(|_| COLREG_CONF)
+        // One positive needs more clauses than `COLREG_CONF` allows. Left
+        // as noise, it does not end the run with a noise report.
+        .parallel(|parallel| parallel.pos_noise(1));
+    assert!(app.run_parallel().is_some());
 }
 
 #[test]
@@ -460,7 +466,7 @@ fn turn() {
     let mut app = App::from_config_json("examples/colreg/turn.json")
         .expect("failed to load config")
         .resolution(|_| COLREG_CONF);
-    let _result = app.run_parallel();
+    assert!(app.run_parallel().is_some());
 }
 
 #[test]
@@ -468,7 +474,7 @@ fn avoid() {
     let mut app = App::from_config_json("examples/colreg/avoid.json")
         .expect("failed to load config")
         .resolution(|_| COLREG_CONF);
-    let _result = app.run_parallel();
+    assert!(app.run_parallel().is_some());
 }
 
 #[test]
@@ -476,5 +482,5 @@ fn resume() {
     let mut app = App::from_config_json("examples/colreg/resume.json")
         .expect("failed to load config")
         .resolution(|_| COLREG_CONF);
-    let _result = app.run_parallel();
+    assert!(app.run_parallel().is_some());
 }
