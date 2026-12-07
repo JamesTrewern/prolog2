@@ -6,7 +6,7 @@ use crate::utils::BitFlag;
 use crate::{
     hypothesis_combination::{
         coverage::HProfile,
-        noise::noisy_positives,
+        noise::tolerance::noisy_positives,
         test_helpers::toy_model::{model, single, Model, BASE},
     },
     ParallelConfig,

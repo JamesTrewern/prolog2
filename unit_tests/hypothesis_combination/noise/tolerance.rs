@@ -1,7 +1,7 @@
-use super::{uncovered, uncovered_report, within_tolerance};
+use super::{uncovered, uncovered_report, within_tolerance, Profiled};
 use crate::{
     hypothesis_combination::{
-        coverage::{specialise, Profiled},
+        coverage::specialise,
         test_helpers::toy_model::{model, single, Model, BASE},
     },
     utils::BitFlag,

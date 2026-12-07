@@ -9,14 +9,37 @@
 //! Each such positive that the rest do entail is a [`NoisyPositive`]: the
 //! positive and the negatives it comes with.
 
-use super::{
-    coverage::{covered_by, Coverage, ExampleSet, HProfile, Profiled},
-    noise_report::{report_positive, within_bound, NoiseReport},
-};
+use super::report::{report_positive, within_bound, NoiseReport};
 use crate::{
     heap::{Heap, QueryHeap},
-    hypothesis_combination::SearchCtx,
+    hypothesis_combination::{
+        coverage::{Coverage, ExampleSet, HProfile},
+        SearchCtx,
+    },
+    utils::BitFlag,
 };
+
+/// The examples and the profile of every sub hypothesis, as noise handling
+/// passes them around.
+#[derive(Clone, Copy)]
+pub(super) struct Profiled<'a, B = Coverage> {
+    /// The profiles of the sub hypotheses within the negative noise bound.
+    pub(super) kept: &'a [HProfile<B>],
+    /// The profiles of the others.
+    pub(super) rest: &'a [HProfile<B>],
+    pub(super) pos_goals: &'a [usize],
+    pub(super) neg_goals: &'a [usize],
+    pub(super) ctx: SearchCtx<'a>,
+}
+
+/// The positives that `profiles` cover between them.
+pub(super) fn covered_by<'a, B: BitFlag + 'a>(
+    profiles: impl IntoIterator<Item = &'a HProfile<B>>,
+) -> B {
+    profiles
+        .into_iter()
+        .fold(B::empty(), |all, p| all.union(&p.coverage))
+}
 
 /// A positive no sub hypothesis within the bound proves, though others do,
 /// and the negatives it is proved with.
@@ -56,7 +79,7 @@ impl<B: ExampleSet> NoisyPositive<B> {
 /// after each moved down, so both read as if they were never examples. The
 /// goals taken out are returned. Over the bound, the error is the report on
 /// them.
-pub(super) fn within_tolerance<B: ExampleSet>(
+pub(in crate::hypothesis_combination) fn within_tolerance<B: ExampleSet>(
     kept: &mut [HProfile<B>],
     over_general: &[HProfile<B>],
     pos_goals: &mut Vec<usize>,
@@ -167,5 +190,5 @@ fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseReport {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/hypothesis_combination/noise.rs"]
+#[path = "../../../unit_tests/hypothesis_combination/noise/tolerance.rs"]
 mod tests;

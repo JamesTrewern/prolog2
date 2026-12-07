@@ -1,7 +1,7 @@
 //! Why a positive example cannot be entailed within the negative noise
 //! bound.
 //!
-//! For a run that [`noise`](super::noise) finds cannot go on: some positive
+//! For a run that [`within_tolerance`](super::within_tolerance) finds cannot go on: some positive
 //! is entailed by no sub hypothesis within the bound, though sub hypotheses
 //! over it do entail it.
 //! [`report_positive`] gives, for such a positive, the negatives that come
@@ -36,14 +36,14 @@ use std::{
 use rayon::prelude::*;
 use smallvec::SmallVec;
 
-use super::{
-    coverage::{covered_by, ExampleSet, HProfile, Profiled},
-    noise::NoisyPositive,
-};
+use super::tolerance::{covered_by, NoisyPositive, Profiled};
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
     hypothesis::{Hypothesis, OwnedPackedH},
-    hypothesis_combination::SearchCtx,
+    hypothesis_combination::{
+        coverage::{ExampleSet, HProfile},
+        SearchCtx,
+    },
     resolution::{build, Substitution},
 };
 
@@ -775,7 +775,7 @@ enum Block {
 
 /// The report, to be written out as text or as Markdown.
 #[derive(Debug, Default)]
-pub(super) struct NoiseReport {
+pub(in crate::hypothesis_combination) struct NoiseReport {
     blocks: Vec<Block>,
 }
 
@@ -808,6 +808,23 @@ impl NoiseReport {
         self.blocks.push(Block::Line(text.into()));
     }
 
+    /// Print the report to the terminal, under its heading.
+    pub(in crate::hypothesis_combination) fn print(&self) {
+        println!("=== Noise ===\n{}", self.text());
+    }
+
+    /// Write the report as Markdown to `noise_report_<time>.md` in the
+    /// working directory, and print where it went or why it could not be
+    /// written.
+    pub(in crate::hypothesis_combination) fn write_to_file(&self) {
+        let time_stamp = chrono::Utc::now().format("%d-%m-%Y,%H:%M:%S");
+        let path = format!("noise_report_{time_stamp}.md");
+        match std::fs::write(&path, self.markdown()) {
+            Ok(()) => println!("Noise report written to {path}"),
+            Err(error) => eprintln!("Could not write {path}: {error}"),
+        }
+    }
+
     /// For the terminal: sections ruled off with `=`, sub sections with
     /// `-`, positives with a double `=`, and lists tab indented.
     pub(super) fn text(&self) -> String {
@@ -834,7 +851,7 @@ impl NoiseReport {
 
     /// For a file: a heading per positive and per section, a rule per sub
     /// section, and lists as bullets of code.
-    pub(super) fn markdown(&self) -> String {
+    fn markdown(&self) -> String {
         let mut markdown = String::new();
         for block in &self.blocks {
             match block {
@@ -1217,5 +1234,5 @@ pub(super) fn report_positive<B: ExampleSet>(
 /// nothing more), `p4` only with a negative but no one negative in
 /// particular, and nothing covers `p5`.
 #[cfg(test)]
-#[path = "../../unit_tests/hypothesis_combination/noise_report.rs"]
+#[path = "../../../unit_tests/hypothesis_combination/noise/report.rs"]
 mod tests;

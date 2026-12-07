@@ -9,7 +9,7 @@
 //!    noise bound are kept.
 //! 3. **Noise** (`noise`): the positives none of them proves are left out
 //!    of the examples when the positive noise bound allows, and otherwise
-//!    end the run with a report (`noise_report`).
+//!    end the run with a report.
 //! 4. **Search** (`search`): groups of sub hypotheses covering the
 //!    positives are built from the profiles alone.
 //! 5. **Pool** (`pool`): each group's hypothesis is reduced, proved and
@@ -17,7 +17,6 @@
 
 mod coverage;
 mod noise;
-mod noise_report;
 mod pool;
 pub(crate) mod predicate_unification;
 mod search;
@@ -167,13 +166,8 @@ fn combine_as<B: ExampleSet>(
             }
         }
         Err(report) => {
-            println!("=== Noise ===\n{}", report.text());
-            let time_stamp = chrono::Utc::now().format("%d-%m-%Y,%H:%M:%S");
-            let path = format!("noise_report_{time_stamp}.md");
-            match std::fs::write(&path, report.markdown()) {
-                Ok(()) => println!("Noise report written to {path}"),
-                Err(error) => eprintln!("Could not write {path}: {error}"),
-            }
+            report.print();
+            report.write_to_file();
             println!("No Valid Hypothesis Found");
             return None;
         }

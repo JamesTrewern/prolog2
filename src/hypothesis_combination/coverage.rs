@@ -34,32 +34,10 @@ use crate::{
 /// can be of any [`BitFlag`].
 pub(super) type Coverage = u128;
 
-/// The positives that `profiles` cover between them.
-pub(super) fn covered_by<'a, B: BitFlag + 'a>(
-    profiles: impl IntoIterator<Item = &'a HProfile<B>>,
-) -> B {
-    profiles
-        .into_iter()
-        .fold(B::empty(), |all, p| all.union(&p.coverage))
-}
-
 /// What the stages after profiling ask of the set an [`HProfile`] holds.
 pub(super) trait ExampleSet: BitFlag + Hash + Ord + Send + Sync + Debug {}
 
 impl<B: BitFlag + Hash + Ord + Send + Sync + Debug> ExampleSet for B {}
-
-/// The examples and the profile of every sub hypothesis, as noise handling
-/// passes them around.
-#[derive(Clone, Copy)]
-pub(super) struct Profiled<'a, B = Coverage> {
-    /// The profiles of the sub hypotheses within the negative noise bound.
-    pub(super) kept: &'a [HProfile<B>],
-    /// The profiles of the others.
-    pub(super) rest: &'a [HProfile<B>],
-    pub(super) pos_goals: &'a [usize],
-    pub(super) neg_goals: &'a [usize],
-    pub(super) ctx: SearchCtx<'a>,
-}
 
 /// One sub hypothesis and what it proves.
 ///
