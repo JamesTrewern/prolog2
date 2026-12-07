@@ -6,7 +6,7 @@ use crate::{
         VarBind::{Addr, VarId},
         VarReg,
     },
-    program::Hypothesis,
+    hypothesis::ActiveHypothesis,
     resolution::Substitution,
 };
 
@@ -21,7 +21,7 @@ fn template_head(heap: &mut QueryHeap) -> usize {
 fn a_head_bound_to_an_invented_predicate_variable_is_invented() {
     let mut heap = QueryHeap::new(test_prog(), None);
     let head = template_head(&mut heap);
-    let mut hypothesis = Hypothesis::default();
+    let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
 
     let mut substitution = Substitution::new(2);
@@ -37,7 +37,7 @@ fn a_head_bound_to_an_invented_predicate_variable_is_invented() {
 fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
     let mut heap = QueryHeap::new(test_prog(), None);
     let head = template_head(&mut heap);
-    let mut hypothesis = Hypothesis::default();
+    let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
     let mut substitution = Substitution::new(2);
     substitution.set_arg(1, VarId(1));
@@ -59,7 +59,7 @@ fn a_head_bound_to_a_constant_is_not_invented() {
     let head = template_head(&mut heap);
     let p = heap.symbols().set_const("env_tests_p");
     let p_addr = heap.heap_push((Con, p));
-    let mut hypothesis = Hypothesis::default();
+    let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
 
     let mut substitution = Substitution::new(2);
@@ -73,7 +73,7 @@ fn a_constant_headed_template_is_not_invented() {
     let p = heap.symbols().set_const("env_tests_p");
     heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
-    let mut hypothesis = Hypothesis::default();
+    let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
 
     let mut substitution = Substitution::new(2);

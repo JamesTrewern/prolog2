@@ -15,6 +15,7 @@ use std::collections::HashMap;
 
 use crate::{
     heap::{Heap, Tag::*},
+    hypothesis::ClauseH,
     program::{Clause, PredicateTable, SymbolArity},
 };
 
@@ -35,11 +36,11 @@ use crate::{
 /// variables as `Arg` cells; new literals are built onto it. A hypothesis
 /// holding a `Var` cell is returned as it is.
 pub(super) fn inline(
-    mut clauses: Vec<Clause>,
+    mut clauses: ClauseH,
     keep: &[SymbolArity],
     heap: &mut impl Heap,
     predicate_table: &PredicateTable,
-) -> Vec<Clause> {
+) -> ClauseH {
     if clauses.iter().any(|clause| has_var_cell(clause, heap)) {
         return clauses;
     }
@@ -208,5 +209,5 @@ fn unfold(
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/learners/inline.rs"]
+#[path = "../../unit_tests/hypothesis/inline.rs"]
 mod tests;

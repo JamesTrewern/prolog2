@@ -1,6 +1,6 @@
-use super::inline;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
+    hypothesis::{ClauseH, Hypothesis},
     parser::_build_clause,
     program::{Clause, PredicateTable},
     resolution::{build, Substitution},
@@ -13,7 +13,7 @@ fn inlined(source: &[&str]) -> Vec<String> {
 
 fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String> {
     let mut prog = ProgramHeap::new();
-    let parsed: Vec<Clause> = source
+    let parsed: ClauseH = source
         .iter()
         .map(|clause| _build_clause(&mut prog, clause))
         .collect();
@@ -21,7 +21,7 @@ fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String
     let mut heap = QueryHeap::new(&prog, None);
     // Rebuilt in query space with every variable left an `Arg`, as the
     // clauses of a hypothesis are.
-    let clauses = parsed
+    let clauses: ClauseH = parsed
         .iter()
         .map(|clause| {
             let mut substitution = Substitution::new(clause.max_arg_id);
@@ -39,10 +39,9 @@ fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String
             Clause::new(literals, None, clause.max_arg_id)
         })
         .collect();
-    inline(clauses, &[(t, 2)], &mut heap, predicate_table)
-        .iter()
-        .map(|clause| clause.to_string(&heap))
-        .collect()
+    clauses
+        .inlined(&[(t, 2)], &mut heap, predicate_table)
+        .clause_strings(&mut heap, predicate_table)
 }
 
 #[test]

@@ -3,14 +3,14 @@ use std::collections::HashMap;
 use super::{super::Clause, Predicate, PredicateRef, PredicateTable};
 use crate::{
     heap::{test_prog, Heap, ProgramHeap, QueryHeap},
+    hypothesis::ActiveHypothesis,
     predicate_modules::PredReturn,
-    program::Hypothesis,
     ResolutionConfig,
 };
 
 fn pred_fn_placeholder(
     _heap: &mut QueryHeap,
-    _hypothesis: &Hypothesis,
+    _hypothesis: &ActiveHypothesis,
     _goal: usize,
     _predicate_table: &PredicateTable,
     _config: ResolutionConfig,

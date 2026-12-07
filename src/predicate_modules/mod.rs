@@ -46,7 +46,8 @@ use crate::{
         Heap, QueryHeap,
         VarBind::{self, Addr},
     },
-    program::{Hypothesis, PredicateTable},
+    hypothesis::ActiveHypothesis,
+    program::PredicateTable,
     Bindings, ResolutionConfig,
 };
 use smallvec::SmallVec;
@@ -135,7 +136,7 @@ impl PredReturn {
 /// - `ResolutionConfig` — engine configuration
 pub type PredicateFunction = for<'a> fn(
     &mut QueryHeap<'a>,
-    &Hypothesis,
+    &ActiveHypothesis,
     usize,
     &PredicateTable,
     ResolutionConfig,

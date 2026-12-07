@@ -10,10 +10,9 @@ use crate::{
         ArgRegs, Heap, HeapPoint, QueryHeap, SymbolDB, Tag,
         VarBind::{self, Addr, VarId},
     },
+    hypothesis::{Constraints, Hypothesis},
     predicate_modules::{FnChoice, PredReturn, PredicateFunction},
-    program::{
-        BitFlag64, Clause, Constraints, HypothesisTrait, PredicateRef, PredicateTable, MAX_ARG,
-    },
+    program::{BitFlag64, Clause, PredicateRef, PredicateTable, MAX_ARG},
     resolution::{
         build::{build, re_build_bound_arg_terms},
         choices::Choices,
@@ -136,7 +135,7 @@ impl<'a> Env<'a> {
     /// — always sees the whole hypothesis, since reusing learned clauses
     /// across examples is the point of resolving such a goal at all; see the
     /// `None` arm of [`Self::get_choices_con_pred`].
-    pub(super) fn get_choices<H: HypothesisTrait>(
+    pub(super) fn get_choices<H: Hypothesis>(
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
@@ -184,7 +183,7 @@ impl<'a> Env<'a> {
     /// The hypothesis itself is always offered: this goal may *be* the
     /// invented predicate, and denying it its own clauses would leave the
     /// predicate undefinable.
-    fn get_choices_var_pred<H: HypothesisTrait>(
+    fn get_choices_var_pred<H: Hypothesis>(
         &mut self,
         heap: &QueryHeap,
         hypothesis: &mut H,
@@ -217,7 +216,7 @@ impl<'a> Env<'a> {
     /// If symbol/arity is a predicate function select PredFn strategy
     /// If symbol/arity is a known predicate use hashmap to get clauses + hypothesis
     /// If symbol/arity is unkown predicate get hypothesis and variable predicate clauses
-    fn get_choices_con_pred<H: HypothesisTrait>(
+    fn get_choices_con_pred<H: Hypothesis>(
         &mut self,
         heap: &QueryHeap,
         hypothesis: &mut H,
@@ -267,7 +266,7 @@ impl<'a> Env<'a> {
 
     // ── undo / backtrack ────────────────────────────────────────────────
 
-    pub(super) fn undo_try<H: HypothesisTrait>(
+    pub(super) fn undo_try<H: Hypothesis>(
         &mut self,
         hypothesis: &mut H,
         heap: &mut QueryHeap,
@@ -330,7 +329,7 @@ impl<'a> Env<'a> {
 
     // ── try choices (dispatch) ──────────────────────────────────────────
 
-    pub(super) fn try_choices<H: HypothesisTrait>(
+    pub(super) fn try_choices<H: Hypothesis>(
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
@@ -364,7 +363,7 @@ impl<'a> Env<'a> {
 
     // ── predicate function resolution ─────────────────────────────────────
 
-    fn try_pred_fn<H: HypothesisTrait>(
+    fn try_pred_fn<H: Hypothesis>(
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
@@ -448,7 +447,7 @@ impl<'a> Env<'a> {
 
     // ── clause-based resolution ─────────────────────────────────────────
 
-    fn try_clause<H: HypothesisTrait>(
+    fn try_clause<H: Hypothesis>(
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
@@ -622,7 +621,7 @@ impl<'a> Env<'a> {
     ///
     /// The template's constraints are not applied and no clause is added:
     /// both happened when the clause was learned.
-    fn try_hypothesis<H: HypothesisTrait>(
+    fn try_hypothesis<H: Hypothesis>(
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &H,
@@ -724,7 +723,7 @@ impl<'a> Env<'a> {
 
 /// Whether the hypothesis' constraints hold under a unification; if not,
 /// its bindings are undone.
-fn constraints_hold<H: HypothesisTrait>(
+fn constraints_hold<H: Hypothesis>(
     heap: &mut QueryHeap,
     hypothesis: &H,
     substitution: &Substitution,
@@ -759,7 +758,7 @@ fn build_goals(
 ///
 /// `head` is the template's head and `substitution` holds the hypothesis
 /// clause's bindings as recorded, so the register is dereferenced here.
-fn head_is_invented<H: HypothesisTrait>(
+fn head_is_invented<H: Hypothesis>(
     heap: &QueryHeap,
     hypothesis: &H,
     substitution: &Substitution,

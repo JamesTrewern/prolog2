@@ -1,7 +1,8 @@
 use crate::{
     heap::{Heap, QueryHeap},
+    hypothesis::ActiveHypothesis,
     predicate_modules::utils::{goal_arg, resolve_to_cell_and_addr},
-    program::{Hypothesis, PredicateTable},
+    program::PredicateTable,
     resolution::Proof,
     ResolutionConfig,
 };
@@ -11,7 +12,7 @@ use super::{PredReturn, PredicateModule};
 /// Negation as failure: succeeds if the inner goal cannot be proven
 pub fn not(
     heap: &mut QueryHeap,
-    hypothesis: &Hypothesis,
+    hypothesis: &ActiveHypothesis,
     goal: usize,
     predicate_table: &PredicateTable,
     config: ResolutionConfig,
@@ -63,7 +64,7 @@ pub fn not(
 ///find_all(+Template,:Goal,-Bag)
 pub fn findall(
     _heap: &mut QueryHeap,
-    _hypothesis: &Hypothesis,
+    _hypothesis: &ActiveHypothesis,
     _goal: usize,
     _predicate_table: &PredicateTable,
     _config: ResolutionConfig,

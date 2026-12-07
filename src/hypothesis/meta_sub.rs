@@ -6,6 +6,11 @@ use crate::{
     META_SUBS_DEFAULT_SIZE,
 };
 
+/// One ground clause as stored in a [`PackedMetaSubGroups`]:
+/// `[clause_idx, subs...]`, the index of its meta clause and the register
+/// value of each of that clause's meta variables.
+pub(crate) type PackedMetaSub = [usize];
+
 #[derive(Debug, Clone)]
 pub struct MetaSub {
     /// Where the meta clause sits in the predicate table's clause arena.
@@ -54,7 +59,7 @@ impl MetaSub {
 /// A clause as the arena index of a meta clause and the bindings of its
 /// meta variables.
 ///
-/// Implemented by the owned [`MetaSub`] and by a packed `[usize]` holding
+/// Implemented by the owned [`MetaSub`] and by a [`PackedMetaSub`] holding
 /// `[clause_idx, subs...]`, so a stored clause is read in place.
 pub(crate) trait MetaSubTrait {
     fn clause_idx(&self) -> usize;
@@ -96,7 +101,7 @@ impl MetaSubTrait for MetaSub {
     }
 }
 
-impl MetaSubTrait for [usize] {
+impl MetaSubTrait for PackedMetaSub {
     fn clause_idx(&self) -> usize {
         self[0]
     }
@@ -112,7 +117,7 @@ impl MetaSubTrait for [usize] {
 /// A group is whatever the owner makes it: a predicate definition, a
 /// hypothesis. Append-only.
 #[derive(Debug, Default)]
-pub(crate) struct PackedMetaSubs {
+pub(crate) struct PackedMetaSubGroups {
     words: Vec<usize>,
     /// End of each clause in `words`.
     clause_ends: Vec<u32>,
@@ -120,7 +125,7 @@ pub(crate) struct PackedMetaSubs {
     group_ends: Vec<u32>,
 }
 
-impl PackedMetaSubs {
+impl PackedMetaSubGroups {
     /// Append `group` as one group.
     pub(crate) fn push<'a, T: MetaSubTrait + ?Sized + 'a>(
         &mut self,
@@ -201,7 +206,7 @@ impl<'a> MetaSubGroup<'a> {
         self.ends.len()
     }
 
-    pub(crate) fn get(&self, index: usize) -> &'a [usize] {
+    pub(crate) fn get(&self, index: usize) -> &'a PackedMetaSub {
         let start = match index {
             0 => self.start,
             _ => self.ends[index - 1] as usize,
@@ -209,11 +214,11 @@ impl<'a> MetaSubGroup<'a> {
         &self.words[start..self.ends[index] as usize]
     }
 
-    pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = &'a [usize]> + '_ {
+    pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = &'a PackedMetaSub> + '_ {
         (0..self.len()).map(|index| self.get(index))
     }
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/program/meta_sub.rs"]
+#[path = "../../unit_tests/hypothesis/meta_sub.rs"]
 mod tests;

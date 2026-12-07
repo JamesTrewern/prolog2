@@ -5,9 +5,10 @@ use crate::{
         VarBind::{self, *},
         VarReg,
     },
+    hypothesis::{Constraints, ActiveHypothesis, MetaSubTrait, PackedMetaSubGroups},
     learners::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     parser::_build_clause,
-    program::{Clause, Constraints, Hypothesis, MetaSubTrait, PackedMetaSubs, PredicateTable},
+    program::{Clause, PredicateTable},
     resolution::{build, Proof, Substitution},
     ResolutionConfig,
 };
@@ -64,8 +65,8 @@ fn build_hypothesis<const N: usize, const M: usize>(
     meta_rules: [(&Clause, usize); N],
     meta_binds: [(usize, &[VarBind]); M],
     heap: &mut QueryHeap,
-) -> Hypothesis {
-    let mut h = Hypothesis::default();
+) -> ActiveHypothesis {
+    let mut h = ActiveHypothesis::default();
     // Ensure heap has var regs
     let mut max_var_id = 0;
     for (_, binds) in &meta_binds {
@@ -640,7 +641,7 @@ fn dependent_pred() {
 
 /// Bind each remaining predicate variable to the constant coined for it,
 /// as merging does, and pack the hypothesis.
-fn pack_grounded(h: &mut Hypothesis, heap: &QueryHeap, packed: &mut PackedMetaSubs) {
+fn pack_grounded(h: &mut ActiveHypothesis, heap: &QueryHeap, packed: &mut PackedMetaSubGroups) {
     for meta_sub in &mut h.meta_subs {
         for sub in &mut meta_sub.subs {
             if let Some(VarId(var_id)) = sub.get_bind() {
@@ -703,7 +704,7 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
     pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
     assert_eq!(pdt.len(), 3);
 
-    let mut hypotheses = PackedMetaSubs::default();
+    let mut hypotheses = PackedMetaSubGroups::default();
     pack_grounded(&mut h1, &heap, &mut hypotheses);
     pack_grounded(&mut h2, &heap, &mut hypotheses);
 
@@ -981,7 +982,7 @@ fn table_len(
     let mut pdt = PredDefTable::default();
     let mut vars = 0;
     for clauses in hypotheses {
-        let mut h = Hypothesis::default();
+        let mut h = ActiveHypothesis::default();
         for clause in *clauses {
             let binds: Vec<VarBind> = clause
                 .iter()

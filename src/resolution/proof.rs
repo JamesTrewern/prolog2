@@ -3,7 +3,8 @@
 use super::env::Env;
 use crate::{
     heap::{Heap, QueryHeap},
-    program::{Hypothesis, HypothesisTrait, PredicateTable},
+    hypothesis::{ActiveHypothesis, Hypothesis},
+    program::PredicateTable,
     ResolutionConfig,
 };
 
@@ -14,10 +15,10 @@ use crate::{
 /// solutions via backtracking.
 ///
 /// `H` is the form the hypothesis is held in, which also decides whether
-/// the proof learns: an owned [`Hypothesis`] may be extended, while a
+/// the proof learns: an owned [`ActiveHypothesis`] may be extended, while a
 /// borrowed one, or a borrowed list of ground clauses, is only tested.
 #[allow(private_bounds)]
-pub struct Proof<'a, H: HypothesisTrait = Hypothesis> {
+pub struct Proof<'a, H: Hypothesis = ActiveHypothesis> {
     stack: Vec<Env<'a>>,
     pointer: usize,
     pub hypothesis: H,
@@ -26,14 +27,14 @@ pub struct Proof<'a, H: HypothesisTrait = Hypothesis> {
 impl<'a> Proof<'a> {
     /// A learning proof starting from an empty hypothesis.
     pub fn new(heap: &QueryHeap, goals: &[usize]) -> Self {
-        Self::with_hypothesis(heap, goals, Hypothesis::default())
+        Self::with_hypothesis(heap, goals, ActiveHypothesis::default())
     }
 }
 
 #[allow(private_bounds)]
-impl<'a, H: HypothesisTrait> Proof<'a, H> {
-    /// A proof over `hypothesis`. Passing a [`Hypothesis`] by value lets
-    /// the proof extend it; `&Hypothesis` and `&[&[usize]]` (packed
+impl<'a, H: Hypothesis> Proof<'a, H> {
+    /// A proof over `hypothesis`. Passing a [`ActiveHypothesis`] by value lets
+    /// the proof extend it; `&Hypothesis` and `&PackedH` (packed
     /// `MetaSub`s) are tested without learning.
     pub fn with_hypothesis(heap: &QueryHeap, goals: &[usize], hypothesis: H) -> Self {
         let stack = goals

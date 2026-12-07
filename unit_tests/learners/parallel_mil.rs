@@ -238,7 +238,7 @@ mod merge_tests {
     fn merge(
         results: Vec<HypothesisMsg>,
         heap: &ProgramHeap,
-    ) -> (Vec<Cell>, PackedMetaSubs, PredDefTable) {
+    ) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
         let total = results.len();
         // No meta clauses, so no symmetries.
         merge_thread_results(

@@ -4,9 +4,10 @@
 pub(super) mod fixture {
     use crate::{
         heap::{Heap, ProgramHeap, Tag::Con, VarReg},
+        hypothesis::{MetaSub, PackedMetaSubGroups},
         learners::{compile_examples, predicate_unification::PredDefTable, sub_h_comb::SearchCtx},
         parser::_build_clause,
-        program::{MetaSub, PackedMetaSubs, PredicateTable},
+        program::PredicateTable,
         ParallelConfig, ResolutionConfig,
     };
 
@@ -26,7 +27,7 @@ pub(super) mod fixture {
     pub(in crate::learners) struct Fixture {
         pub(in crate::learners) prog_heap: ProgramHeap,
         pub(in crate::learners) predicate_table: PredicateTable,
-        pub(in crate::learners) hypotheses: PackedMetaSubs,
+        pub(in crate::learners) hypotheses: PackedMetaSubGroups,
         pub(in crate::learners) pdt: PredDefTable,
         pub(in crate::learners) neg_goals: Vec<usize>,
     }
@@ -57,7 +58,7 @@ pub(super) mod fixture {
         let rule = predicate_table.get_variable_clauses(1).unwrap();
         let clause_idx = predicate_table.index_of(&rule[0]).unwrap();
 
-        let mut hypotheses = PackedMetaSubs::default();
+        let mut hypotheses = PackedMetaSubGroups::default();
         for hypothesis in clauses {
             let meta_subs: Vec<MetaSub> = hypothesis
                 .iter()

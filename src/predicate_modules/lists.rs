@@ -10,7 +10,8 @@ use std::sync::Arc;
 use super::{maths::Number, utils::*, PredReturn, PredicateModule};
 use crate::{
     heap::{Heap, QueryHeap, Tag::*, VarBind::Addr, EMPTY_LIS, LIS},
-    program::{Hypothesis, PredicateTable},
+    hypothesis::ActiveHypothesis,
+    program::PredicateTable,
     ResolutionConfig,
 };
 
@@ -25,7 +26,7 @@ use crate::{
 /// Fails for partial or improper lists.
 pub fn length(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,
@@ -62,7 +63,7 @@ pub fn length(
 /// lists, partial lists, or a bound output argument.
 pub fn sort(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,

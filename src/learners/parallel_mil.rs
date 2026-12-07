@@ -18,8 +18,9 @@ use crate::{
         VarBind::{Addr, VarId},
         VarReg, Walk,
     },
+    hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubGroups},
     learners::predicate_unification::{least_reordering, PredDef, PredDefTable, MAX_PRED_DEFS},
-    program::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubs, PredicateTable},
+    program::PredicateTable,
     resolution::Proof,
     ResolutionConfig,
 };
@@ -122,7 +123,7 @@ fn generalise(
     predicate_table: &PredicateTable,
     heap: &ProgramHeap,
     config: ResolutionConfig,
-) -> (Vec<Cell>, PackedMetaSubs, PredDefTable) {
+) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(*CPU_COUNT - 1)
         .build()
@@ -187,13 +188,13 @@ fn merge_thread_results(
     heap: &ProgramHeap,
     total: usize,
     searched: &AtomicUsize,
-) -> (Vec<Cell>, PackedMetaSubs, PredDefTable) {
+) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
     let mut acc_heap = QueryHeap::new(heap, None);
     let mut terms = TermIndex::default();
     // Rebuilt from each message's `(cells, var_regs)` so its terms can be read.
     let mut msg_heap = QueryHeap::detached(heap);
     let mut pdt = PredDefTable::default();
-    let mut hypotheses = PackedMetaSubs::default();
+    let mut hypotheses = PackedMetaSubGroups::default();
     // Hypothesis content hash -> indices into `hypotheses`.
     let mut seen: HashTable<u32> = HashTable::new();
 

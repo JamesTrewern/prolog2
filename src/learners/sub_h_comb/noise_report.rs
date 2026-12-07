@@ -42,8 +42,8 @@ use super::{
 };
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
+    hypothesis::{Hypothesis, OwnedPackedH},
     learners::sub_h_comb::SearchCtx,
-    program::HypothesisTrait,
     resolution::{build, Substitution},
 };
 
@@ -993,7 +993,7 @@ pub(super) fn report_positive<B: ExampleSet>(
             let mut defs = SmallVec::new();
             let own = ctx.pdt.get(def_use.def as usize);
             ctx.pdt.dependencies(own.iter(), ctx.heap, &mut defs);
-            let meta_subs: Vec<&[usize]> = defs
+            let meta_subs: OwnedPackedH<'_> = defs
                 .iter()
                 .flat_map(|&def| {
                     let def = ctx.pdt.get(def as usize);

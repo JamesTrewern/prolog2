@@ -83,12 +83,12 @@
 //!     MATHS, META_PREDICATES, PredReturn, PredicateFunction, PredicateModule,
 //! };
 //! use prolog2::heap::QueryHeap;
-//! use prolog2::program::Hypothesis;
+//! use prolog2::hypothesis::ActiveHypothesis;
 //! use prolog2::program::PredicateTable;
 //!
 //! fn my_pred(
 //!     heap: &mut QueryHeap,
-//!     hypothesis: &Hypothesis,
+//!     hypothesis: &ActiveHypothesis,
 //!     goal: usize,
 //!     pred_table: &PredicateTable,
 //!     config: ResolutionConfig,
@@ -196,6 +196,8 @@ pub type Bindings = smallvec::SmallVec<[usize; BINDINGS_DEFAULT_SIZE]>;
 pub mod app;
 /// Heap memory management: cells, query heaps, and the symbol database.
 pub mod heap;
+/// The clauses a proof learns, and the forms a hypothesis is held in.
+pub mod hypothesis;
 /// Learning strategies built on top of prolog^2 engine.
 ///
 /// Private: the strategies are reached through [`App`](app::App), not named
@@ -209,7 +211,7 @@ mod learners;
 mod parser;
 /// Built-in predicate modules and the predicate module system.
 pub mod predicate_modules;
-/// Program representation: clauses, hypotheses, and the predicate table.
+/// Program representation: clauses and the predicate table.
 pub mod program;
 /// Resolution engine: proof search, unification, and term building.
 pub mod resolution;

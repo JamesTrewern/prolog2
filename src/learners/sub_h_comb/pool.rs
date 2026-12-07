@@ -22,8 +22,9 @@ use super::{
 };
 use crate::{
     heap::{ProgramHeap, QueryHeap},
+    hypothesis::{OwnedPackedH, PackedMetaSubGroups},
     learners::{predicate_unification::PredDefTable, sub_h_comb::SearchCtx},
-    program::{PackedMetaSubs, PredicateTable},
+    program::PredicateTable,
     resolution::Proof,
     utils::BitFlag,
     ResolutionConfig,
@@ -32,7 +33,7 @@ use crate::{
 /// The hypotheses chosen from a pool of groups.
 pub(super) struct Pool<B> {
     /// Every distinct hypothesis the pool gave, a group of clauses each.
-    pub(super) hypotheses: PackedMetaSubs,
+    pub(super) hypotheses: PackedMetaSubGroups,
     /// How many of them held up: proved every positive wanted and no more
     /// negatives than the bound.
     pub(super) held_up: usize,
@@ -68,7 +69,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
         .collect();
 
     // Build, and reduce, each group's hypothesis.
-    let mut built: Vec<Vec<&[usize]>> = groups
+    let mut built: Vec<OwnedPackedH<'_>> = groups
         .par_iter()
         .map(|group| {
             let members = group
@@ -96,7 +97,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
     let mut seen = std::collections::HashSet::new();
     built.retain(|hypothesis| seen.insert(hypothesis.clone()));
 
-    let mut hypotheses = PackedMetaSubs::default();
+    let mut hypotheses = PackedMetaSubGroups::default();
     for hypothesis in &built {
         hypotheses.push(hypothesis.iter().copied());
     }
@@ -146,11 +147,11 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
 /// without it, the clause is redundant and permanently removed.
 fn reduce<'m>(
     pos_goals: &[usize],
-    mut hypothesis: Vec<&'m [usize]>,
+    mut hypothesis: OwnedPackedH<'m>,
     heap: &ProgramHeap,
     predicate_table: &PredicateTable,
     config: ResolutionConfig,
-) -> Vec<&'m [usize]> {
+) -> OwnedPackedH<'m> {
     // Learning is off on the proofs below, not here.
     let config = ResolutionConfig {
         debug: false,

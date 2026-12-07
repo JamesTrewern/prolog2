@@ -28,10 +28,11 @@ use noise::{uncovered, uncovered_report};
 use pool::best_of_pool;
 use search::{undominated, Search, BRANCHING_FACTOR, MAX_EFFORT};
 
-use super::{inline::inline, predicate_unification::PredDefTable};
+use super::predicate_unification::PredDefTable;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
-    program::{HypothesisTrait, PackedMetaSubs, PredicateTable, SymbolArity},
+    hypothesis::{Hypothesis, OwnedPackedH, PackedH, PackedMetaSubGroups},
+    program::{PredicateTable, SymbolArity},
     ParallelConfig, ResolutionConfig,
 };
 
@@ -45,7 +46,7 @@ pub(super) struct SearchCtx<'a> {
     pub(super) heap: &'a ProgramHeap,
     pub(super) predicate_table: &'a PredicateTable,
     /// The hypotheses, named by index.
-    pub(super) hypotheses: &'a PackedMetaSubs,
+    pub(super) hypotheses: &'a PackedMetaSubGroups,
     /// The definitions of the predicates they invent.
     pub(super) pdt: &'a PredDefTable,
     pub(super) config: ResolutionConfig,
@@ -56,7 +57,7 @@ impl<'a> SearchCtx<'a> {
     pub(super) fn new(
         heap: &'a ProgramHeap,
         predicate_table: &'a PredicateTable,
-        hypotheses: &'a PackedMetaSubs,
+        hypotheses: &'a PackedMetaSubGroups,
         pdt: &'a PredDefTable,
         config: ResolutionConfig,
         parallel: ParallelConfig,
@@ -218,7 +219,7 @@ fn combine_as<B: ExampleSet>(
     let mut buffer = Vec::new();
     for (i, profile) in pool.best.iter().enumerate() {
         println!("Hypothesis {i}");
-        let hypothesis: Vec<&[usize]> = pool.hypotheses.get(profile.h as usize).iter().collect();
+        let hypothesis: OwnedPackedH<'_> = pool.hypotheses.get(profile.h as usize).iter().collect();
         buffer.push(hypothesis_string(
             &hypothesis,
             &targets,
@@ -244,15 +245,14 @@ fn combine_as<B: ExampleSet>(
 /// `hypothesis` as Prolog source, a clause to a line, with the predicates
 /// it defines in one clause unfolded apart from `targets`. Printed as well.
 fn hypothesis_string(
-    hypothesis: &[&[usize]],
+    hypothesis: &PackedH<'_>,
     targets: &[SymbolArity],
     heap: &ProgramHeap,
     predicate_table: &PredicateTable,
 ) -> String {
     // Clauses are built to be printed, on a scratch heap.
     let mut scratch = QueryHeap::new(heap, None);
-    let clauses = hypothesis.clauses(&mut scratch, predicate_table);
-    let clauses = inline(clauses, targets, &mut scratch, predicate_table);
+    let clauses = hypothesis.inlined(targets, &mut scratch, predicate_table);
     let mut buffer = String::new();
     for clause in &clauses {
         buffer += &clause.to_string(&scratch);

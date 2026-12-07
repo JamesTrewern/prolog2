@@ -75,7 +75,7 @@ fn tuple_goal_shares_bindings_between_elements() {
 
 mod learning_switch_tests {
     use super::super::Proof;
-    use crate::{app::App, heap::QueryHeap, parser::_build_clause, program::Hypothesis};
+    use crate::{app::App, heap::QueryHeap, hypothesis::ActiveHypothesis, parser::_build_clause};
 
     /// A goal that is only provable by learning: `t(a)` has no clause, but
     /// the meta rule `P(X):-Q(X)` can invent one over the fact `q(a)`.
@@ -106,7 +106,7 @@ mod learning_switch_tests {
 
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         // Borrowed, so read only.
-        let empty = Hypothesis::default();
+        let empty = ActiveHypothesis::default();
         let mut testing = Proof::with_hypothesis(&heap, &[goal], &empty);
         assert!(
             !testing.prove(&mut heap, &app.predicate_table, app.resolution),
@@ -132,7 +132,12 @@ mod learning_switch_tests {
 /// clause it instantiates, not from the clause that was built for it.
 mod hypothesis_resolution_tests {
     use super::super::Proof;
-    use crate::{app::App, heap::QueryHeap, parser::_build_clause, program::PackedMetaSubs};
+    use crate::{
+        app::App,
+        heap::QueryHeap,
+        hypothesis::{PackedH, OwnedPackedH, PackedMetaSubGroups},
+        parser::_build_clause,
+    };
 
     /// `t/1` has no clauses, so a goal on it is provable only by learning
     /// one from `P(X):-Q(X)` or by a clause already in the hypothesis.
@@ -256,10 +261,10 @@ mod hypothesis_resolution_tests {
         let mut learning = Proof::new(&heap, &[learn]);
         assert!(learning.prove(&mut heap, &app.predicate_table, app.resolution));
 
-        let mut packed = PackedMetaSubs::default();
+        let mut packed = PackedMetaSubGroups::default();
         packed.push(learning.hypothesis.meta_subs.iter());
         let group = packed.get(0);
-        let meta_subs: Vec<&[usize]> = group.iter().collect();
+        let meta_subs: OwnedPackedH<'_> = group.iter().collect();
         assert_eq!(meta_subs.len(), 1);
 
         for (goal, expected) in cases {
@@ -272,7 +277,7 @@ mod hypothesis_resolution_tests {
         }
 
         // Without them the goal has nothing to resolve against.
-        let none: &[&[usize]] = &[];
+        let none: &PackedH<'_> = &[];
         let mut bare = Proof::with_hypothesis(&heap, &[cases[0].0], none);
         assert!(!bare.prove(&mut heap, &app.predicate_table, app.resolution));
     }

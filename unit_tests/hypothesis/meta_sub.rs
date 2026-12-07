@@ -1,5 +1,5 @@
 mod packed_tests {
-    use super::super::{MetaSub, MetaSubTrait, PackedMetaSubs};
+    use super::super::{MetaSub, MetaSubTrait, PackedMetaSubGroups};
     use crate::heap::VarReg;
 
     fn meta_sub(clause_idx: usize, subs: &[usize]) -> MetaSub {
@@ -20,7 +20,7 @@ mod packed_tests {
                 meta_sub(7, &[16, 17, 18, 19]),
             ],
         ];
-        let mut packed = PackedMetaSubs::default();
+        let mut packed = PackedMetaSubGroups::default();
         for group in &groups {
             packed.push(group);
         }
@@ -53,9 +53,9 @@ mod packed_tests {
 
     #[test]
     fn a_packed_clause_can_be_pushed_again() {
-        let mut first = PackedMetaSubs::default();
+        let mut first = PackedMetaSubGroups::default();
         first.push(&[meta_sub(3, &[10, 11])]);
-        let mut second = PackedMetaSubs::default();
+        let mut second = PackedMetaSubGroups::default();
         second.push(first.get(0).iter());
 
         assert_eq!(second.get(0).get(0), first.get(0).get(0));

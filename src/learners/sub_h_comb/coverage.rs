@@ -21,7 +21,11 @@ use rayon::prelude::*;
 
 use super::SearchCtx;
 use crate::{
-    heap::QueryHeap, program::MetaSubTrait, resolution::Proof, utils::BitFlag, ResolutionConfig,
+    heap::QueryHeap,
+    hypothesis::{MetaSubTrait, PackedH},
+    resolution::Proof,
+    utils::BitFlag,
+    ResolutionConfig,
 };
 
 /// A set of examples, a bit each: those a hypothesis proves.
@@ -134,7 +138,7 @@ fn test_config(config: ResolutionConfig) -> ResolutionConfig {
 ///
 /// `goals` are addresses of goals compiled onto the program heap by
 /// [`compile_examples`](crate::learners::compile_examples).
-fn proved<B: BitFlag>(goals: &[usize], meta_subs: &[&[usize]], ctx: SearchCtx) -> B {
+fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) -> B {
     let config = test_config(ctx.config);
     let mut coverage = B::empty();
     for (i, &goal) in goals.iter().enumerate() {

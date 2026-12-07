@@ -9,7 +9,7 @@ fn invented_predicates_are_compared_through_aliases() {
     heap.var_regs = vec![VarReg::UNBOUND; 3];
     heap.var_regs[1] = VarId(0).into();
 
-    let mut h = Hypothesis::default();
+    let mut h = ActiveHypothesis::default();
     assert!(h.add_invented_pred(&heap, 1));
     assert!(h.is_invented_pred(&heap, 0));
     assert!(!h.is_invented_pred(&heap, 2));
@@ -21,7 +21,7 @@ fn re_registering_an_aliased_variable_is_a_no_op() {
     heap.var_regs = vec![VarReg::UNBOUND; 2];
     heap.var_regs[1] = VarId(0).into();
 
-    let mut h = Hypothesis::default();
+    let mut h = ActiveHypothesis::default();
     assert!(h.add_invented_pred(&heap, 0));
     assert!(
         !h.add_invented_pred(&heap, 0),

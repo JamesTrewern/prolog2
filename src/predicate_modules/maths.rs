@@ -7,8 +7,9 @@ use crate::{
         Tag::{self, *},
         VarBind::Addr,
     },
+    hypothesis::ActiveHypothesis,
     predicate_modules::utils::{goal_arg, resolve_to_cell_and_addr},
-    program::{Hypothesis, PredicateTable},
+    program::PredicateTable,
     ResolutionConfig,
 };
 
@@ -392,7 +393,7 @@ fn eval_comparison(heap: &QueryHeap, goal: usize) -> Option<(Number, Number)> {
 /// - Fails (rather than panicking) if either side is not a valid arithmetic expression.
 pub fn is_pred(
     heap: &mut QueryHeap,
-    _hypothesis: &Hypothesis,
+    _hypothesis: &ActiveHypothesis,
     goal: usize,
     _pred_table: &PredicateTable,
     _config: ResolutionConfig,
@@ -431,7 +432,7 @@ pub fn is_pred(
 /// `</2`: succeeds if LHS evaluates to a number strictly less than RHS.
 pub fn lt_pred(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,
@@ -445,7 +446,7 @@ pub fn lt_pred(
 /// `>/2`: succeeds if LHS evaluates to a number strictly greater than RHS.
 pub fn gt_pred(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,
@@ -459,7 +460,7 @@ pub fn gt_pred(
 /// `=</2`: succeeds if LHS evaluates to a number less than or equal to RHS.
 pub fn le_pred(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,
@@ -473,7 +474,7 @@ pub fn le_pred(
 /// `>=/2`: succeeds if LHS evaluates to a number greater than or equal to RHS.
 pub fn ge_pred(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,
@@ -490,7 +491,7 @@ pub fn ge_pred(
 /// ground arithmetic expressions.
 pub fn arith_eq_pred(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,
@@ -511,7 +512,7 @@ pub fn arith_eq_pred(
 /// (default 10 %) or via the `approx_tolerance_pct` field in `config.json`.
 pub fn approx_eq_pred(
     heap: &mut QueryHeap,
-    _: &Hypothesis,
+    _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
     _: ResolutionConfig,

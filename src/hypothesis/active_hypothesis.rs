@@ -1,18 +1,13 @@
+//! [`ActiveHypothesis`]: the hypothesis a proof owns and adds clauses to.
+
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use smallvec::SmallVec;
-
+use super::{Constraints, Hypothesis, MetaSub, MetaSubTrait};
 use crate::{
     heap::{ArgRegs, Heap, VarBind::*, VarReg},
-    resolution::{build, Substitution},
+    program::{Clause, PredicateTable},
     utils::BitFlag,
-    CONSTRAINTS_DEFAULT_SIZE,
 };
-
-use super::{Clause, MetaSub, MetaSubTrait, PredicateTable};
-
-/// Constraint set for existentially quantified variables in a learned clause.
-pub(crate) type Constraints = SmallVec<[usize; CONSTRAINTS_DEFAULT_SIZE]>;
 
 static PRED_N: AtomicUsize = AtomicUsize::new(0);
 
@@ -24,7 +19,7 @@ static PRED_N: AtomicUsize = AtomicUsize::new(0);
 /// A clause is held as a `MetaSub` -- the meta clause it instantiates and
 /// the bindings of that clause's meta variables -- and never built.
 #[derive(Clone, Default)]
-pub struct Hypothesis {
+pub struct ActiveHypothesis {
     pub meta_subs: Vec<MetaSub>,
     pub constraints: Vec<Constraints>,
     /// Var ids of predicate variables that name an invented predicate.
@@ -42,7 +37,7 @@ pub struct Hypothesis {
     invented_preds: Vec<usize>,
 }
 
-impl Hypothesis {
+impl ActiveHypothesis {
     /// Is this predicate variable the head of an invented predicate?
     ///
     /// Compared modulo dereference: unification of two predicate variables
@@ -118,7 +113,7 @@ impl Hypothesis {
     /// The clauses as text, one per line. Each is built onto `heap` to be
     /// printed, and the heap is then put back as it was.
     pub fn to_string(&self, heap: &mut impl Heap, predicate_table: &PredicateTable) -> String {
-        HypothesisTrait::to_string(self, heap, predicate_table)
+        Hypothesis::to_string(self, heap, predicate_table)
     }
 
     /// As [`Self::to_string`], one string per clause.
@@ -127,7 +122,7 @@ impl Hypothesis {
         heap: &mut impl Heap,
         predicate_table: &PredicateTable,
     ) -> Vec<String> {
-        HypothesisTrait::clause_strings(self, heap, predicate_table)
+        Hypothesis::clause_strings(self, heap, predicate_table)
     }
 
     pub fn next_pred_id() -> usize {
@@ -140,130 +135,14 @@ impl Hypothesis {
 }
 
 /// What predicate functions are handed by a proof whose hypothesis is not a
-/// [`Hypothesis`].
-static EMPTY: Hypothesis = Hypothesis {
+/// [`ActiveHypothesis`].
+pub(super) static EMPTY: ActiveHypothesis = ActiveHypothesis {
     meta_subs: Vec::new(),
     constraints: Vec::new(),
     invented_preds: Vec::new(),
 };
 
-/// The clauses a [`Proof`](crate::resolution::Proof) resolves goals against
-/// besides the program's own, in whichever form they are held:
-///
-/// * [`Hypothesis`] -- the proof learns: it may add clauses.
-/// * `&Hypothesis` -- read only, for testing a hypothesis that is not
-///   ground and so still needs its constraints and invented predicates.
-/// * `&[&[usize]]` -- ground clauses as packed `MetaSub`s
-///   (`[clause_idx, subs...]`); read only.
-///
-/// Every form holds its clauses as `MetaSub`s. A clause is resolved
-/// through its *template*: the meta clause it instantiates, with the meta
-/// variables' registers loaded from its substitutions.
-pub(crate) trait HypothesisTrait {
-    /// Whether a proof over this may add clauses to it. The methods below
-    /// the line are only called when it may.
-    const LEARNS: bool = false;
-
-    fn len(&self) -> usize;
-
-    /// The meta clause that clause `index` instantiates. Its index must be
-    /// good for `predicate_table`.
-    fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause;
-
-    /// Load clause `index`'s substitutions into `meta_regs`, the registers
-    /// of its template's meta variables.
-    fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]);
-
-    /// Whether a learned clause has a meta variable that stands for a
-    /// constant and is still unbound. A meta variable standing for a
-    /// predicate may be: it names an invented predicate.
-    fn unbound_meta_constant(&self, _heap: &impl Heap, _predicate_table: &PredicateTable) -> bool {
-        false
-    }
-
-    fn constraints(&self) -> &[Constraints] {
-        &[]
-    }
-
-    fn is_invented_pred(&self, _heap: &impl Heap, _var_id: usize) -> bool {
-        false
-    }
-
-    /// The hypothesis predicate functions see.
-    fn learned(&self) -> &Hypothesis {
-        &EMPTY
-    }
-
-    /// Each clause as text. A clause is built onto `heap` to be printed,
-    /// and the heap is then put back as it was; for reporting and debug
-    /// output.
-    fn clause_strings(
-        &self,
-        heap: &mut impl Heap,
-        predicate_table: &PredicateTable,
-    ) -> Vec<String> {
-        let heap_point = heap.heap_point();
-        let strings = self
-            .clauses(heap, predicate_table)
-            .iter()
-            .map(|clause| clause.to_string(heap))
-            .collect();
-        heap.truncate(heap_point);
-        strings
-    }
-
-    /// Each clause built onto `heap` and left there. Its first-order
-    /// variables stay `Arg` cells.
-    fn clauses(&self, heap: &mut impl Heap, predicate_table: &PredicateTable) -> Vec<Clause> {
-        (0..self.len())
-            .map(|index| {
-                let template = self.template(index, predicate_table);
-                let threshold = template
-                    .meta_threshold()
-                    .expect("a hypothesis clause instantiates a meta clause");
-                let mut substitution = Substitution::new(template.max_arg_id);
-                let meta_regs = &mut substitution.arg_regs[threshold..template.max_arg_id];
-                self.load_subs(index, meta_regs);
-                let literals = template
-                    .iter()
-                    .map(|&literal| build(heap, &mut substitution, Some(threshold), literal))
-                    .collect();
-                Clause::new(literals, None, template.max_arg_id)
-            })
-            .collect()
-    }
-
-    /// [`Self::clause_strings`], one per line.
-    fn to_string(&self, heap: &mut impl Heap, predicate_table: &PredicateTable) -> String {
-        self.clause_strings(heap, predicate_table).join("\n")
-    }
-
-    // ── learning only ───────────────────────────────────────────────────
-
-    fn add_invented_pred(&mut self, _heap: &impl Heap, _var_id: usize) -> bool {
-        unreachable!("only a learning hypothesis invents predicates")
-    }
-
-    fn remove_invented_pred(&mut self, _var_id: usize) {
-        unreachable!("only a learning hypothesis invents predicates")
-    }
-
-    fn push_clause(
-        &mut self,
-        _template: &Clause,
-        _clause_idx: usize,
-        _constraints: Constraints,
-        _arg_regs: &ArgRegs,
-    ) {
-        unreachable!("only a learning hypothesis is added to")
-    }
-
-    fn pop_clause(&mut self) {
-        unreachable!("only a learning hypothesis is added to")
-    }
-}
-
-impl HypothesisTrait for Hypothesis {
+impl Hypothesis for ActiveHypothesis {
     const LEARNS: bool = true;
 
     fn len(&self) -> usize {
@@ -300,19 +179,19 @@ impl HypothesisTrait for Hypothesis {
     }
 
     fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {
-        Hypothesis::is_invented_pred(self, heap, var_id)
+        ActiveHypothesis::is_invented_pred(self, heap, var_id)
     }
 
-    fn learned(&self) -> &Hypothesis {
+    fn learned(&self) -> &ActiveHypothesis {
         self
     }
 
     fn add_invented_pred(&mut self, heap: &impl Heap, var_id: usize) -> bool {
-        Hypothesis::add_invented_pred(self, heap, var_id)
+        ActiveHypothesis::add_invented_pred(self, heap, var_id)
     }
 
     fn remove_invented_pred(&mut self, var_id: usize) {
-        Hypothesis::remove_invented_pred(self, var_id)
+        ActiveHypothesis::remove_invented_pred(self, var_id)
     }
 
     fn push_clause(
@@ -322,15 +201,15 @@ impl HypothesisTrait for Hypothesis {
         constraints: Constraints,
         arg_regs: &ArgRegs,
     ) {
-        Hypothesis::push_clause(self, template, clause_idx, constraints, arg_regs)
+        ActiveHypothesis::push_clause(self, template, clause_idx, constraints, arg_regs)
     }
 
     fn pop_clause(&mut self) {
-        Hypothesis::pop_clause(self);
+        ActiveHypothesis::pop_clause(self);
     }
 }
 
-impl HypothesisTrait for &Hypothesis {
+impl Hypothesis for &ActiveHypothesis {
     fn len(&self) -> usize {
         self.meta_subs.len()
     }
@@ -348,32 +227,14 @@ impl HypothesisTrait for &Hypothesis {
     }
 
     fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {
-        Hypothesis::is_invented_pred(self, heap, var_id)
+        ActiveHypothesis::is_invented_pred(self, heap, var_id)
     }
 
-    fn learned(&self) -> &Hypothesis {
+    fn learned(&self) -> &ActiveHypothesis {
         self
     }
 }
 
-impl HypothesisTrait for &[&[usize]] {
-    fn len(&self) -> usize {
-        <[_]>::len(self)
-    }
-
-    fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause {
-        self[index].template(predicate_table)
-    }
-
-    fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]) {
-        let subs = &self[index][1..];
-        debug_assert_eq!(subs.len(), meta_regs.len());
-        for (reg, &sub) in meta_regs.iter_mut().zip(subs) {
-            *reg = VarReg(sub);
-        }
-    }
-}
-
 #[cfg(test)]
-#[path = "../../unit_tests/program/hypothesis.rs"]
+#[path = "../../unit_tests/hypothesis/owned_hypothesis.rs"]
 mod tests;

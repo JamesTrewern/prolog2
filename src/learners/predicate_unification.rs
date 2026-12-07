@@ -13,7 +13,8 @@ use crate::{
         VarBind::{self, Addr, VarId},
         VarReg,
     },
-    program::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubs, PredicateTable},
+    hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSub, PackedMetaSubGroups},
+    program::PredicateTable,
     utils::{BitFlag, BitTable, DirGraph},
     PRED_DEF_DEFAULT_SIZE,
 };
@@ -699,13 +700,13 @@ impl PredDefLike for PredDef {
 pub(super) type PredDefRef<'a> = MetaSubGroup<'a>;
 
 impl PredDefLike for PredDefRef<'_> {
-    type Sub = [usize];
+    type Sub = PackedMetaSub;
 
     fn clause_count(&self) -> usize {
         self.len()
     }
 
-    fn clause(&self, index: usize) -> &[usize] {
+    fn clause(&self, index: usize) -> &PackedMetaSub {
         self.get(index)
     }
 }
@@ -760,7 +761,7 @@ pub(super) fn key_from_profile(
 #[derive(Default, Debug)]
 pub(super) struct PredDefTable {
     /// Every definition, grounded, one group each.
-    pred_defs: PackedMetaSubs,
+    pred_defs: PackedMetaSubGroups,
     /// Symbol id of each constant coined to name a predicate defined here,
     /// mapped to the index of its definition; recorded as each definition
     /// is inserted.
@@ -904,7 +905,7 @@ impl PredDefTable {
     /// terms the substitutions address.
     pub(super) fn dependencies<'m>(
         &self,
-        meta_subs: impl Iterator<Item = &'m [usize]>,
+        meta_subs: impl Iterator<Item = &'m PackedMetaSub>,
         heap: &impl Heap,
         defs: &mut SmallVec<[u32; 8]>,
     ) {
@@ -923,7 +924,12 @@ impl PredDefTable {
     }
 
     /// Append the definitions of the invented predicates one clause names.
-    fn called_defs(&self, meta_sub: &[usize], heap: &impl Heap, defs: &mut SmallVec<[u32; 8]>) {
+    fn called_defs(
+        &self,
+        meta_sub: &PackedMetaSub,
+        heap: &impl Heap,
+        defs: &mut SmallVec<[u32; 8]>,
+    ) {
         for sub in meta_sub.subs() {
             let Some(Addr(addr)) = sub.get_bind() else {
                 continue;
@@ -945,7 +951,7 @@ impl PredDefTable {
         &'a self,
         hypothesis: MetaSubGroup<'a>,
         heap: &impl Heap,
-    ) -> SmallVec<[&'a [usize]; 8]> {
+    ) -> SmallVec<[&'a PackedMetaSub; 8]> {
         self.union_meta_subs([hypothesis], heap)
     }
 
@@ -955,9 +961,9 @@ impl PredDefTable {
         &'a self,
         hypotheses: impl IntoIterator<Item = MetaSubGroup<'a>>,
         heap: &impl Heap,
-    ) -> SmallVec<[&'a [usize]; 8]> {
+    ) -> SmallVec<[&'a PackedMetaSub; 8]> {
         // Terms are interned, so equal clauses are equal word for word.
-        let mut meta_subs: SmallVec<[&'a [usize]; 8]> = SmallVec::new();
+        let mut meta_subs: SmallVec<[&'a PackedMetaSub; 8]> = SmallVec::new();
         for hypothesis in hypotheses {
             for meta_sub in hypothesis.iter() {
                 if !meta_subs.contains(&meta_sub) {
