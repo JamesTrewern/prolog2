@@ -236,5 +236,5 @@ impl Hypothesis for &ActiveHypothesis {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/hypothesis/owned_hypothesis.rs"]
+#[path = "../../unit_tests/hypothesis/active_hypothesis.rs"]
 mod tests;
