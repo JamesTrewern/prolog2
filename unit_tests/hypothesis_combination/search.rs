@@ -26,7 +26,6 @@ fn search(profiles: &[HProfile<Set>], n_pos: usize, neg_noise: usize) -> Search<
         profiles,
         n_pos,
         neg_noise,
-        dropped: Set::empty(),
         per_start: 5,
         by_literals: false,
         branching: BRANCHING_FACTOR,
@@ -197,19 +196,6 @@ fn the_effort_from_a_starting_point_is_capped() {
     };
     let from_first = capped.run().iter().filter(|group| group[0] == 0).count();
     assert_eq!(from_first, 3);
-}
-
-/// Positives being left as noise count as covered from the start.
-#[test]
-fn dropped_positives_need_no_cover() {
-    let profiles = [profile(0, &[0, 1], &[]), profile(1, &[0], &[])];
-    // Nothing covers the third positive.
-    assert!(search(&profiles, 3, 0).run().is_empty());
-    let dropping = Search {
-        dropped: Set::from_indices([2]),
-        ..search(&profiles, 3, 0)
-    };
-    assert_eq!(dropping.run()[0], vec![0]);
 }
 
 /// A sub hypothesis is only a choice if it adds a positive.

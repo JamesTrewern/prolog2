@@ -140,6 +140,23 @@ pub(crate) trait BitFlag: Copy + PartialEq {
         full
     }
 
+    /// The set with the indices of `removed` taken out and each index above
+    /// one of them moved down to close the gap.
+    fn compacted(&self, removed: &Self) -> Self {
+        let mut compacted = Self::empty();
+        let mut gone = removed.iter().peekable();
+        let mut shift = 0;
+        for index in self.iter() {
+            while gone.next_if(|&removed| removed < index).is_some() {
+                shift += 1;
+            }
+            if gone.peek() != Some(&index) {
+                compacted.set(index - shift);
+            }
+        }
+        compacted
+    }
+
     /// Whether every index in `0..n` is in the set. Never, for more than
     /// the capacity.
     fn is_full(&self, n: usize) -> bool {

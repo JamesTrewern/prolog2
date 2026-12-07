@@ -125,9 +125,6 @@ pub(super) struct Search<'p, B> {
     pub(super) n_pos: usize,
     /// Most negatives a group may prove.
     pub(super) neg_noise: usize,
-    /// Positives taken as covered from the start: those being left
-    /// uncovered as noise.
-    pub(super) dropped: B,
     /// Most groups taken from one starting point.
     pub(super) per_start: usize,
     /// Whether literals break a tie between sub hypotheses of as many
@@ -160,13 +157,13 @@ impl<B: BitFlag> Search<'_, B> {
     /// Every group found: from each starting point in turn, at most
     /// [`Self::per_start`] of them.
     ///
-    /// Each group covers every positive not in [`Self::dropped`] and proves
+    /// Each group covers every positive and proves
     /// at most [`Self::neg_noise`] negatives, going by the bit sets. No
     /// group appears twice, in any order of its members.
     pub(super) fn run(&self) -> Vec<Group> {
         let mut excluded = vec![false; self.profiles.len()];
         let first = self.step(
-            self.dropped,
+            B::empty(),
             B::empty(),
             0,
             None,
@@ -187,7 +184,7 @@ impl<B: BitFlag> Search<'_, B> {
     /// it was given.
     fn groups_from(&self, start: usize, excluded: &mut [bool]) -> Vec<Group> {
         let first = &self.profiles[start];
-        let covered = self.dropped.union(&first.coverage);
+        let covered = first.coverage;
         if covered.is_full(self.n_pos) {
             // Complete on its own: anything added would be redundant.
             return vec![vec![start]];

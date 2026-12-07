@@ -4,8 +4,8 @@
 //! [`build_profiles`] proves every example against every sub hypothesis,
 //! once, and records the result in an [`HProfile`]. No sub hypothesis is
 //! dropped here for entailing a negative, and none is left half profiled.
-//! What follows works on the profiles: [`within`] splits them by how many
-//! negatives they entail.
+//! What follows works on the profiles: [`specialise`] splits them by how
+//! many negatives they entail.
 
 use std::{
     fmt::Debug,
@@ -205,8 +205,8 @@ pub(super) fn build_profiles<B: BitFlag + Send>(
 }
 
 /// Split `profiles` into those entailing at most `neg_noise` negatives and
-/// the rest, each still in hypothesis order.
-pub(super) fn within<B: BitFlag>(
+/// the over general rest, each still in hypothesis order.
+pub(super) fn specialise<B: BitFlag>(
     profiles: Vec<HProfile<B>>,
     neg_noise: usize,
 ) -> (Vec<HProfile<B>>, Vec<HProfile<B>>) {

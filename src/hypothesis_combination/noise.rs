@@ -10,10 +10,13 @@
 //! positive and the negatives it comes with.
 
 use super::{
-    coverage::{covered_by, Coverage, ExampleSet, Profiled},
+    coverage::{covered_by, Coverage, ExampleSet, HProfile, Profiled},
     noise_report::{report_positive, within_bound, NoiseReport},
 };
-use crate::heap::{Heap, QueryHeap};
+use crate::{
+    heap::{Heap, QueryHeap},
+    hypothesis_combination::SearchCtx,
+};
 
 /// A positive no sub hypothesis within the bound proves, though others do,
 /// and the negatives it is proved with.
@@ -42,8 +45,53 @@ impl<B: ExampleSet> NoisyPositive<B> {
     }
 }
 
+/// Hold the positives no sub hypothesis of `kept` proves to the positive
+/// noise bound.
+///
+/// `kept` are the profiles of the sub hypotheses within the negative noise
+/// bound and `over_general` those of the others.
+///
+/// Within the bound, those positives are left as noise: they are taken out
+/// of `pos_goals`, and out of the coverage of `kept` with the positives
+/// after each moved down, so both read as if they were never examples. The
+/// goals taken out are returned. Over the bound, the error is the report on
+/// them.
+pub(super) fn within_tolerance<B: ExampleSet>(
+    kept: &mut [HProfile<B>],
+    over_general: &[HProfile<B>],
+    pos_goals: &mut Vec<usize>,
+    neg_goals: &[usize],
+    ctx: SearchCtx,
+) -> Result<Vec<usize>, NoiseReport> {
+    let profiled = Profiled {
+        kept,
+        rest: over_general,
+        pos_goals,
+        neg_goals,
+        ctx,
+    };
+    let noisy = uncovered(profiled);
+    if noisy.count() > ctx.parallel.pos_noise {
+        return Err(uncovered_report(profiled));
+    }
+    if noisy.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let removed = noisy.iter().map(|pos| pos_goals[pos]).collect();
+    for profile in kept.iter_mut() {
+        profile.coverage = profile.coverage.compacted(&noisy);
+    }
+    let mut pos = 0;
+    pos_goals.retain(|_| {
+        pos += 1;
+        !noisy.get(pos - 1)
+    });
+    Ok(removed)
+}
+
 /// The positives no sub hypothesis within the bound proves.
-pub(super) fn uncovered<B: ExampleSet>(profiled: Profiled<B>) -> B {
+fn uncovered<B: ExampleSet>(profiled: Profiled<B>) -> B {
     B::full(profiled.pos_goals.len()).difference(&covered_by(profiled.kept))
 }
 
@@ -94,7 +142,7 @@ pub(super) fn noisy_positives<B: ExampleSet>(profiled: Profiled<B>) -> (Vec<Nois
 
 /// The report on the positives no sub hypothesis within the bound proves:
 /// each that the others prove in full, and those nothing proves named.
-pub(super) fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseReport {
+fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseReport {
     let Profiled { pos_goals, ctx, .. } = profiled;
     let (noisy, unprovable) = noisy_positives(profiled);
 

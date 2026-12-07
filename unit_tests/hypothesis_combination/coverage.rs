@@ -1,4 +1,4 @@
-use super::{build_profiles, within};
+use super::{build_profiles, specialise};
 use crate::hypothesis_combination::test_helpers::fixture::fixture;
 use crate::utils::BitFlag;
 use crate::{learners::compile_examples, ParallelConfig};
@@ -14,7 +14,7 @@ fn profiles_record_positive_and_negative_coverage() {
     let ctx = fixture.ctx(ParallelConfig::default());
 
     // Every one is profiled, then split by the negatives it proves.
-    let (kept, rest) = within(
+    let (kept, rest) = specialise(
         build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses"),
         0,
     );

@@ -112,7 +112,7 @@ pub(super) mod fixture {
 pub(super) mod toy_model {
     use super::fixture::{fixture_with_facts, Fixture};
     use crate::{
-        hypothesis_combination::coverage::{build_profiles, within, HProfile},
+        hypothesis_combination::coverage::{build_profiles, specialise, HProfile},
         learners::compile_examples,
         ParallelConfig,
     };
@@ -150,7 +150,7 @@ pub(super) mod toy_model {
         let pos_goals = compile_examples(&positives, &mut fixture.prog_heap);
 
         let ctx = fixture.ctx(ParallelConfig::default());
-        let (kept, rest) = within(
+        let (kept, rest) = specialise(
             build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses"),
             0,
         );

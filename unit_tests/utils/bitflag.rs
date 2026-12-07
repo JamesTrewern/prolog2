@@ -138,6 +138,19 @@ fn full_is_the_first_n_at_every_width() {
 }
 
 #[test]
+fn compacting_closes_the_gaps_left_by_the_removed() {
+    let set = u16::from_indices([0, 2, 3, 7, 9]);
+    let removed = u16::from_indices([1, 3, 8]);
+    assert_eq!(set.compacted(&removed).indices(), vec![0, 1, 5, 6]);
+    assert_eq!(set.compacted(&u16::empty()), set);
+
+    // An index moves down across words.
+    let set = <[u8; 2]>::from_indices([7, 8, 15]);
+    let removed = <[u8; 2]>::from_indices([0, 8]);
+    assert_eq!(set.compacted(&removed).indices(), vec![6, 13]);
+}
+
+#[test]
 fn a_set_holds_as_many_indices_as_it_has_bits() {
     assert_eq!(<u8 as BitFlag>::CAPACITY, 8);
     assert_eq!(<u128 as BitFlag>::CAPACITY, 128);

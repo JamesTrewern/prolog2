@@ -46,8 +46,7 @@ pub(super) struct Pool<B> {
 /// that hold up.
 ///
 /// A group is of indices in `profiles`, the profiles of sub hypotheses in
-/// `ctx`. `dropped` are the positives being left uncovered as noise, which
-/// a hypothesis need not prove.
+/// `ctx`.
 ///
 /// The best are those proving fewest negatives, then of fewest clauses,
 /// then, with [`ParallelConfig::sort_by_literals`](crate::ParallelConfig),
@@ -58,16 +57,8 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
     profiles: &[HProfile<B>],
     pos_goals: &[usize],
     neg_goals: &[usize],
-    dropped: B,
     ctx: SearchCtx,
 ) -> Pool<B> {
-    // Reduction keeps the positives proved, so is given only those that
-    // are to be.
-    let wanted: Vec<usize> = (0..pos_goals.len())
-        .filter(|&pos| !dropped.get(pos))
-        .map(|pos| pos_goals[pos])
-        .collect();
-
     // Build, and reduce, each group's hypothesis.
     let mut built: Vec<OwnedPackedH<'_>> = groups
         .par_iter()
@@ -78,7 +69,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
             let hypothesis = ctx.pdt.union_meta_subs(members, ctx.heap).into_vec();
             let mut hypothesis = match ctx.parallel.reduce {
                 true => reduce(
-                    &wanted,
+                    pos_goals,
                     hypothesis,
                     ctx.heap,
                     ctx.predicate_table,
@@ -118,7 +109,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
 
     best.retain(|profile| {
         profile.neg_coverage.count() <= ctx.parallel.neg_noise
-            && profile.coverage.union(&dropped).is_full(pos_goals.len())
+            && profile.coverage.is_full(pos_goals.len())
     });
     best.sort_by_key(|profile| {
         let literals = match ctx.parallel.sort_by_literals {

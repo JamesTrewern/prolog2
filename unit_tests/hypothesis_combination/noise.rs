@@ -1,7 +1,7 @@
-use super::{uncovered, uncovered_report};
+use super::{uncovered, uncovered_report, within_tolerance};
 use crate::{
     hypothesis_combination::{
-        coverage::{within, Profiled},
+        coverage::{specialise, Profiled},
         test_helpers::toy_model::{model, single, Model, BASE},
     },
     utils::BitFlag,
@@ -13,7 +13,7 @@ fn split(model: Model, neg_noise: usize) -> Model {
     let all = model.kept.into_iter().chain(model.rest);
     let mut all: Vec<_> = all.collect();
     all.sort_by_key(|profile| profile.h);
-    let (kept, rest) = within(all, neg_noise);
+    let (kept, rest) = specialise(all, neg_noise);
     Model {
         kept,
         rest,
@@ -48,6 +48,53 @@ fn a_wider_bound_leaves_fewer_uncovered() {
     // `b` covers p3 and `d` covers p4, each with the one negative n1.
     let model = split(model(&single(&BASE)), 1);
     assert_eq!(uncovered(profiled(&model, 1)).indices(), vec![4]);
+}
+
+/// [`within_tolerance`] for `b` and `d` with a negative bound of one: `b`
+/// covers p2 and p3 and `d` covers p4, each with n1, and nothing covers p1
+/// or p5. Gives the model after, and the goals taken out if within the bound.
+fn tolerated(pos_noise: usize) -> (Model, Option<Vec<usize>>) {
+    let mut model = split(model(&single(&["b", "d"])), 1);
+    let parallel = ParallelConfig {
+        neg_noise: 1,
+        pos_noise,
+        ..ParallelConfig::default()
+    };
+    let noisy = within_tolerance(
+        &mut model.kept,
+        &model.rest,
+        &mut model.pos_goals,
+        &model.fixture.neg_goals,
+        model.fixture.ctx(parallel),
+    );
+    (model, noisy.ok())
+}
+
+fn coverage(model: &Model) -> Vec<Vec<usize>> {
+    let coverage = model.kept.iter().map(|profile| profile.coverage.indices());
+    coverage.collect()
+}
+
+#[test]
+fn positives_left_as_noise_are_taken_out_of_the_examples() {
+    let (before, _) = tolerated(0);
+    let (after, noisy) = tolerated(2);
+    assert_eq!(
+        noisy.unwrap(),
+        vec![before.pos_goals[0], before.pos_goals[4]]
+    );
+    assert_eq!(after.pos_goals, before.pos_goals[1..4]);
+    // p2, p3 and p4 are now the first three positives.
+    assert_eq!(coverage(&before), vec![vec![1, 2], vec![3]]);
+    assert_eq!(coverage(&after), vec![vec![0, 1], vec![2]]);
+}
+
+#[test]
+fn more_uncovered_positives_than_the_bound_change_nothing() {
+    let (model, noisy) = tolerated(1);
+    assert!(noisy.is_none());
+    assert_eq!(model.pos_goals.len(), 5);
+    assert_eq!(coverage(&model), vec![vec![1, 2], vec![3]]);
 }
 
 #[test]

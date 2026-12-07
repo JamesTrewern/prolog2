@@ -5,12 +5,14 @@
 //!
 //! 1. **Profile** (`coverage`): every example is proved against every sub
 //!    hypothesis, once.
-//! 2. **Filter** (`coverage`, `noise`): the sub hypotheses within the
-//!    negative noise bound are kept. A positive none of them proves ends
-//!    the run with a report (`noise_report`), unless it may be left.
-//! 3. **Search** (`search`): groups of sub hypotheses covering the
+//! 2. **Specialise** (`coverage`): the sub hypotheses within the negative
+//!    noise bound are kept.
+//! 3. **Noise** (`noise`): the positives none of them proves are left out
+//!    of the examples when the positive noise bound allows, and otherwise
+//!    end the run with a report (`noise_report`).
+//! 4. **Search** (`search`): groups of sub hypotheses covering the
 //!    positives are built from the profiles alone.
-//! 4. **Pool** (`pool`): each group's hypothesis is reduced, proved and
+//! 5. **Pool** (`pool`): each group's hypothesis is reduced, proved and
 //!    ranked, and the best returned.
 
 mod coverage;
@@ -24,8 +26,8 @@ mod search;
 #[path = "../../unit_tests/hypothesis_combination/test_helpers.rs"]
 mod test_helpers;
 
-use coverage::{build_profiles, within, ExampleSet, HProfile, Profiled};
-use noise::{uncovered, uncovered_report};
+use coverage::{build_profiles, specialise, ExampleSet, HProfile};
+use noise::within_tolerance;
 use pool::best_of_pool;
 use search::{undominated, Search, BRANCHING_FACTOR, MAX_EFFORT};
 
@@ -121,10 +123,19 @@ fn combine_as<B: ExampleSet>(
     let parallel = ctx.parallel;
     eprintln!("Coverage held in {} bits", B::CAPACITY);
 
+    // The predicates being learned, which are never unfolded.
+    let mut targets: Vec<SymbolArity> = pos_goals
+        .iter()
+        .chain(neg_goals)
+        .map(|&goal| ctx.heap.symbol_arity(goal))
+        .collect();
+    targets.sort_unstable();
+    targets.dedup();
+
     // What each sub hypothesis proves, then those within the negative noise
-    // bound apart from the rest.
+    // bound apart from the over general.
     let profiles: Vec<HProfile<B>> = build_profiles(pos_goals, neg_goals, ctx, "sub hypotheses");
-    let (kept, rest) = within(profiles, parallel.neg_noise);
+    let (mut kept, over_general) = specialise(profiles, parallel.neg_noise);
     println!(
         "=== Specialisation ===\n{} of {} hypotheses entail {} of the {} negatives",
         kept.len(),
@@ -137,42 +148,38 @@ fn combine_as<B: ExampleSet>(
     );
 
     // A positive none of those entails cannot be covered within the bound.
-    let profiled = Profiled {
-        kept: &kept,
-        rest: &rest,
-        pos_goals,
-        neg_goals,
-        ctx,
-    };
-    let uncovered = uncovered(profiled);
-    let dropped = if uncovered.is_empty() {
-        B::empty()
-    } else if uncovered.count() <= parallel.pos_noise {
-        // TODO: refine. Every uncovered positive is left as noise when
-        // there are few enough of them, whatever it would take to cover one.
-        println!(
-            "=== Noise ===\nLeaving {} of the {} positives uncovered as noise (at most {})",
-            uncovered.count(),
-            pos_goals.len(),
-            parallel.pos_noise
-        );
-        let heap = QueryHeap::new(ctx.heap, None);
-        for pos in uncovered.iter() {
-            println!("\t{}", heap.term_string(pos_goals[pos]));
+    // From here the examples are those that can.
+    let mut pos_goals = pos_goals.to_vec();
+    let n_pos = pos_goals.len();
+    match within_tolerance(&mut kept, &over_general, &mut pos_goals, neg_goals, ctx) {
+        Ok(noisy) if noisy.is_empty() => (),
+        Ok(noisy) => {
+            // TODO: refine. Every uncovered positive is left as noise when
+            // there are few enough of them, whatever it would take to cover one.
+            println!(
+                "=== Noise ===\nLeaving {} of the {n_pos} positives uncovered as noise (at most {})",
+                noisy.len(),
+                parallel.pos_noise
+            );
+            let heap = QueryHeap::new(ctx.heap, None);
+            for goal in noisy {
+                println!("\t{}", heap.term_string(goal));
+            }
         }
-        uncovered
-    } else {
-        let report = uncovered_report(profiled);
-        println!("=== Noise ===\n{}", report.text());
-        let time_stamp = chrono::Utc::now().format("%d-%m-%Y,%H:%M:%S");
-        let path = format!("noise_report_{time_stamp}.md");
-        match std::fs::write(&path, report.markdown()) {
-            Ok(()) => println!("Noise report written to {path}"),
-            Err(error) => eprintln!("Could not write {path}: {error}"),
+        Err(report) => {
+            println!("=== Noise ===\n{}", report.text());
+            let time_stamp = chrono::Utc::now().format("%d-%m-%Y,%H:%M:%S");
+            let path = format!("noise_report_{time_stamp}.md");
+            match std::fs::write(&path, report.markdown()) {
+                Ok(()) => println!("Noise report written to {path}"),
+                Err(error) => eprintln!("Could not write {path}: {error}"),
+            }
+            println!("No Valid Hypothesis Found");
+            return None;
         }
-        println!("No Valid Hypothesis Found");
-        return None;
-    };
+    }
+    drop(over_general);
+    let pos_goals = &pos_goals[..];
 
     // Groups of sub hypotheses covering the positives within the bound,
     // going by what each proves alone.
@@ -182,7 +189,6 @@ fn combine_as<B: ExampleSet>(
         profiles: &candidates,
         n_pos: pos_goals.len(),
         neg_noise: parallel.neg_noise,
-        dropped,
         per_start: parallel.final_h_count,
         by_literals: parallel.sort_by_literals,
         branching: BRANCHING_FACTOR,
@@ -192,7 +198,7 @@ fn combine_as<B: ExampleSet>(
     eprintln!("{} groups found", groups.len());
 
     // The hypotheses those groups stand for, proved, and the best of them.
-    let pool = best_of_pool(&groups, &candidates, pos_goals, neg_goals, dropped, ctx);
+    let pool = best_of_pool(&groups, &candidates, pos_goals, neg_goals, ctx);
     eprintln!(
         "{} distinct hypotheses, {} hold up",
         pool.hypotheses.len(),
@@ -207,15 +213,6 @@ fn combine_as<B: ExampleSet>(
         println!("No Valid Hypothesis Found");
         return None;
     }
-
-    // The predicates being learned, which are never unfolded.
-    let mut targets: Vec<SymbolArity> = pos_goals
-        .iter()
-        .chain(neg_goals)
-        .map(|&goal| ctx.heap.symbol_arity(goal))
-        .collect();
-    targets.sort_unstable();
-    targets.dedup();
 
     let mut buffer = Vec::new();
     for (i, profile) in pool.best.iter().enumerate() {
