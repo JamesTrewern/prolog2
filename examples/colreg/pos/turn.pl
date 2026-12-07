@@ -11,12 +11,12 @@ turn(agent_headon1_3,moderate).
 turn(agent_crossing1_0,small).
 turn(agent_crossing1_1,moderate).
 turn(agent_crossing1_2,moderate).
-turn(agent_crossing1_3,large).
 turn(agent_crossing1_3,moderate).
+turn(agent_crossing1_3,large).
 turn(agent_overtaking1_0,moderate).
 turn(agent_overtaking1_1,moderate).
-turn(agent_overtaking1_2,large).
 turn(agent_overtaking1_2,moderate).
+turn(agent_overtaking1_2,large).
 turn(agent_overtaking1_3,large).
 turn(agent_overtaking2_0,moderate).
 turn(agent_overtaking2_1,large).

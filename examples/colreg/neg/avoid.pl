@@ -8,7 +8,7 @@ avoid(agent_crossing1_1,vessel1_crossing1_1,short_close).
 avoid(agent_crossing1_2,vessel1_crossing1_2,medium_close).
 avoid(agent_overtaking1_0,vessel1_overtaking1_0,risk_developing).
 avoid(agent_overtaking1_1,vessel1_overtaking1_1,medium_close).
-avoid(agent_overtaking1_3,cruiseliner1_overtaking1_3,imminent_veryclose).
-avoid(agent_overtaking3_0,vessel1_overtaking3_0,short_veryclose).
+avoid(agent_overtaking1_3,vessel1_overtaking1_3,imminent_veryclose).
 avoid(agent_overtaking3_0,vessel1_overtaking3_0,short_close).
+avoid(agent_overtaking3_0,vessel1_overtaking3_0,short_veryclose).
 avoid(agent_overtaking4_0,vessel1_overtaking4_0,short_veryclose).
