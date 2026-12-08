@@ -84,8 +84,8 @@ fn learning_configs_carry_a_parallel_block() {
         "examples/colreg/take_action.json",
         "examples/colreg/turn.json",
         "examples/molecules/hydroxyl.json",
-        "examples/robots/tpc_config.json",
-        "examples/trains/tpc_config.json",
+        "examples/robots/parallel_config.json",
+        "examples/trains/parallel_config.json",
         "config.json",
     ];
     let queries = [

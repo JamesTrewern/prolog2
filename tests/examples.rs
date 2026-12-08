@@ -399,7 +399,7 @@ fn fsm_parity() {
 
 #[test]
 fn parallel_robots() {
-    let app = App::from_config_json("examples/robots/tpc_config.json")
+    let app = App::from_config_json("examples/robots/parallel_config.json")
         .expect("failed to load config")
         .auto(true);
     // No one hypothesis is expected, only that some are found.
@@ -429,7 +429,7 @@ fn parallel_robots() {
 
 #[test]
 fn parallel_trains() {
-    let app = App::from_config_json("examples/trains/tpc_config.json")
+    let app = App::from_config_json("examples/trains/parallel_config.json")
         .expect("failed to load config")
         .auto(true);
     test_parallel_solutions(
