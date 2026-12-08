@@ -78,7 +78,7 @@ impl PredDef {
         // may be the head of a *later* clause in this same definition; coining
         // clause by clause would meet that body before its head.
         for meta_sub in self.iter_mut() {
-            let Some(head) = meta_sub.subs.first_mut() else {
+            let Some(head) = meta_sub.bindings.first_mut() else {
                 continue;
             };
             if let Some(VarId(var_id)) = head.get_bind() {
@@ -97,7 +97,7 @@ impl PredDef {
         }
 
         for meta_sub in self.iter_mut() {
-            for var_reg in meta_sub.subs.iter_mut().skip(1) {
+            for var_reg in meta_sub.bindings.iter_mut().skip(1) {
                 if let Some(VarId(var_id)) = var_reg.get_bind() {
                     let bound = heap.var_deref(var_id);
                     debug_assert!(
@@ -128,7 +128,7 @@ impl PredDef {
     ) -> Vec<Self> {
         /// The predicate variable a substitution names, if it still names one.
         fn pred_var(meta_sub: &MetaSub, sub_idx: usize, heap: &impl Heap) -> Option<usize> {
-            match meta_sub.subs.get(sub_idx)?.get_bind()? {
+            match meta_sub.bindings.get(sub_idx)?.get_bind()? {
                 VarId(var_id) => match heap.var_deref(var_id) {
                     VarId(var_id) => Some(var_id),
                     Addr(_) => None,
@@ -252,7 +252,7 @@ fn symmetries(predicate_table: &PredicateTable, clause_idx: usize) -> impl Itera
 
 /// Reorder the bindings of a clause of the meta clause at `clause_idx` to
 /// the least, by `key`, of its reorderings under that meta clause's
-/// symmetries. Two sets of bindings that give the same clause with its body
+/// symmetries. Two substitutions that give the same clause with its body
 /// in another order come out the same.
 pub(super) fn least_reordering<T: Copy, K: Ord>(
     bindings: &mut [T],
@@ -334,7 +334,8 @@ impl<G: BitTable> Pairings<G> {
         for clause in incoming.clauses() {
             // A head already bound is not a predicate this definition
             // introduces, which insertion order rules out.
-            let Some(VarId(var_id)) = clause.subs().next().map(|head| resolve(head, heap)) else {
+            let Some(VarId(var_id)) = clause.bindings().next().map(|head| resolve(head, heap))
+            else {
                 debug_assert!(
                     false,
                     "an incoming definition's head predicates are unbound"
@@ -346,7 +347,7 @@ impl<G: BitTable> Pairings<G> {
             }
         }
         for clause in stored.clauses() {
-            let Some(Addr(addr)) = clause.subs().next().map(|head| resolve(head, heap)) else {
+            let Some(Addr(addr)) = clause.bindings().next().map(|head| resolve(head, heap)) else {
                 return None;
             };
             if pairings.stored_group(addr, heap).is_none() {
@@ -365,16 +366,16 @@ impl<G: BitTable> Pairings<G> {
         );
 
         for (row, clause) in incoming.clauses().enumerate() {
-            let subs: SmallVec<[VarReg; 8]> = clause.subs().collect();
+            let bindings: SmallVec<[VarReg; 8]> = clause.bindings().collect();
             for (column, held) in stored.clauses().enumerate() {
                 if held.clause_idx() != clause.clause_idx() {
                     continue;
                 }
                 // The clause as written, then each reordering of its body.
                 let mut ways: SmallVec<[G; 2]> = SmallVec::new();
-                ways.extend(pairings.pair(held, &subs, None, heap));
+                ways.extend(pairings.pair(held, &bindings, None, heap));
                 for symmetry in symmetries(predicate_table, clause.clause_idx()) {
-                    if let Some(needed) = pairings.pair(held, &subs, Some(symmetry), heap) {
+                    if let Some(needed) = pairings.pair(held, &bindings, Some(symmetry), heap) {
                         if !ways.contains(&needed) {
                             ways.push(needed);
                         }
@@ -404,7 +405,7 @@ impl<G: BitTable> Pairings<G> {
             .position(|&head| heap.term_equal(head, addr))
     }
 
-    /// The bindings under which the clause with substitutions `incoming`,
+    /// The bindings under which the clause with bindings `incoming`,
     /// reordered by `symmetry` if one is given, is the clause `stored`, or
     /// `None` if it cannot be.
     fn pair<S: MetaSubTrait + ?Sized>(
@@ -416,12 +417,12 @@ impl<G: BitTable> Pairings<G> {
     ) -> Option<G> {
         debug_assert!(symmetry.is_none_or(|symmetry| symmetry.len() == incoming.len()));
         let mut needed = G::empty();
-        for (slot, held) in stored.subs().enumerate() {
-            let sub = match symmetry {
+        for (slot, held) in stored.bindings().enumerate() {
+            let binding = match symmetry {
                 Some(symmetry) => incoming[symmetry[slot] as usize],
                 None => incoming[slot],
             };
-            match (resolve(held, heap), resolve(sub, heap)) {
+            match (resolve(held, heap), resolve(binding, heap)) {
                 (Addr(held), Addr(addr)) if heap.term_equal(held, addr) => {}
                 // A variable is one of the incoming definition's heads, so
                 // it can only be one of the stored definition's.
@@ -565,7 +566,7 @@ pub(super) trait PredDefLike {
                 if used[j] || stored.clause_idx() != clause.clause_idx() {
                     continue;
                 }
-                let equal = stored.subs().zip(clause.subs()).all(|(x, y)| {
+                let equal = stored.bindings().zip(clause.bindings()).all(|(x, y)| {
                     match (resolve(x, heap), resolve(y, heap)) {
                         (Addr(x), Addr(y)) => heap.term_equal(x, y),
                         _ => false,
@@ -630,7 +631,7 @@ pub(super) trait PredDefLike {
         // plain equality is exact.
         let mut own: SmallVec<[VarBind; PRED_DEF_DEFAULT_SIZE]> = SmallVec::new();
         for meta_sub in self.clauses() {
-            if let Some(head) = meta_sub.subs().next() {
+            if let Some(head) = meta_sub.bindings().next() {
                 own.push(resolve(head)?);
             }
         }
@@ -638,7 +639,7 @@ pub(super) trait PredDefLike {
         let mut profile: KeyProfile = SmallVec::new();
         for meta_sub in self.clauses() {
             let mut positions: SmallVec<[usize; 4]> = SmallVec::new();
-            for var_reg in meta_sub.subs() {
+            for var_reg in meta_sub.bindings() {
                 let resolved = resolve(var_reg)?;
                 positions.push(match resolved {
                     _ if own.contains(&resolved) => OWN,
@@ -930,8 +931,8 @@ impl PredDefTable {
         heap: &impl Heap,
         defs: &mut SmallVec<[u32; 8]>,
     ) {
-        for sub in meta_sub.subs() {
-            let Some(Addr(addr)) = sub.get_bind() else {
+        for binding in meta_sub.bindings() {
+            let Some(Addr(addr)) = binding.get_bind() else {
                 continue;
             };
             let (Con, symbol) = heap[addr] else {
@@ -997,7 +998,11 @@ impl PredDefTable {
         // invented predicate.
         let index = u32::try_from(self.pred_defs.len()).expect("more than u32::MAX definitions");
         for meta_sub in &pred_def.meta_subs {
-            if let Some(Addr(addr)) = meta_sub.subs.first().and_then(|sub| sub.get_bind()) {
+            if let Some(Addr(addr)) = meta_sub
+                .bindings
+                .first()
+                .and_then(|binding| binding.get_bind())
+            {
                 if let (Con, symbol) = heap[addr] {
                     self.symbol_defs.insert(symbol, index);
                 }
@@ -1038,15 +1043,15 @@ impl PredDefTable {
         for (i, pred_def) in (0..self.len()).map(|i| (i, self.get(i))) {
             println!("====== Definition {i} ======");
             for msub in pred_def.iter() {
-                let subs: Vec<String> = msub
-                    .subs()
-                    .map(|sub| match sub.get_bind() {
+                let bindings: Vec<String> = msub
+                    .bindings()
+                    .map(|binding| match binding.get_bind() {
                         Some(Addr(addr)) => heap.term_string(addr),
                         Some(VarId(var_id)) => format!("Var_{var_id}"),
                         None => "UNBOUND".to_string(),
                     })
                     .collect();
-                println!("meta clause {}: {}", msub.clause_idx(), subs.join(", "));
+                println!("meta clause {}: {}", msub.clause_idx(), bindings.join(", "));
             }
             println!("===========================");
         }

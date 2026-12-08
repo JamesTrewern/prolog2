@@ -6,7 +6,7 @@ use crate::{
         VarBind::{self, *},
         VarReg,
     },
-    Bindings, BINDINGS_DEFAULT_SIZE,
+    BoundVars, BOUND_VARS_DEFAULT_SIZE,
 };
 use smallvec::SmallVec;
 
@@ -18,9 +18,9 @@ use smallvec::SmallVec;
 pub struct Substitution {
     pub(crate) arg_regs: ArgRegs,
     /// The variables this unification bound, to be undone on backtracking.
-    pub(crate) bound_vars: Bindings,
+    pub(crate) bound_vars: BoundVars,
     /// Parallel to `bound_vars`: was each bound to a complex term?
-    pub(crate) needs_rebuild: SmallVec<[bool; BINDINGS_DEFAULT_SIZE]>,
+    pub(crate) needs_rebuild: SmallVec<[bool; BOUND_VARS_DEFAULT_SIZE]>,
 }
 
 impl Deref for Substitution {

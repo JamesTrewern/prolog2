@@ -150,8 +150,8 @@ impl Clause {
     }
 
     /// The reorderings of the body that give the same clause, the identity
-    /// left out. For a permutation `p`, a `MetaSub` with bindings `subs` and
-    /// one with `permuted[i] = subs[p[i]]` build the same clause.
+    /// left out. For a permutation `p`, a `MetaSub` with `bindings` and one
+    /// with `permuted[i] = bindings[p[i]]` build the same clause.
     pub fn symmetries(&self) -> impl Iterator<Item = &[u8]> {
         let (symmetries, slots) = match &self.meta_data {
             Some(meta_data) => (
@@ -193,7 +193,7 @@ impl Clause {
         self
     }
 
-    /// Index into a `MetaSub`'s `subs` of the predicate this clause defines,
+    /// Index into a `MetaSub`'s `bindings` of the predicate this clause defines,
     /// or `None` if its head functor is a constant. Always 0 when there is
     /// one: the head functor is the lowest meta variable.
     pub fn head_pred_sub_index(&self) -> Option<usize> {
@@ -202,7 +202,7 @@ impl Clause {
             .and_then(|meta_data| meta_data.head_pred.then_some(0))
     }
 
-    /// Indices into a `MetaSub`'s `subs` of the predicates this clause calls.
+    /// Indices into a `MetaSub`'s `bindings` of the predicates this clause calls.
     pub fn body_pred_sub_indices(&self) -> impl Iterator<Item = usize> + '_ {
         let (threshold, pred_vars, head_pred) = match &self.meta_data {
             Some(meta_data) => (

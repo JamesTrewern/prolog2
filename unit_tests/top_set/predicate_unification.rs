@@ -45,19 +45,19 @@ fn instantiate_meta_rule(
     meta: &Clause,
     bindings: &[(usize, VarBind)],
 ) -> (Clause, ArgRegs) {
-    let mut subs = Substitution::new(15);
+    let mut sub = Substitution::new(15);
     for (arg_id, binding) in bindings {
-        subs.set_arg(*arg_id, *binding);
+        sub.set_arg(*arg_id, *binding);
     }
 
     let new_clause_literals: Vec<usize> = meta
         .iter()
-        .map(|literal| build(heap, &mut subs, meta.meta_threshold(), *literal))
+        .map(|literal| build(heap, &mut sub, meta.meta_threshold(), *literal))
         .collect();
 
     (
         Clause::new(new_clause_literals, None, meta.max_arg_id),
-        subs.arg_regs,
+        sub.arg_regs,
     )
 }
 
@@ -255,7 +255,7 @@ fn clause_order_within_a_definition_does_not_matter() {
 /// definitions were returned.
 fn definition_heads(defs: &[PredDef]) -> Vec<usize> {
     defs.iter()
-        .map(|def| match def.meta_subs[0].subs[0].get_bind() {
+        .map(|def| match def.meta_subs[0].bindings[0].get_bind() {
             Some(VarId(var_id)) => var_id,
             other => panic!("expected an unbound head predicate variable, got {other:?}"),
         })
@@ -479,9 +479,9 @@ fn inserting_in_order_grounds_the_shared_variable() {
     // coined for Var_1's head.
     let var_0_def = pdt
         .iter()
-        .find(|def| matches!(def.get(0).subs().next().unwrap().get_bind(), Some(Addr(a)) if heap[a] == heap[var0]))
+        .find(|def| matches!(def.get(0).bindings().next().unwrap().get_bind(), Some(Addr(a)) if heap[a] == heap[var0]))
         .expect("Var_0 should have a definition in the table");
-    let Some(Addr(body)) = var_0_def.get(0).subs().nth(1).unwrap().get_bind() else {
+    let Some(Addr(body)) = var_0_def.get(0).bindings().nth(1).unwrap().get_bind() else {
         panic!("the body predicate should be ground");
     };
     assert_eq!(heap[body], heap[var1]);
@@ -643,14 +643,14 @@ fn dependent_pred() {
 /// as merging does, and pack the hypothesis.
 fn pack_grounded(h: &mut ActiveHypothesis, heap: &QueryHeap, packed: &mut PackedMetaSubGroups) {
     for meta_sub in &mut h.meta_subs {
-        for sub in &mut meta_sub.subs {
-            if let Some(VarId(var_id)) = sub.get_bind() {
+        for binding in &mut meta_sub.bindings {
+            if let Some(VarId(var_id)) = binding.get_bind() {
                 let bound = heap.var_deref(var_id);
                 assert!(
                     matches!(bound, Addr(_)),
                     "every invented predicate is defined"
                 );
-                *sub = bound.into();
+                *binding = bound.into();
             }
         }
     }

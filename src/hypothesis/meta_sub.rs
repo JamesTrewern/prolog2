@@ -3,11 +3,11 @@ use smallvec::SmallVec;
 use crate::{
     heap::{ArgRegs, VarReg},
     program::{Clause, PredicateTable},
-    META_SUBS_DEFAULT_SIZE,
+    META_SUB_DEFAULT_SIZE,
 };
 
 /// One ground clause as stored in a [`PackedMetaSubGroups`]:
-/// `[clause_idx, subs...]`, the index of its meta clause and the register
+/// `[clause_idx, bindings...]`, the index of its meta clause and the register
 /// value of each of that clause's meta variables.
 pub(crate) type PackedMetaSub = [usize];
 
@@ -20,7 +20,7 @@ pub struct MetaSub {
     /// Inline: one `MetaSub` is recorded for every clause the search adds to
     /// a hypothesis, so a `Vec` here cost an allocation per candidate clause
     /// to hold a handful of registers.
-    pub subs: SmallVec<[VarReg; META_SUBS_DEFAULT_SIZE]>,
+    pub bindings: SmallVec<[VarReg; META_SUB_DEFAULT_SIZE]>,
 }
 
 impl MetaSub {
@@ -42,15 +42,15 @@ impl MetaSub {
         );
         Self {
             clause_idx,
-            subs: SmallVec::from_slice(&arg_regs[threshold..max_arg_id]),
+            bindings: SmallVec::from_slice(&arg_regs[threshold..max_arg_id]),
         }
     }
 
-    /// Shift any subs that are addresses by step
+    /// Shift any bindings that are addresses by step
     pub fn shift_addrs(&mut self, step: isize) {
-        for sub in &mut self.subs {
-            if sub.addr() {
-                sub.0 = ((sub.0 as isize) + step).try_into().unwrap();
+        for binding in &mut self.bindings {
+            if binding.addr() {
+                binding.0 = ((binding.0 as isize) + step).try_into().unwrap();
             }
         }
     }
@@ -60,11 +60,11 @@ impl MetaSub {
 /// meta variables.
 ///
 /// Implemented by the owned [`MetaSub`] and by a [`PackedMetaSub`] holding
-/// `[clause_idx, subs...]`, so a stored clause is read in place.
+/// `[clause_idx, bindings...]`, so a stored clause is read in place.
 pub(crate) trait MetaSubTrait {
     fn clause_idx(&self) -> usize;
 
-    fn subs(&self) -> impl ExactSizeIterator<Item = VarReg> + '_;
+    fn bindings(&self) -> impl ExactSizeIterator<Item = VarReg> + '_;
 
     /// The meta clause this substitution was taken against, read from its
     /// position in `predicate_table`'s clause arena.
@@ -72,7 +72,7 @@ pub(crate) trait MetaSubTrait {
     /// Only right while the table is as it was when the index was recorded:
     /// adding or removing clauses moves the arena. Nothing here can prove
     /// that, so a debug build checks what it can -- that the clause is a
-    /// meta clause with as many meta variables as there are substitutions --
+    /// meta clause with as many meta variables as there are bindings --
     /// which catches most stale indices without storing anything extra.
     fn template<'t>(&self, predicate_table: &'t PredicateTable) -> &'t Clause {
         let clause = predicate_table
@@ -81,11 +81,11 @@ pub(crate) trait MetaSubTrait {
         debug_assert!(
             clause
                 .meta_threshold()
-                .is_some_and(|threshold| clause.max_arg_id - threshold == self.subs().len()),
+                .is_some_and(|threshold| clause.max_arg_id - threshold == self.bindings().len()),
             "the clause at arena index {} is not a meta clause with {} meta variables: \
              the predicate table was changed while this MetaSub was held",
             self.clause_idx(),
-            self.subs().len(),
+            self.bindings().len(),
         );
         clause
     }
@@ -96,8 +96,8 @@ impl MetaSubTrait for MetaSub {
         self.clause_idx
     }
 
-    fn subs(&self) -> impl ExactSizeIterator<Item = VarReg> + '_ {
-        self.subs.iter().copied()
+    fn bindings(&self) -> impl ExactSizeIterator<Item = VarReg> + '_ {
+        self.bindings.iter().copied()
     }
 }
 
@@ -106,13 +106,13 @@ impl MetaSubTrait for PackedMetaSub {
         self[0]
     }
 
-    fn subs(&self) -> impl ExactSizeIterator<Item = VarReg> + '_ {
+    fn bindings(&self) -> impl ExactSizeIterator<Item = VarReg> + '_ {
         self[1..].iter().map(|&word| VarReg(word))
     }
 }
 
 /// Groups of clauses packed back to back, each clause stored as
-/// `[clause_idx, subs...]`.
+/// `[clause_idx, bindings...]`.
 ///
 /// A group is whatever the owner makes it: a predicate definition, a
 /// hypothesis. Append-only.
@@ -132,10 +132,10 @@ impl PackedMetaSubGroups {
         group: impl IntoIterator<Item = &'a T>,
     ) {
         for meta_sub in group {
-            let subs = meta_sub.subs();
-            reserve_slowly(&mut self.words, 1 + subs.len());
+            let bindings = meta_sub.bindings();
+            reserve_slowly(&mut self.words, 1 + bindings.len());
             self.words.push(meta_sub.clause_idx());
-            self.words.extend(subs.map(|sub| sub.0));
+            self.words.extend(bindings.map(|binding| binding.0));
             reserve_slowly(&mut self.clause_ends, 1);
             self.clause_ends
                 .push(u32::try_from(self.words.len()).expect("more than u32::MAX packed words"));

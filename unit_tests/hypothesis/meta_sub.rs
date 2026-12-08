@@ -2,10 +2,13 @@ mod packed_tests {
     use super::super::{MetaSub, MetaSubTrait, PackedMetaSubGroups};
     use crate::heap::VarReg;
 
-    fn meta_sub(clause_idx: usize, subs: &[usize]) -> MetaSub {
+    fn meta_sub(clause_idx: usize, bindings: &[usize]) -> MetaSub {
         MetaSub {
             clause_idx,
-            subs: subs.iter().map(|&addr| VarReg::from_addr(addr)).collect(),
+            bindings: bindings
+                .iter()
+                .map(|&addr| VarReg::from_addr(addr))
+                .collect(),
         }
     }
 
@@ -30,7 +33,7 @@ mod packed_tests {
             assert_eq!(stored.len(), group.len());
             for (clause, meta_sub) in stored.iter().zip(group) {
                 assert_eq!(clause.clause_idx(), meta_sub.clause_idx);
-                assert!(clause.subs().eq(meta_sub.subs()));
+                assert!(clause.bindings().eq(meta_sub.bindings()));
             }
         }
     }
@@ -87,7 +90,7 @@ mod template_tests {
         let p = prog_heap.heap_push((Con, p));
         let meta_sub = MetaSub {
             clause_idx: predicate_table.index_of(stored).unwrap(),
-            subs: [p, p].map(VarReg::from_addr).into_iter().collect(),
+            bindings: [p, p].map(VarReg::from_addr).into_iter().collect(),
         };
         (predicate_table, meta, meta_sub)
     }

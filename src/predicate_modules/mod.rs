@@ -48,7 +48,7 @@ use crate::{
     },
     hypothesis::ActiveHypothesis,
     program::PredicateTable,
-    Bindings, ResolutionConfig,
+    BoundVars, ResolutionConfig,
 };
 use smallvec::SmallVec;
 
@@ -66,25 +66,25 @@ pub(crate) type FnChoice = Vec<(usize, VarBind)>;
 /// - [`PredReturn::True`] — pure success with no heap side-effects; equivalent to
 ///   `Success(vec![], vec![])` but avoids allocating empty vecs for the common case.
 /// - [`PredReturn::False`] — deterministic failure; the engine backtracks.
-/// - [`PredReturn::Success`] — success with optional variable bindings and/or new
+/// - [`PredReturn::Success`] — success with the variables it bound and/or new
 ///   sub-goals to schedule. Either field may be empty:
-///   - `Success(bindings, vec![])` — binds heap cells and succeeds (the former `VarBind` case).
+///   - `Success(bound_vars, vec![])` — binds heap cells and succeeds (the former `VarBind` case).
 ///   - `Success(vec![], goals)` — schedules new sub-goals without touching the heap.
-///   - `Success(bindings, goals)` — both; the engine applies the bindings *then* resolves
+///   - `Success(bound_vars, goals)` — both; the engine resolves
 ///     the additional goals as if they had been in the clause body.
 pub enum PredReturn {
     True,
     False,
-    /// Success with variable bindings to apply and new sub-goals to resolve.
+    /// Success with the variables bound and new sub-goals to resolve.
     ///
-    /// - First field: `(source_addr, target_addr)` heap bindings.
+    /// - First field: ids of the variables bound, unbound again on backtracking.
     /// - Second field: heap addresses of additional sub-goals to schedule (may be empty).
-    Success(Bindings, Vec<usize>),
+    Success(BoundVars, Vec<usize>),
     /// Multiple alternative results — each tried on backtracking, like clause choices.
     ///
-    /// Each element is a `(bindings, sub_goals)` pair, identical in meaning to
-    /// [`Success`](PredReturn::Success). The engine stores these alternatives and
-    /// pops one per attempt, undoing bindings on backtrack just like clause choices.
+    /// Each element is a `(substitution, sub_goals)` pair. The engine stores
+    /// these alternatives and pops one per attempt, applying its substitution
+    /// and undoing it on backtrack just like clause choices.
     Choices(Vec<(FnChoice, Vec<usize>)>),
 }
 
@@ -116,9 +116,9 @@ impl PredReturn {
         [var_id].into()
     }
 
-    pub fn from_bindings(heap: &mut QueryHeap, bindings: &[(usize, VarBind)]) -> Self {
-        let mut bound_vars = Vec::with_capacity(bindings.len());
-        for (var_id, binding) in bindings {
+    pub fn from_substitution(heap: &mut QueryHeap, sub: &[(usize, VarBind)]) -> Self {
+        let mut bound_vars = Vec::with_capacity(sub.len());
+        for (var_id, binding) in sub {
             heap.bind(*var_id, *binding);
             bound_vars.push(*var_id);
         }

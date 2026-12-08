@@ -86,13 +86,13 @@ pub(super) fn merge_messages(
 
         // Before the scan below, which grounds any variables these terms hold.
         for meta_sub in &mut hypothesis {
-            terms.intern_subs(meta_sub, &msg_heap, &mut acc_heap);
+            terms.intern_sub(meta_sub, &msg_heap, &mut acc_heap);
         }
         // Insert Predicate Defintions to the table.
         // Either uinfies with existing or creates new grounded defintion
         for mut pred_def in pred_defs {
             for meta_sub in &mut pred_def.meta_subs {
-                terms.intern_subs(meta_sub, &msg_heap, &mut acc_heap);
+                terms.intern_sub(meta_sub, &msg_heap, &mut acc_heap);
             }
             pdt.insert(pred_def, predicate_table, &mut acc_heap);
         }
@@ -108,12 +108,12 @@ pub(super) fn merge_messages(
             }
         }
 
-        // A sub still bound to a variable names a predicate grounded above.
+        // A binding to a variable names a predicate grounded above.
         for meta_sub in &mut hypothesis {
-            for sub in &mut meta_sub.subs {
-                if let Some(VarId(var_id)) = sub.get_bind() {
+            for binding in &mut meta_sub.bindings {
+                if let Some(VarId(var_id)) = binding.get_bind() {
                     match acc_heap.var_deref(var_id) {
-                        bound @ Addr(_) => *sub = bound.into(),
+                        bound @ Addr(_) => *binding = bound.into(),
                         VarId(_) => panic!("Not all variable predicates given constant terms"),
                     }
                 }
@@ -128,8 +128,8 @@ pub(super) fn merge_messages(
         // are one clause: keep the least reordering of each.
         for meta_sub in &mut hypothesis {
             least_reordering(
-                &mut meta_sub.subs,
-                |sub| sub.0,
+                &mut meta_sub.bindings,
+                |binding| binding.0,
                 predicate_table,
                 meta_sub.clause_idx,
             );
@@ -139,10 +139,10 @@ pub(super) fn merge_messages(
         // terms have one address each, so addresses stand in for content.
         hypothesis.sort_unstable_by(|a, b| {
             a.clause_idx.cmp(&b.clause_idx).then_with(|| {
-                a.subs
+                a.bindings
                     .iter()
-                    .map(|sub| sub.0)
-                    .cmp(b.subs.iter().map(|sub| sub.0))
+                    .map(|binding| binding.0)
+                    .cmp(b.bindings.iter().map(|binding| binding.0))
             })
         });
         let hash = hypothesis_hash(hypothesis.iter());
@@ -202,15 +202,15 @@ impl TermIndex {
 
     /// Rewrite each address in `meta_sub` from `msg_heap` to the collector
     /// address of an equal term. Variables are left alone.
-    fn intern_subs(
+    fn intern_sub(
         &mut self,
         meta_sub: &mut MetaSub,
         msg_heap: &QueryHeap,
         acc_heap: &mut QueryHeap,
     ) {
-        for sub in &mut meta_sub.subs {
-            if let Some(Addr(addr)) = sub.get_bind() {
-                *sub = VarReg::from_addr(self.intern(addr, msg_heap, acc_heap));
+        for binding in &mut meta_sub.bindings {
+            if let Some(Addr(addr)) = binding.get_bind() {
+                *binding = VarReg::from_addr(self.intern(addr, msg_heap, acc_heap));
             }
         }
     }
@@ -299,8 +299,8 @@ fn hypothesis_hash<'a, T: MetaSubTrait + ?Sized + 'a>(clauses: impl Iterator<Ite
     let mut hasher = DefaultHasher::new();
     for meta_sub in clauses {
         meta_sub.clause_idx().hash(&mut hasher);
-        for sub in meta_sub.subs() {
-            sub.0.hash(&mut hasher);
+        for binding in meta_sub.bindings() {
+            binding.0.hash(&mut hasher);
         }
         // Separator between clauses.
         usize::MAX.hash(&mut hasher);
@@ -312,10 +312,9 @@ fn hypothesis_hash<'a, T: MetaSubTrait + ?Sized + 'a>(clauses: impl Iterator<Ite
 /// interned terms by address.
 fn same_hypothesis(stored: MetaSubGroup, new: &[MetaSub]) -> bool {
     stored.len() == new.len()
-        && stored
-            .iter()
-            .zip(new)
-            .all(|(x, y)| x.clause_idx() == y.clause_idx && x.subs().eq(y.subs.iter().copied()))
+        && stored.iter().zip(new).all(|(x, y)| {
+            x.clause_idx() == y.clause_idx && x.bindings().eq(y.bindings.iter().copied())
+        })
 }
 
 #[cfg(test)]

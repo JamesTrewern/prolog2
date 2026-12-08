@@ -21,13 +21,13 @@ pub(crate) type Constraints = SmallVec<[usize; CONSTRAINTS_DEFAULT_SIZE]>;
 /// * `&Hypothesis` -- read only, for testing a hypothesis that is not
 ///   ground and so still needs its constraints and invented predicates.
 /// * `&PackedH` -- ground clauses as packed `MetaSub`s
-///   (`[clause_idx, subs...]`); read only.
+///   (`[clause_idx, bindings...]`); read only.
 /// * [`ClauseH`] -- clauses already built onto a heap, as
 ///   [`Self::inlined`] returns; for printing only.
 ///
 /// Every form but the last holds its clauses as `MetaSub`s. A clause is
 /// resolved through its *template*: the meta clause it instantiates, with
-/// the meta variables' registers loaded from its substitutions.
+/// the meta variables' registers loaded from its substitution.
 pub(crate) trait Hypothesis {
     /// Whether a proof over this may add clauses to it. The methods below
     /// the line are only called when it may.
@@ -39,9 +39,9 @@ pub(crate) trait Hypothesis {
     /// good for `predicate_table`.
     fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause;
 
-    /// Load clause `index`'s substitutions into `meta_regs`, the registers
+    /// Load clause `index`'s substitution into `meta_regs`, the registers
     /// of its template's meta variables.
-    fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]);
+    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]);
 
     /// Whether a learned clause has a meta variable that stands for a
     /// constant and is still unbound. A meta variable standing for a
@@ -92,7 +92,7 @@ pub(crate) trait Hypothesis {
                     .expect("a hypothesis clause instantiates a meta clause");
                 let mut substitution = Substitution::new(template.max_arg_id);
                 let meta_regs = &mut substitution.arg_regs[threshold..template.max_arg_id];
-                self.load_subs(index, meta_regs);
+                self.load_sub(index, meta_regs);
                 let literals = template
                     .iter()
                     .map(|&literal| build(heap, &mut substitution, Some(threshold), literal))
@@ -158,11 +158,11 @@ impl Hypothesis for &PackedH<'_> {
         self[index].template(predicate_table)
     }
 
-    fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]) {
-        let subs = &self[index][1..];
-        debug_assert_eq!(subs.len(), meta_regs.len());
-        for (reg, &sub) in meta_regs.iter_mut().zip(subs) {
-            *reg = VarReg(sub);
+    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
+        let bindings = &self[index][1..];
+        debug_assert_eq!(bindings.len(), meta_regs.len());
+        for (reg, &binding) in meta_regs.iter_mut().zip(bindings) {
+            *reg = VarReg(binding);
         }
     }
 }
@@ -181,7 +181,7 @@ impl Hypothesis for ClauseH {
         &self[index]
     }
 
-    fn load_subs(&self, _index: usize, meta_regs: &mut [VarReg]) {
+    fn load_sub(&self, _index: usize, meta_regs: &mut [VarReg]) {
         debug_assert!(meta_regs.is_empty());
     }
 

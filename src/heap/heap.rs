@@ -132,12 +132,10 @@ pub trait Heap:
     /// running maximum is used for.
     fn observe_arg_count(&mut self, _count: usize) {}
 
-    /// Reset Ref cells affected by binding to self references
-    /// @binding: List of (usize, usize) tuples representing heap indexes, left -> right
-    fn unbind(&mut self, binding: &[usize]);
+    /// Unbind each variable in `bound_vars`.
+    fn unbind(&mut self, bound_vars: &[usize]);
 
-    /// Update address value of ref cells affected by binding
-    /// @binding: List of (usize, usize) tuples representing heap indexes, left -> right
+    /// Bind variable `var_id` to `binding`.
     fn bind(&mut self, var_id: usize, binding: VarBind);
 
     fn heap_push(&mut self, cell: Cell) -> usize;

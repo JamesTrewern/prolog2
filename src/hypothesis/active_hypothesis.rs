@@ -159,8 +159,8 @@ impl Hypothesis for ActiveHypothesis {
             let Some(meta_data) = &clause.meta_data else {
                 return false;
             };
-            meta_sub.subs.iter().enumerate().any(|(slot, sub)| {
-                let unbound = match sub.get_bind() {
+            meta_sub.bindings.iter().enumerate().any(|(slot, binding)| {
+                let unbound = match binding.get_bind() {
                     Some(VarId(var_id)) => matches!(heap.var_deref(var_id), VarId(_)),
                     Some(Addr(_)) => false,
                     None => true,
@@ -170,8 +170,8 @@ impl Hypothesis for ActiveHypothesis {
         })
     }
 
-    fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]) {
-        meta_regs.copy_from_slice(&self.meta_subs[index].subs);
+    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
+        meta_regs.copy_from_slice(&self.meta_subs[index].bindings);
     }
 
     fn constraints(&self) -> &[Constraints] {
@@ -218,8 +218,8 @@ impl Hypothesis for &ActiveHypothesis {
         self.meta_subs[index].template(predicate_table)
     }
 
-    fn load_subs(&self, index: usize, meta_regs: &mut [VarReg]) {
-        meta_regs.copy_from_slice(&self.meta_subs[index].subs);
+    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
+        meta_regs.copy_from_slice(&self.meta_subs[index].bindings);
     }
 
     fn constraints(&self) -> &[Constraints] {

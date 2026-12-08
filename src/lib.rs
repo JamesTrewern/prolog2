@@ -149,7 +149,7 @@ pub const LITERALS_DEFAULT_SIZE: usize = 5;
 ///
 /// One per meta variable of the clause's template, so the count is that
 /// template's second-order arity.
-pub const META_SUBS_DEFAULT_SIZE: usize = 4;
+pub const META_SUB_DEFAULT_SIZE: usize = 4;
 
 /// Clauses defining one invented predicate.
 ///
@@ -183,14 +183,14 @@ pub const CONSTRAINTS_DEFAULT_SIZE: usize = 4;
 /// that is not monotonic in the resulting `Substitution` size. Picking the
 /// fastest number would be fitting to an unexplained artefact; the figure
 /// above comes from the data.
-pub const BINDINGS_DEFAULT_SIZE: usize = 4;
+pub const BOUND_VARS_DEFAULT_SIZE: usize = 4;
 
 /// The variables one unification bound, in the order they were bound.
 ///
 /// Held inline because unification runs tens of millions of times and almost
 /// always binds nothing: a `Box<[usize]>` here cost an allocation per call
 /// even when empty.
-pub type Bindings = smallvec::SmallVec<[usize; BINDINGS_DEFAULT_SIZE]>;
+pub type BoundVars = smallvec::SmallVec<[usize; BOUND_VARS_DEFAULT_SIZE]>;
 
 /// Application builder and configuration types.
 pub mod app;

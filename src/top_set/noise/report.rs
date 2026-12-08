@@ -714,7 +714,7 @@ fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
             .meta_threshold()
             .expect("a hypothesis clause instantiates a meta clause");
         let mut substitution = Substitution::new(template.max_arg_id);
-        hypothesis.load_subs(
+        hypothesis.load_sub(
             index,
             &mut substitution.arg_regs[threshold..template.max_arg_id],
         );

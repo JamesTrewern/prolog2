@@ -134,13 +134,13 @@ fn bind_ref_to_complex(
 
 fn occurs(
     heap: &mut QueryHeap,
-    binding: &Substitution,
+    substitution: &Substitution,
     var_id: usize,
     mut walk: SubWalk,
 ) -> Option<bool> {
     let mut bound_args = SmallVec::<[usize; 2]>::new();
     //TODO make this quicker perhaps SIMD?
-    for (arg_id, arg_reg) in binding.arg_regs.iter().enumerate() {
+    for (arg_id, arg_reg) in substitution.arg_regs.iter().enumerate() {
         if let Some(VarId(var_id_2)) = arg_reg.get_bind() {
             if matches!(heap.var_deref(var_id_2), VarId(rep) if rep == var_id) {
                 bound_args.push(arg_id);

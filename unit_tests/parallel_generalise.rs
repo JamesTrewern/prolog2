@@ -99,7 +99,7 @@ fn clone_meta_sub_preserves_clause_idx_and_translates_subs() {
     let v2 = proof_heap.new_var(VarReg::UNBOUND);
     let meta_sub = MetaSub {
         clause_idx: 7,
-        subs: smallvec![VarReg::from_var(v1), VarReg::from_var(v2)],
+        bindings: smallvec![VarReg::from_var(v1), VarReg::from_var(v2)],
     };
 
     let mut dst = QueryHeap::detached(prog);
@@ -107,10 +107,10 @@ fn clone_meta_sub_preserves_clause_idx_and_translates_subs() {
     let cloned = clone_meta_sub(&mut dst, &proof_heap, &meta_sub, &mut ref_map);
 
     assert_eq!(cloned.clause_idx, 7);
-    assert_eq!(cloned.subs.len(), 2);
-    assert!(cloned.subs[0].var() && cloned.subs[1].var());
+    assert_eq!(cloned.bindings.len(), 2);
+    assert!(cloned.bindings[0].var() && cloned.bindings[1].var());
     assert_ne!(
-        cloned.subs[0], cloned.subs[1],
+        cloned.bindings[0], cloned.bindings[1],
         "distinct source variables should map to distinct destination variables"
     );
 }
@@ -128,11 +128,11 @@ fn extract_hypothesis_keeps_constant_headed_clauses() {
     let meta_subs = vec![
         MetaSub {
             clause_idx,
-            subs: smallvec![VarReg::from_addr(p), VarReg::from_addr(q)],
+            bindings: smallvec![VarReg::from_addr(p), VarReg::from_addr(q)],
         },
         MetaSub {
             clause_idx,
-            subs: smallvec![VarReg::from_addr(p), VarReg::from_var(body_var)],
+            bindings: smallvec![VarReg::from_addr(p), VarReg::from_var(body_var)],
         },
     ];
 
@@ -158,7 +158,7 @@ fn extract_hypothesis_lifts_predicate_variable_headed_clauses() {
     let pred_var = proof_heap.new_var(VarReg::UNBOUND);
     let meta_sub = MetaSub {
         clause_idx,
-        subs: smallvec![VarReg::from_var(pred_var), VarReg::from_var(pred_var)],
+        bindings: smallvec![VarReg::from_var(pred_var), VarReg::from_var(pred_var)],
     };
 
     let proof = proof_with_hypothesis(&proof_heap, vec![meta_sub]);
@@ -172,11 +172,14 @@ fn extract_hypothesis_lifts_predicate_variable_headed_clauses() {
     assert_eq!(pred_defs.len(), 1);
     assert_eq!(pred_defs[0].meta_subs.len(), 1);
 
-    let subs = &pred_defs[0].meta_subs[0].subs;
-    assert_eq!(subs.len(), 2);
-    assert!(subs[0].var(), "an unbound predicate clones to a variable");
+    let bindings = &pred_defs[0].meta_subs[0].bindings;
+    assert_eq!(bindings.len(), 2);
+    assert!(
+        bindings[0].var(),
+        "an unbound predicate clones to a variable"
+    );
     assert_eq!(
-        subs[0], subs[1],
+        bindings[0], bindings[1],
         "repeated occurrences of one proof variable must share one \
              destination variable"
     );
@@ -194,7 +197,7 @@ fn extract_hypothesis_uses_a_fresh_ref_map_each_call() {
     let q = proof_heap.heap_push((Con, prog.symbols().set_const("q")));
     let meta_sub = MetaSub {
         clause_idx,
-        subs: smallvec![VarReg::from_var(pred_var), VarReg::from_addr(q)],
+        bindings: smallvec![VarReg::from_var(pred_var), VarReg::from_addr(q)],
     };
 
     let mut dst = QueryHeap::detached(&prog);
@@ -205,8 +208,8 @@ fn extract_hypothesis_uses_a_fresh_ref_map_each_call() {
     let proof2 = proof_with_hypothesis(&proof_heap, vec![meta_sub]);
     let (_, pred_defs2) = extract_hypothesis(&proof2, &proof_heap, &mut dst, &table);
 
-    let var1 = pred_defs1[0].meta_subs[0].subs[0];
-    let var2 = pred_defs2[0].meta_subs[0].subs[0];
+    let var1 = pred_defs1[0].meta_subs[0].bindings[0];
+    let var2 = pred_defs2[0].meta_subs[0].bindings[0];
 
     assert_ne!(
         var1, var2,

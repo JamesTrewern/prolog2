@@ -106,8 +106,8 @@ impl<'a> Search<'a> {
 /// The symmetries of a meta rule: each reordering of its body that gives
 /// the same clause, as a permutation of the meta variable slots.
 ///
-/// For a permutation `p`, bindings `subs` and the bindings `permuted` with
-/// `permuted[i] = subs[p[i]]` give the same clause. The identity is left
+/// For a permutation `p`, a `MetaSub` with `bindings` and one with
+/// `permuted[i] = bindings[p[i]]` give the same clause. The identity is left
 /// out.
 ///
 /// A reordering counts when the variables can be renamed one to one, each

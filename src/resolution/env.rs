@@ -20,7 +20,7 @@ use crate::{
         unification::{unify, unify_from},
         Substitution,
     },
-    Bindings, ResolutionConfig,
+    BoundVars, ResolutionConfig,
 };
 /// How a goal is resolved: either by unifying with clauses or by calling a
 /// predicate function.
@@ -43,7 +43,7 @@ pub(crate) enum Strategy<'a> {
     PredFn {
         function: PredicateFunction,
         /// Alternative results to try on backtracking. Each entry is a
-        /// `(bindings, sub_goals)` pair, popped one at a time.
+        /// `(substitution, sub_goals)` pair, popped one at a time.
         alternatives: Vec<(FnChoice, Vec<usize>)>,
         /// Whether the predicate function has been called yet.
         called: bool,
@@ -68,7 +68,7 @@ pub(super) struct Env<'a> {
     /// Inline rather than `Box<[usize]>`: 84% of successful unifications
     /// bind nothing and 99% bind at most one, so boxing cost an allocation
     /// per accepted clause to hold almost always nothing.
-    pub(super) bound_vars: Bindings,
+    pub(super) bound_vars: BoundVars,
     pub(super) children: usize,
     pub(super) depth: usize,
     pub(crate) got_choices: bool,
@@ -80,7 +80,7 @@ impl<'a> Env<'a> {
     pub(super) fn new(goal: usize, depth: usize, heap_point: HeapPoint) -> Env<'a> {
         Env {
             goal,
-            bound_vars: Bindings::new(),
+            bound_vars: BoundVars::new(),
             children: 0,
             depth,
             got_choices: false,
@@ -422,9 +422,9 @@ impl<'a> Env<'a> {
         let Strategy::PredFn { alternatives, .. } = &mut self.strategy else {
             unreachable!()
         };
-        let (bindings, goals) = alternatives.pop()?;
-        let mut bound_vars = Bindings::with_capacity(bindings.len());
-        for (var_id, binding) in bindings {
+        let (sub, goals) = alternatives.pop()?;
+        let mut bound_vars = BoundVars::with_capacity(sub.len());
+        for (var_id, binding) in sub {
             bound_vars.push(var_id);
             heap.bind(var_id, binding);
         }
@@ -654,7 +654,7 @@ impl<'a> Env<'a> {
             // Loaded as recorded: a variable may have been bound since, so
             // readers of these registers dereference.
             let meta_regs = &mut substitution.arg_regs[threshold..template.max_arg_id];
-            hypothesis.load_subs(index, meta_regs);
+            hypothesis.load_sub(index, meta_regs);
 
             let head = template.head();
             if protect && head_is_invented(heap, hypothesis, &substitution, head) {
@@ -694,7 +694,7 @@ impl<'a> Env<'a> {
         self.bound_vars = substitution.bound_vars;
         self.children = new_goals.len();
         if debug {
-            eprintln!("Bindings: {:?}", self.bound_vars);
+            eprintln!("Bound vars: {:?}", self.bound_vars);
         }
         new_goals
             .into_iter()

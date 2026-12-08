@@ -64,13 +64,13 @@ pub(super) mod fixture {
             let meta_subs: Vec<MetaSub> = hypothesis
                 .iter()
                 .map(|(head, body)| {
-                    let subs = [head, body].map(|name| {
+                    let bindings = [head, body].map(|name| {
                         let symbol = prog_heap.symbols().set_const(*name);
                         VarReg::from_addr(prog_heap.heap_push((Con, symbol)))
                     });
                     MetaSub {
                         clause_idx,
-                        subs: subs.into_iter().collect(),
+                        bindings: bindings.into_iter().collect(),
                     }
                 })
                 .collect();

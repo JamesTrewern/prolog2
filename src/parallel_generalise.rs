@@ -169,14 +169,14 @@ fn clone_meta_sub(
     meta_sub: &MetaSub,
     ref_map: &mut HashMap<usize, usize>,
 ) -> MetaSub {
-    let subs = meta_sub
-        .subs
+    let bindings = meta_sub
+        .bindings
         .iter()
         .map(|&var_reg| clone_var_reg(dst, proof_heap, var_reg, ref_map))
         .collect();
     MetaSub {
         clause_idx: meta_sub.clause_idx,
-        subs,
+        bindings,
     }
 }
 
@@ -196,7 +196,7 @@ fn clone_var_reg(
 ) -> VarReg {
     let binding = var_reg
         .get_bind()
-        .expect("MetaSub subs are always populated from bound arg registers");
+        .expect("MetaSub bindings are always populated from bound arg registers");
     let resolved = match binding {
         VarId(var_id) => proof_heap.var_deref(var_id),
         bound @ Addr(_) => bound,

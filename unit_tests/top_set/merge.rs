@@ -39,7 +39,7 @@ fn merge_grounds_a_pred_defs_variable() {
     let pred_var = heap.new_var(VarReg::UNBOUND);
     let meta_sub = MetaSub {
         clause_idx: 0,
-        subs: smallvec![VarReg::from_var(pred_var)],
+        bindings: smallvec![VarReg::from_var(pred_var)],
     };
     let pred_def = PredDef::new(smallvec![meta_sub]);
 
@@ -55,7 +55,7 @@ fn merge_grounds_a_pred_defs_variable() {
 
     assert_eq!(pdt.len(), 1);
     assert_eq!(
-        pdt.get(0).get(0).subs().next().unwrap(),
+        pdt.get(0).get(0).bindings().next().unwrap(),
         VarReg::from_addr(0)
     );
 }
@@ -73,7 +73,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
         heap.heap_push((Var, pred_var));
         let meta_sub = MetaSub {
             clause_idx,
-            subs: smallvec![VarReg::from_var(pred_var)],
+            bindings: smallvec![VarReg::from_var(pred_var)],
         };
         let pred_def = PredDef::new(smallvec![meta_sub]);
         (SmallVec::new(), vec![pred_def], parts(heap))
@@ -94,7 +94,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
     let (first_const_addr, _) = pdt
         .get(0)
         .get(0)
-        .subs()
+        .bindings()
         .next()
         .unwrap()
         .get_bind()
@@ -103,7 +103,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
     let (second_const_addr, _) = pdt
         .get(1)
         .get(0)
-        .subs()
+        .bindings()
         .next()
         .unwrap()
         .get_bind()
@@ -123,7 +123,7 @@ fn merge_shifts_substitution_addresses_between_messages() {
         let addr = heap.heap_push((Con, sym));
         let meta_sub = MetaSub {
             clause_idx: 0,
-            subs: smallvec![VarReg::from_addr(addr)],
+            bindings: smallvec![VarReg::from_addr(addr)],
         };
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
@@ -137,12 +137,12 @@ fn merge_shifts_substitution_addresses_between_messages() {
         "different constants are different hypotheses"
     );
     assert_eq!(
-        hypotheses.get(0).get(0).subs().next().unwrap(),
+        hypotheses.get(0).get(0).bindings().next().unwrap(),
         VarReg::from_addr(0),
         "first message is not shifted"
     );
     assert_eq!(
-        hypotheses.get(1).get(0).subs().next().unwrap(),
+        hypotheses.get(1).get(0).bindings().next().unwrap(),
         VarReg::from_addr(1),
         "second message's substitution should be shifted past the first message's cells"
     );
@@ -158,7 +158,7 @@ fn merge_drops_duplicate_hypotheses_found_across_messages() {
         let addr = heap.heap_push((Con, sym_p));
         let meta_sub = MetaSub {
             clause_idx: 0,
-            subs: smallvec![VarReg::from_addr(addr)],
+            bindings: smallvec![VarReg::from_addr(addr)],
         };
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
@@ -186,7 +186,7 @@ fn merge_stores_a_term_named_by_several_messages_once() {
         let addr = heap.heap_push((Con, sym_p));
         let meta_sub = MetaSub {
             clause_idx,
-            subs: smallvec![VarReg::from_addr(addr)],
+            bindings: smallvec![VarReg::from_addr(addr)],
         };
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
@@ -196,8 +196,8 @@ fn merge_stores_a_term_named_by_several_messages_once() {
     assert_eq!(cells, vec![(Con, sym_p)]);
     assert_eq!(hypotheses.len(), 2);
     assert_eq!(
-        hypotheses.get(0).get(0).subs().next().unwrap(),
-        hypotheses.get(1).get(0).subs().next().unwrap()
+        hypotheses.get(0).get(0).bindings().next().unwrap(),
+        hypotheses.get(1).get(0).bindings().next().unwrap()
     );
 }
 
@@ -214,14 +214,14 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
     compound.heap_push((Con, sym_a));
     let first = MetaSub {
         clause_idx: 0,
-        subs: smallvec![VarReg::from_addr(f_a)],
+        bindings: smallvec![VarReg::from_addr(f_a)],
     };
 
     let mut constant = thread_heap();
     let a = constant.heap_push((Con, sym_a));
     let second = MetaSub {
         clause_idx: 0,
-        subs: smallvec![VarReg::from_addr(a)],
+        bindings: smallvec![VarReg::from_addr(a)],
     };
 
     let (cells, hypotheses, _) = merge(
@@ -235,7 +235,7 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
     assert_eq!(cells, vec![(Comp, 2), (Con, sym_f), (Con, sym_a)]);
     assert_eq!(hypotheses.len(), 2);
     assert_eq!(
-        hypotheses.get(1).get(0).subs().next().unwrap(),
+        hypotheses.get(1).get(0).bindings().next().unwrap(),
         VarReg::from_addr(2),
         "`a` should reuse the argument cell of `f(a)`"
     );
@@ -255,7 +255,7 @@ fn merge_panics_if_a_ref_cell_survives_grounding() {
     heap.heap_push((Var, stray_var));
     let meta_sub = MetaSub {
         clause_idx: 0,
-        subs: smallvec![VarReg::from_addr(term)],
+        bindings: smallvec![VarReg::from_addr(term)],
     };
 
     let _ = merge(
@@ -273,7 +273,7 @@ fn merge_panics_if_a_hypothesis_stays_unbound() {
     let stray_var = heap.new_var(VarReg::UNBOUND);
     let meta_sub = MetaSub {
         clause_idx: 0,
-        subs: smallvec![VarReg::from_var(stray_var)],
+        bindings: smallvec![VarReg::from_var(stray_var)],
     };
 
     let _ = merge(
@@ -308,12 +308,15 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
         let message = |order: [usize; 3]| {
             // As a worker sends it: addressed past the program's cells.
             let mut heap = QueryHeap::detached(prog);
-            let subs = order
+            let bindings = order
                 .iter()
                 .map(|&symbol| VarReg::from_addr(heap.heap_push((Con, symbols[symbol]))))
                 .collect();
             (
-                smallvec![MetaSub { clause_idx, subs }],
+                smallvec![MetaSub {
+                    clause_idx,
+                    bindings
+                }],
                 Vec::new(),
                 parts(heap),
             )

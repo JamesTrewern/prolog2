@@ -226,10 +226,10 @@ fn next_cell_with_addr() {
 fn accumulate_cells(
     heap: &QueryHeap,
     walk: &mut impl Walk,
-    subs: &Substitution,
+    sub: &Substitution,
 ) -> Vec<(usize, Cell)> {
     let mut cells = Vec::new();
-    while let Some(cell) = walk.next_cell_with_addr_arg_deref(heap, subs) {
+    while let Some(cell) = walk.next_cell_with_addr_arg_deref(heap, sub) {
         cells.push(cell);
         if cells.len() > 15 {
             for cell in cells {
@@ -248,14 +248,14 @@ fn next_cell_with_addr_arg_deref() {
     let p = prog.symbols().set_const("p");
     let a = prog.symbols().set_const("a");
     let mut heap = QueryHeap::new(&prog, None);
-    let mut subs = Substitution::default();
+    let mut sub = Substitution::default();
 
     // Handle arg jump to strucuture
     heap.cells = vec![(Comp, 2), (Arg, 0), (Arg, 1), (Comp, 2), (Con, p), (Con, a)];
-    subs.set_arg(0, Addr(3));
-    subs.set_arg(1, Addr(3));
+    sub.set_arg(0, Addr(3));
+    sub.set_arg(1, Addr(3));
     let mut walk = TermWalk::new(0);
-    let cells = accumulate_cells(&heap, &mut walk, &subs);
+    let cells = accumulate_cells(&heap, &mut walk, &sub);
     assert_eq!(cells.len(), 7);
     assert_eq!(cells[0], (0, (Comp, 2)));
     assert_eq!(cells[1], (3, (Comp, 2)));
@@ -301,7 +301,7 @@ fn sub_walk_simple() {
     let p = prog.symbols().set_const("p");
     let a = prog.symbols().set_const("a");
     let mut heap = QueryHeap::new(&prog, None);
-    let subs = Substitution::default();
+    let sub = Substitution::default();
 
     //p(X(X,X),a)
     heap.cells = vec![
@@ -320,7 +320,7 @@ fn sub_walk_simple() {
     assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
-    let cells = accumulate_cells(&heap, &mut sub_walk, &subs);
+    let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [(2, (Comp, 3)), (3, (Arg, 0)), (4, (Arg, 0)), (5, (Arg, 0)),]
@@ -336,7 +336,7 @@ fn sub_walk_with_ref_jump() {
     let q = prog.symbols().set_const("q");
     let a = prog.symbols().set_const("a");
     let mut heap = QueryHeap::new(&prog, None);
-    let subs = Substitution::default();
+    let sub = Substitution::default();
 
     //p(q((a,a)),a)
     heap.cells = vec![
@@ -358,7 +358,7 @@ fn sub_walk_with_ref_jump() {
     assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
-    let cells = accumulate_cells(&heap, &mut sub_walk, &subs);
+    let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
@@ -380,7 +380,7 @@ fn sub_walk_with_arg_jump() {
     let q = prog.symbols().set_const("q");
     let a = prog.symbols().set_const("a");
     let mut heap = QueryHeap::new(&prog, None);
-    let mut subs = Substitution::default();
+    let mut sub = Substitution::default();
 
     //p(q((a,a)),a)
     heap.cells = vec![
@@ -394,7 +394,7 @@ fn sub_walk_with_arg_jump() {
         (Con, a),
         (Con, a),
     ];
-    subs.set_arg(0, Addr(6));
+    sub.set_arg(0, Addr(6));
     let mut walk = TermWalk::new(0);
     //walk to first argument
     assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
@@ -402,7 +402,7 @@ fn sub_walk_with_arg_jump() {
     assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
-    let cells = accumulate_cells(&heap, &mut sub_walk, &subs);
+    let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
@@ -425,7 +425,7 @@ fn sub_walk_with_arg_ref_jump() {
     let a = prog.symbols().set_const("a");
     let b = prog.symbols().set_const("b");
     let mut heap = QueryHeap::new(&prog, None);
-    let mut subs = Substitution::default();
+    let mut sub = Substitution::default();
 
     //Arg jump first
     //p(q(((b,b),a)),a)
@@ -443,7 +443,7 @@ fn sub_walk_with_arg_ref_jump() {
         (Con, b),
         (Con, b),
     ];
-    subs.set_arg(0, Addr(6));
+    sub.set_arg(0, Addr(6));
     heap.var_regs.push(Addr(9).into());
     let mut walk = TermWalk::new(0);
     //walk to first argument
@@ -452,7 +452,7 @@ fn sub_walk_with_arg_ref_jump() {
     assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
-    let cells = accumulate_cells(&heap, &mut sub_walk, &subs);
+    let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
@@ -484,8 +484,8 @@ fn sub_walk_with_arg_ref_jump() {
         (Con, b),
         (Con, b),
     ];
-    let mut subs = Substitution::default();
-    subs.set_arg(0, Addr(9));
+    let mut sub = Substitution::default();
+    sub.set_arg(0, Addr(9));
     heap.var_regs[0] = Addr(6).into();
     let mut walk = TermWalk::new(0);
     //walk to first argument
@@ -494,7 +494,7 @@ fn sub_walk_with_arg_ref_jump() {
     assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
-    let cells = accumulate_cells(&heap, &mut sub_walk, &subs);
+    let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
@@ -523,8 +523,8 @@ fn sub_walk_with_arg_ref_jump() {
         (Con, a),
         (Con, a),
     ];
-    let mut subs = Substitution::default();
-    subs.set_arg(0, VarId(0));
+    let mut sub = Substitution::default();
+    sub.set_arg(0, VarId(0));
     heap.var_regs = vec![VarId(1).into(), Addr(6).into()];
     let mut walk = TermWalk::new(0);
     //walk to first argument
@@ -533,7 +533,7 @@ fn sub_walk_with_arg_ref_jump() {
     assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
-    let cells = accumulate_cells(&heap, &mut sub_walk, &subs);
+    let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
@@ -554,5 +554,5 @@ fn return_from_jump_before_subwalk() {
     let p = prog.symbols().set_const("p");
     let a = prog.symbols().set_const("a");
     let heap = QueryHeap::new(&prog, None);
-    let subs = Substitution::default();
+    let sub = Substitution::default();
 }
