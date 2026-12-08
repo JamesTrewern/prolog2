@@ -9,10 +9,10 @@
 mod argument_registers;
 #[allow(clippy::module_inception)]
 mod substitution;
-mod varbind;
+mod variable_register;
 
 pub use substitution::BoundVars;
-pub use varbind::{VarBind, VarReg};
+pub use variable_register::{VarBind, VarReg};
 
 pub(crate) use argument_registers::ArgRegs;
 pub(crate) use substitution::Substitution;
