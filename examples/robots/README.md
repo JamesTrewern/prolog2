@@ -1,6 +1,6 @@
 # Robots
 
-The challenge of this task is to enumerate every possible way of moving in a 4x4 grid. The diffiuclty lies in the massive combinatorial nature of this task, especially once higher order moves are introduced. The solution to this is to use the Top Program Construction alrgorithm, which has a parallel implementation written on top of the Prolog<sup>2</sup> engine. 
+The challenge of this task is to enumerate every possible way of moving in a 4x4 grid. The diffiuclty lies in the massive combinatorial nature of this task, especially once higher order moves are introduced. The solution to this is to learn by top set construction and reduction, which generalises from every positive example in parallel on top of the Prolog<sup>2</sup> engine. 
 
 ## Background Knowledge
 

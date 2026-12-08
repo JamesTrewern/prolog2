@@ -8,10 +8,11 @@ use rustyline::error::ReadlineError;
 use super::{app::App, config::ResolutionConfig};
 use crate::{
     heap::{Heap, QueryHeap, VarBind::*},
-    learners,
+    parallel_generalise::ParallelGeneraliser,
     parser::{build_clause, tokenise, TokenStream},
     program::PredicateTable,
     resolution::Proof,
+    top_set::learn,
     Error, Result,
 };
 
@@ -130,10 +131,10 @@ impl App {
     /// Behaviour depends on the engine state:
     ///
     /// - **No examples set** — starts the interactive REPL ([`App::main_loop`]).
-    /// - **Examples set, no Top Program Construction** — runs
+    /// - **Examples set, no parallel settings** — runs
     ///   [`App::start_query`] on the examples and exits.
-    /// - **Examples set, Top Program Construction enabled** — runs the TPC
-    ///   algorithm and prints any learned clauses.
+    /// - **Examples set, parallel settings present** — runs
+    ///   [`App::run_parallel`] and prints the hypotheses learned.
     pub fn run(mut self) -> ExitCode {
         match &self.examples {
             Some(examples) => match self.parallel {
@@ -153,9 +154,10 @@ impl App {
         }
     }
 
-    /// Learns from the configured examples in parallel MIL pipeline,
-    /// (Detailed in [README](https://github.com/JamesTrewern/prolog2/tree/master/README.md))
-    /// printing its progress and returning each program found
+    /// Learns from the configured examples by top set construction and
+    /// reduction, generalising from every positive example in parallel
+    /// (detailed in the [README](https://github.com/JamesTrewern/prolog2/tree/master/README.md)),
+    /// printing its progress and returning each hypothesis found
     /// as Prolog source, or `None` if no valid hypothesis was found.
     ///
     /// # Panics
@@ -163,9 +165,9 @@ impl App {
     /// If no examples are set.
     pub fn run_parallel(&mut self) -> Option<Vec<String>> {
         let Some(examples) = self.examples.clone() else {
-            panic!("Can't start top prog without examples");
+            panic!("Can't construct a top set without examples");
         };
-        learners::parallel(
+        learn::<ParallelGeneraliser>(
             examples,
             &self.predicate_table,
             &mut self.prog_heap,
@@ -273,7 +275,7 @@ pub struct Solution {
     /// Variable bindings as `(name, display_string)` pairs, in the order the
     /// variables appear in the query.
     pub bindings: Vec<(Arc<str>, String)>,
-    /// Any clauses learned during this proof step via Top Program Construction,
+    /// Any clauses learned by this proof,
     /// rendered as a Prolog source string. Empty if no hypothesis was formed.
     pub hypothesis: String,
 }

@@ -350,5 +350,5 @@ fn reaches(added: usize, left: usize, places: usize) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/hypothesis_combination/search.rs"]
+#[path = "../../unit_tests/top_set/search.rs"]
 mod tests;

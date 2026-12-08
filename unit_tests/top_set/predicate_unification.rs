@@ -6,10 +6,10 @@ use crate::{
         VarReg,
     },
     hypothesis::{ActiveHypothesis, Constraints, MetaSubTrait, PackedMetaSubGroups},
-    hypothesis_combination::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     parser::_build_clause,
     program::{Clause, PredicateTable},
     resolution::{build, Proof, Substitution},
+    top_set::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };
 use smallvec::SmallVec;

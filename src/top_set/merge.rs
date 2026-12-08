@@ -1,16 +1,22 @@
+//! Merging the sub hypotheses a generaliser sends into one store.
+//!
+//! Each arrives as a [`HypothesisMsg`] on a heap of its own.
+//! [`merge_messages`] interns their terms onto one collector heap, unifies
+//! the predicates they invent into a [`PredDefTable`], and keeps one of
+//! each distinct sub hypothesis.
+
 use std::{
     collections::HashMap,
+    fmt::Display,
     hash::{DefaultHasher, Hash, Hasher},
     io::{self, Write},
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        mpsc, Arc,
-    },
-    thread,
 };
 
+use hashbrown::HashTable;
+use smallvec::SmallVec;
+
+use super::predicate_unification::{least_reordering, PredDef, PredDefTable};
 use crate::{
-    app::{Examples, ParallelConfig},
     heap::{
         Cell, Heap, ProgramHeap, QueryHeap,
         Tag::{Con, ELis, Flt, Int, Stri, Var},
@@ -19,151 +25,19 @@ use crate::{
         VarReg, Walk,
     },
     hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubGroups},
-    hypothesis_combination::{
-        combine,
-        predicate_unification::{least_reordering, PredDef, PredDefTable, MAX_PRED_DEFS},
-        SearchCtx,
-    },
     program::PredicateTable,
-    resolution::Proof,
-    ResolutionConfig,
 };
 
-use super::compile_examples;
+/// The clauses of one sub hypothesis, less those of the predicates it
+/// invents.
+pub(crate) type SmallH = SmallVec<[MetaSub; 1]>;
 
-use hashbrown::HashTable;
-use lazy_static::lazy_static;
-use smallvec::SmallVec;
+/// One sub hypothesis as a generaliser sends it: the hypothesis as
+/// `MetaSub`s, the predicate definitions it depends on, and the
+/// `(cells, var_regs)` of the detached heap their terms live on.
+pub(crate) type HypothesisMsg = (SmallH, Vec<PredDef>, (Vec<Cell>, Vec<VarReg>));
 
-lazy_static! {
-    static ref CPU_COUNT: usize = num_cpus::get();
-}
-
-type SmallH = SmallVec<[MetaSub; 1]>;
-
-/// Learn from `examples` by parallel Top Program Construction, returning
-/// each program found as Prolog source.
-///
-/// The examples are compiled onto `prog_heap`, as are the terms of the sub
-/// hypotheses found.
-pub(crate) fn parallel(
-    examples: Examples,
-    predicate_table: &PredicateTable,
-    prog_heap: &mut ProgramHeap,
-    resolution: ResolutionConfig,
-    parallel: ParallelConfig,
-) -> Option<Vec<String>> {
-    assert!(
-        resolution.max_clause <= MAX_PRED_DEFS,
-        "max_clause is {}, but top program construction supports at most {MAX_PRED_DEFS}: \
-         a sub hypothesis of that size could invent more predicates than the dependency \
-         graph used to order their definitions can hold",
-        resolution.max_clause,
-    );
-    println!("=== Top Program Construction ===");
-    println!(
-        "Positive examples: {}, Negative examples: {}",
-        examples.pos.len(),
-        examples.neg.len()
-    );
-
-    // Compiled once onto program heap so all threads can use heap index to same data
-    let pos_goals = compile_examples(&examples.pos, prog_heap);
-    let neg_goals = compile_examples(&examples.neg, prog_heap);
-
-    let (cells, hypotheses, pdt) = generalise(&pos_goals, predicate_table, prog_heap, resolution);
-
-    // In debug mode double check no var cells left
-    #[cfg(debug_assertions)]
-    for (i, cell) in cells.iter().enumerate() {
-        if cell.0 == Var {
-            let lo = i.saturating_sub(5);
-            let hi = (i + 5).min(cells.len());
-            panic!("{cell:?}@{i}\n{:?}", &cells[lo..hi]);
-        }
-    }
-
-    prog_heap.extend_from_slice(&cells);
-    println!(
-        "\n=== Generalisation ===\n{} unique sub hypotheses",
-        hypotheses.len(),
-    );
-
-    let ctx = SearchCtx::new(
-        prog_heap,
-        predicate_table,
-        &hypotheses,
-        &pdt,
-        resolution,
-        parallel,
-    );
-
-    combine(&pos_goals, &neg_goals, ctx)
-}
-
-/// One sub hypothesis as sent from a worker: the hypothesis as `MetaSub`s,
-/// the predicate definitions it depends on, and the `(cells, var_regs)` of
-/// the detached heap their terms live on.
-type HypothesisMsg = (SmallH, Vec<PredDef>, (Vec<Cell>, Vec<VarReg>));
-
-/// Most sub hypotheses that can wait for the collector at once.
-/// A worker that finds the channel full blocks until the collector catches
-/// up, so a search that outruns the merge slows down instead of queueing
-/// messages without limit.
-const CHANNEL_CAPACITY: usize = 4096;
-
-/// Generalise from every positive example in parallel,
-/// returning each hypothesis found by a proof to a collector
-/// in the main thread.
-///
-/// One worker per positive example (see [`generalise_thread`]). Each
-/// hypothesis is folded into the shared predicate definition table by
-/// [`merge_thread_results`] as it arrives.
-fn generalise(
-    pos_goals: &[usize],
-    predicate_table: &PredicateTable,
-    heap: &ProgramHeap,
-    config: ResolutionConfig,
-) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(*CPU_COUNT - 1)
-        .build()
-        .unwrap();
-
-    let (tx, rx) = mpsc::sync_channel(CHANNEL_CAPACITY);
-    let total = pos_goals.len();
-    let completed = Arc::new(AtomicUsize::new(0));
-    // The merge loop reports on the producers as well as itself, so it needs
-    // its own handle on the counter: one writer to the status line, since
-    // both sides would otherwise be overwriting the same `\r`-terminated row.
-    let searched = Arc::clone(&completed);
-
-    // Producer threads run in the background on a scoped thread while the
-    // calling thread merges each hypothesis as it arrives over `rx`.
-    let result = thread::scope(|scope| {
-        scope.spawn(move || {
-            pool.scope(|s| {
-                for &goal in pos_goals {
-                    let tx = tx.clone();
-                    let completed = Arc::clone(&completed);
-                    s.spawn(move |_| {
-                        generalise_thread(goal, predicate_table, heap, config, &tx);
-                        completed.fetch_add(1, Ordering::Relaxed);
-                    });
-                }
-            });
-            // `tx` itself drops here, after every clone has already been
-            // sent and dropped, closing the channel for `merge_thread_results`.
-        });
-
-        merge_thread_results(rx, predicate_table, heap, total, &searched)
-    });
-    eprintln!();
-
-    result
-}
-
-/// Fold every streamed [`HypothesisMsg`] into the collector heap, predicate
+/// Fold every [`HypothesisMsg`] into the collector heap, predicate
 /// definition table, and deduplicated list of hypotheses.
 ///
 /// `heap` is the program heap the returned `cells` will be appended to, so
@@ -183,12 +57,11 @@ fn generalise(
 /// Hypotheses are compared order-independently, by hash confirmed with an
 /// exact check, and with each clause's body in one fixed order of those its
 /// meta clause's symmetries allow.
-fn merge_thread_results(
-    thread_results: impl IntoIterator<Item = HypothesisMsg>,
+pub(super) fn merge_messages(
+    messages: impl IntoIterator<Item = HypothesisMsg>,
     predicate_table: &PredicateTable,
     heap: &ProgramHeap,
-    total: usize,
-    searched: &AtomicUsize,
+    progress: &impl Display,
 ) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
     let mut acc_heap = QueryHeap::new(heap, None);
     let mut terms = TermIndex::default();
@@ -199,8 +72,7 @@ fn merge_thread_results(
     // Hypothesis content hash -> indices into `hypotheses`.
     let mut seen: HashTable<u32> = HashTable::new();
 
-    for (merged, (mut hypothesis, pred_defs, (cells, var_regs))) in
-        thread_results.into_iter().enumerate()
+    for (merged, (mut hypothesis, pred_defs, (cells, var_regs))) in messages.into_iter().enumerate()
     {
         let offset = acc_heap.heap_len();
         if var_regs.len() > acc_heap.var_regs.len() {
@@ -293,9 +165,8 @@ fn merge_thread_results(
         // repaint it only every so often; the caller prints the final state.
         if merged % 128 == 0 {
             eprint!(
-                "\rGeneralise: {}/{total} examples searched, {} hypotheses merged \
+                "\rGeneralise: {progress}, {} hypotheses merged \
                  ({} unique), {} predicate definitions  ",
-                searched.load(Ordering::Relaxed),
                 merged + 1,
                 hypotheses.len(),
                 pdt.len()
@@ -447,122 +318,6 @@ fn same_hypothesis(stored: MetaSubGroup, new: &[MetaSub]) -> bool {
             .all(|(x, y)| x.clause_idx() == y.clause_idx && x.subs().eq(y.subs.iter().copied()))
 }
 
-/// Search for hypotheses explaining one positive example, streaming each one
-/// found (across backtracking) through `tx` as it is extracted.
-///
-/// Each hypothesis is extracted onto its own detached heap, so a message is
-/// self-contained.
-///
-/// No deduplication happens here: invented predicates are still unbound
-/// variables, so hypotheses differing only in how one is *defined* look
-/// identical until the collector grounds them.
-///
-/// A send fails only if the collector has hung up, which it never does
-/// while producers hold senders, so the result is ignored.
-fn generalise_thread(
-    goal: usize,
-    predicate_table: &PredicateTable,
-    prog_heap: &ProgramHeap,
-    config: ResolutionConfig,
-    tx: &mpsc::SyncSender<HypothesisMsg>,
-) {
-    let mut query_heap = QueryHeap::new(prog_heap, None);
-
-    let mut proof = Proof::new(&query_heap, &[goal]);
-
-    while proof.prove(&mut query_heap, predicate_table, config) {
-        let mut dst = QueryHeap::detached(prog_heap);
-        let (hypothesis, defs) = extract_hypothesis(&proof, &query_heap, &mut dst, predicate_table);
-        let _ = tx.send((hypothesis, defs, (dst.cells, dst.var_regs)));
-    }
-}
-
-/// Extract a succeeded proof's hypothesis into `dst` as `MetaSub`s, split
-/// into the predicate definitions it invents and the hypothesis that depends
-/// on them.
-///
-/// Only the substitutions are cloned; the clauses themselves are never read.
-///
-/// `ref_map` is fresh per call, since backtracking reuses proof-heap var ids
-/// across solutions, but shared across the hypothesis's clauses so a
-/// predicate variable named by several lands on one `dst` variable.
-fn extract_hypothesis(
-    proof: &Proof,
-    proof_heap: &QueryHeap,
-    dst: &mut QueryHeap,
-    predicate_table: &PredicateTable,
-) -> (SmallH, Vec<PredDef>) {
-    let mut ref_map = HashMap::new();
-
-    let mut meta_subs: Vec<MetaSub> = proof
-        .hypothesis
-        .meta_subs
-        .iter()
-        .map(|meta_sub| clone_meta_sub(dst, proof_heap, meta_sub, &mut ref_map))
-        .collect();
-
-    let pred_defs = PredDef::extract_pred_defs_from_h(&mut meta_subs, predicate_table, dst);
-    // Collected, not `into()`: converting a `Vec` keeps its heap buffer.
-    (meta_subs.into_iter().collect(), pred_defs)
-}
-
-/// Translate one clause's compacted meta-variable substitution from
-/// `proof_heap`'s address space into `dst`'s, sharing `ref_map` with the
-/// clause-literal cloning so a predicate variable named in both a clause head
-/// and its `MetaSub` lands on the same destination variable.
-fn clone_meta_sub(
-    dst: &mut QueryHeap,
-    proof_heap: &QueryHeap,
-    meta_sub: &MetaSub,
-    ref_map: &mut HashMap<usize, usize>,
-) -> MetaSub {
-    let subs = meta_sub
-        .subs
-        .iter()
-        .map(|&var_reg| clone_var_reg(dst, proof_heap, var_reg, ref_map))
-        .collect();
-    MetaSub {
-        clause_idx: meta_sub.clause_idx,
-        subs,
-    }
-}
-
-/// Translate a single meta-sub binding from `proof_heap`'s address space into
-/// `dst`'s.
-///
-/// A binding naming a heap address has its term cloned directly. One naming a
-/// variable is dereferenced against `proof_heap` first -- a variable bound
-/// since the `MetaSub` was recorded now resolves to an address, which must be
-/// cloned rather than left as a stale variable reference -- and only mapped
-/// through `ref_map` if it is still unbound.
-fn clone_var_reg(
-    dst: &mut QueryHeap,
-    proof_heap: &QueryHeap,
-    var_reg: VarReg,
-    ref_map: &mut HashMap<usize, usize>,
-) -> VarReg {
-    let binding = var_reg
-        .get_bind()
-        .expect("MetaSub subs are always populated from bound arg registers");
-    let resolved = match binding {
-        VarId(var_id) => proof_heap.var_deref(var_id),
-        bound @ Addr(_) => bound,
-    };
-    match resolved {
-        Addr(addr) => {
-            let new_addr = dst.heap_len();
-            dst.clone_term_from_other(proof_heap, addr, ref_map);
-            VarReg::from_addr(new_addr)
-        }
-        VarId(var_id) => {
-            let new_var_id = *ref_map
-                .entry(var_id)
-                .or_insert_with(|| dst.new_var(VarReg::UNBOUND));
-            VarReg::from_var(new_var_id)
-        }
-    }
-}
-
 #[cfg(test)]
-#[path = "../../unit_tests/learners/parallel_mil.rs"]
+#[path = "../../unit_tests/top_set/merge.rs"]
 mod tests;

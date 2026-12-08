@@ -409,18 +409,18 @@ fn parallel_robots() {
 // Regression test for the molecules example.
 //
 // This example uses a negative example (`phenolic(benzene)`), which drives
-// negation-as-failure (`not/1`) during top program construction. The inner
+// negation-as-failure (`not/1`) during top set construction. The inner
 // proof spawned by `not/1` runs on the *shared* heap and used to leave
 // forward bindings (old_var -> freshly_built_high_addr) behind; a later heap
 // truncation by the outer proof then dangled those refs and panicked in
-// `deref_addr`. This test ensures top program construction completes and
+// `deref_addr`. This test ensures top set construction completes and
 // produces a hypothesis without panicking.
 // #[test]
-// fn top_prog_molecules_not() {
+// fn top_set_molecules_not() {
 //     let mut app = App::from_config_json("examples/molecules/phenolic.json")
 //         .expect("failed to load molecules setup")
 //         .auto(true);
-//     let result = app.run_top_prog();
+//     let result = app.run_parallel();
 //     assert!(
 //         result.contains("phenolic("),
 //         "expected a phenolic hypothesis, got:\n{result}"

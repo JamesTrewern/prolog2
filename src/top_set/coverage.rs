@@ -115,7 +115,7 @@ fn test_config(config: ResolutionConfig) -> ResolutionConfig {
 /// Which of `goals` the ground clauses `meta_subs` prove.
 ///
 /// `goals` are addresses of goals compiled onto the program heap by
-/// [`compile_examples`](crate::learners::compile_examples).
+/// [`compile_examples`](super::pipeline::compile_examples).
 fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) -> B {
     let config = test_config(ctx.config);
     let mut coverage = B::empty();
@@ -194,5 +194,5 @@ pub(super) fn specialise<B: BitFlag>(
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/hypothesis_combination/coverage.rs"]
+#[path = "../../unit_tests/top_set/coverage.rs"]
 mod tests;

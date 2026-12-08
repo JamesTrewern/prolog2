@@ -366,8 +366,8 @@ pub struct Examples {
     pub neg: Vec<String>,
 }
 
-/// Settings for parallel MIL pipeline. Generalising from all the
-/// positive examples at once.
+/// Settings for learning by top set construction and reduction,
+/// generalising from all the positive examples at once.
 ///
 /// [`Config::parallel`] is an `Option`,
 /// so a config either carries this block and learns, or omits it
@@ -377,10 +377,10 @@ pub struct Examples {
 // An omitted field takes its value from `Default`, not the zero of its type.
 #[serde(default)]
 pub struct ParallelConfig {
-    /// Run Plotkin's program reduction over each learned program, dropping
-    /// clauses the remaining ones already cover.
+    /// Run Plotkin's program reduction over each learned hypothesis,
+    /// dropping clauses the remaining ones already cover.
     /// Off by default, which is useful for profiling or for inspecting the
-    /// raw top program.
+    /// hypotheses as the top set gives them.
     pub reduce: bool,
     /// Break ties between equally-sized sub hypotheses by literal count.
     pub sort_by_literals: bool,
@@ -472,8 +472,8 @@ pub struct Config {
     /// When true, the examples are run as a query without prompting.
     #[serde(default)]
     pub auto: bool,
-    /// Present to learn from the examples by parallel Top Program
-    /// Construction; absent to run them as a direct query.
+    /// Present to learn from the examples by top set construction and
+    /// reduction; absent to run them as a direct query.
     #[serde(default)]
     pub parallel: Option<ParallelConfig>,
     /// Tolerance for the `=~=` (approximately-equal) operator, as an integer

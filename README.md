@@ -125,19 +125,19 @@ The `auto` option makes the program iterate through all possible proofs in a que
 
 `files`: a list of either directory or file paths. If a directory is found it recursively searches subdirectories and loads all files with a .pl extension
 
-# Parallel Meta Interpretive Learning (PMIL)
+# Top Set Construction and Reduction
 
-## Top Program Construction (TPC)
+## Relation to Top Program Construction (TPC)
 
-Prolog<sup>2</sup> supports a parallel MIL learner, partially based on TPC as an alternative to the standard second order SLD-Resolution hypothesis search. TPC constructs the Top program — the set of clauses in all correct hypotheses — directly in polynomial time, then reduces it to remove redundant clauses using Plotkin's program reduction algorithm. This approach is based on the work of [Patsantzis and Muggleton (2021)](https://link.springer.com/article/10.1007/s10994-020-05945-w).
+As an alternative to the standard second order SLD-Resolution hypothesis search, Prolog<sup>2</sup> can learn by constructing and then reducing a **top set**, generalising from every positive example in parallel. The method is partially based on TPC. TPC constructs the Top program — the set of clauses in all correct hypotheses — directly in polynomial time, then reduces it to remove redundant clauses using Plotkin's program reduction algorithm. This approach is based on the work of [Patsantzis and Muggleton (2021)](https://link.springer.com/article/10.1007/s10994-020-05945-w).
 
-The TPC has three stages: **Generalise** generalise from each positive example in to collect all constructible clauses, **Specialise** removes any clause that entails a negative example, and **Reduce** applies Plotkin's reduction to eliminate redundant clauses while preferring general patterns over specific ones. The pipeline below follows the same shape, with a search and a final check added between specialising and returning a hypothesis.
+The TPC has three stages: **Generalise** generalise from each positive example in to collect all constructible clauses, **Specialise** removes any clause that entails a negative example, and **Reduce** applies Plotkin's reduction to eliminate redundant clauses while preferring general patterns over specific ones. The pipeline below follows the same shape with sub-hypotheses in place of clauses. A sub-hypothesis is the set of clauses one proof of a positive example learns. The **top set** (short for top sub-hypothesis set) is every sub-hypothesis that proves a positive example without entailing more negatives than allowed: it is to sub-hypotheses what the Top program is to clauses. Unlike the clauses of a Top program, the sub-hypotheses of a top set cannot simply be taken together, so the top set is reduced by a search for groups of them that cover the positives, with a final check of each group by proof.
 
-## PMIL pipeline
+## Top set construction
 
 ### Generalise
 
-The **Parallel-MIL** pipline starts with a **Generalise** step. Running in parallel, each positve example starts a Prolog<sup>2</sup> query. Each query is exhaustively searched to find all proofs (and learnt hypotheses) for that example. These proofs are collected and sent to the next step as each thread produces them.
+Top set construction starts with a **Generalise** step. Running in parallel, each positve example starts a Prolog<sup>2</sup> query. Each query is exhaustively searched to find all proofs (and learnt hypotheses) for that example. These proofs are collected and sent to the next step as each thread produces them.
 
 ### Predicate Defintion Table
 
@@ -151,15 +151,17 @@ A the end of this process all predicate symbols are grounded and the sub-hypothe
 
 Each sub-hypothesis is then tested against the examples, in parallel. Every positive and negative example is queried against the sub-hypothesis and background knowledge to build a **Hypothesis Profile**, recording which positives and which negatives it entails, along with its size. The steps that follow work on these profiles.
 
-### Negative Noise Filter
+### Specialise
 
-In place of the **Specialisation** step of TPC, sub-hypotheses that entail more than `neg_noise` negatives are filtered out. With the default of `0` this leaves only the sub-hypotheses that entail no negative.
+In place of the **Specialisation** step of TPC, sub-hypotheses that entail more than `neg_noise` negatives are filtered out. With the default of `0` this leaves only the sub-hypotheses that entail no negative. The sub-hypotheses left are the top set.
 
-If the filter leaves a positive example that no remaining sub-hypothesis entails, that positive cannot be covered within the bound. Unless `pos_noise` allows it to be left uncovered, the run stops with a **Noise Report** on the positives at fault.
+If the top set leaves a positive example that none of its sub-hypotheses entails, that positive cannot be covered within the bound. Unless `pos_noise` allows it to be left uncovered, the run stops with a **Noise Report** on the positives at fault.
+
+## Top set reduction
 
 ### Search
 
-A single sub-hypothesis only has to prove the example it was generalised from, so a complete hypothesis is usually the union of several. The remaining sub-hypotheses are searched for valid coverage groups: groups of sub-hypotheses that between them entail every positive and at most `neg_noise` negatives.
+A single sub-hypothesis only has to prove the example it was generalised from, so a complete hypothesis is usually the union of several. The top set is searched for valid coverage groups: groups of sub-hypotheses that between them entail every positive and at most `neg_noise` negatives.
 
 The search is a greedy algorithm with backtracking. Each candidate for the next member of a group is scored by the share of the positives still to cover that it adds, minus the share of the remaining negative bound that it spends. The search is started from several of the best first choices, so that the groups found are not all variations on one.
 
@@ -167,11 +169,11 @@ The search is a greedy algorithm with backtracking. Each candidate for the next 
 
 The groups found by the search form a pool of candidate hypotheses. Each group is turned into a hypothesis, the union of its clauses and the **Predicate Definitions** they depend on, and reduced with Plotkin's reduction if `reduce` is set. Each hypothesis is then tested against the examples directly, since a group can entail more together than its members do apart. The hypotheses that hold up are ranked by fewest negatives entailed and then by size, and the best `final_h_count` are returned.
 
-## PMIL Usage
+## Usage
 
-To enable PMIL, add a `"parallel"` block to your config file. Its presence is what selects PMIL over a direct query, so there is no separate on/off flag; an empty block `"parallel": {}` runs PMIL with every option at its default. The block takes five optional fields:<br>
+To learn this way, add a `"parallel"` block to your config file. Its presence is what selects it over a direct query, so there is no separate on/off flag; an empty block `"parallel": {}` runs it with every option at its default. The block takes five optional fields:<br>
 
-`reduce`: run Plotkin's program reduction over each hypothesis before it is ranked and returned. Off by default, which is useful for profiling or for inspecting the raw top program.<br>
+`reduce`: run Plotkin's program reduction over each hypothesis before it is ranked and returned. Off by default, which is useful for profiling or for inspecting the hypotheses as the top set gives them.<br>
 `sort_by_literals`: when two sub hypotheses or two hypotheses tie on clause count, prefer the one with fewer body literals. Off by default. A tiebreaker only — it never outranks clause count.<br>
 `final_h_count`: how many hypotheses to return, best first. Defaults to `5`. Fewer are returned when fewer are found.<br>
 `neg_noise`: how many negative examples a hypothesis may entail. Defaults to `0`.<br>
@@ -208,10 +210,8 @@ When a positive example can only be entailed by going over `neg_noise`, it is le
 Running this on Michalski's trains problem returns, as its best hypothesis:
 
 ```
-Hypothesis 0
-=== Top Program (2 clauses) ===
-pred_5(A):-closed(A),short(A).
-e(A):-has_car(A,B),pred_5(B).
+=== Hypothesis 0 (1 clauses) ===
+e(A):-has_car(A,B),closed(B),short(B).
 ```
 
 The number in an invented predicate's name, and the order of the body literals, can differ from run to run.

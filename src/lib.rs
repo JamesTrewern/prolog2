@@ -198,14 +198,8 @@ pub mod app;
 pub mod heap;
 /// The clauses a proof learns, and the forms a hypothesis is held in.
 pub mod hypothesis;
-/// Combination of the sub hypotheses a learner finds into the hypotheses
-/// returned.
-mod hypothesis_combination;
-/// Learning strategies built on top of prolog^2 engine.
-///
-/// Private: the strategies are reached through [`App`](app::App), not named
-/// directly.
-mod learners;
+/// The parallel generaliser: every positive example searched at once.
+mod parallel_generalise;
 /// Prolog source parsing: tokenisation, syntax tree construction, and term
 /// encoding.
 ///
@@ -218,6 +212,9 @@ pub mod predicate_modules;
 pub mod program;
 /// Resolution engine: proof search, unification, and term building.
 pub mod resolution;
+/// The top set of sub hypotheses: its construction, with a generaliser, and
+/// its reduction to the hypotheses returned.
+mod top_set;
 
 /// Data structures that depend on nothing else in the crate: bit sets,
 /// bit tables and a graph over them.

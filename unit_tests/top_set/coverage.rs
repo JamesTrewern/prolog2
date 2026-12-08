@@ -1,7 +1,7 @@
 use super::{build_profiles, specialise};
-use crate::hypothesis_combination::test_helpers::fixture::fixture;
+use crate::top_set::test_helpers::fixture::fixture;
 use crate::utils::BitFlag;
-use crate::{learners::compile_examples, ParallelConfig};
+use crate::{top_set::pipeline::compile_examples, ParallelConfig};
 
 /// Given `good(d)` and `bad(c)`: sub hypothesis 0 proves the positive
 /// `p(d)`, 1 proves the negative `p(c)`, and 2 proves neither.

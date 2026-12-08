@@ -1,10 +1,10 @@
 use super::{best_of_pool, Pool};
 use crate::{
-    hypothesis_combination::{
+    top_set::pipeline::compile_examples,
+    top_set::{
         coverage::{build_profiles, HProfile},
         test_helpers::fixture::fixture,
     },
-    learners::compile_examples,
     utils::BitFlag,
     ParallelConfig,
 };

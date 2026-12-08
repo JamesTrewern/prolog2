@@ -12,7 +12,7 @@
 use super::report::{report_positive, within_bound, NoiseReport};
 use crate::{
     heap::{Heap, QueryHeap},
-    hypothesis_combination::{
+    top_set::{
         coverage::{Coverage, ExampleSet, HProfile},
         SearchCtx,
     },
@@ -79,7 +79,7 @@ impl<B: ExampleSet> NoisyPositive<B> {
 /// after each moved down, so both read as if they were never examples. The
 /// goals taken out are returned. Over the bound, the error is the report on
 /// them.
-pub(in crate::hypothesis_combination) fn within_tolerance<B: ExampleSet>(
+pub(in crate::top_set) fn within_tolerance<B: ExampleSet>(
     kept: &mut [HProfile<B>],
     over_general: &[HProfile<B>],
     pos_goals: &mut Vec<usize>,
@@ -190,5 +190,5 @@ fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseReport {
 }
 
 #[cfg(test)]
-#[path = "../../../unit_tests/hypothesis_combination/noise/tolerance.rs"]
+#[path = "../../../unit_tests/top_set/noise/tolerance.rs"]
 mod tests;

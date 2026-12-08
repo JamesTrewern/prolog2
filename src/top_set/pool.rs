@@ -23,9 +23,9 @@ use super::{
 use crate::{
     heap::{ProgramHeap, QueryHeap},
     hypothesis::{OwnedPackedH, PackedMetaSubGroups},
-    hypothesis_combination::{predicate_unification::PredDefTable, SearchCtx},
     program::PredicateTable,
     resolution::Proof,
+    top_set::{predicate_unification::PredDefTable, SearchCtx},
     utils::BitFlag,
     ResolutionConfig,
 };
@@ -170,5 +170,5 @@ fn reduce<'m>(
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/hypothesis_combination/pool.rs"]
+#[path = "../../unit_tests/top_set/pool.rs"]
 mod tests;

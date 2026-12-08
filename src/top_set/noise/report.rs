@@ -40,11 +40,11 @@ use super::tolerance::{covered_by, NoisyPositive, Profiled};
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
     hypothesis::{Hypothesis, OwnedPackedH},
-    hypothesis_combination::{
+    resolution::{build, Substitution},
+    top_set::{
         coverage::{ExampleSet, HProfile},
         SearchCtx,
     },
-    resolution::{build, Substitution},
 };
 
 /// Sub sections, of one example each, in the unique properties section and
@@ -170,7 +170,7 @@ impl Boundary {
 
 /// The example hypotheses for one noisy positive.
 #[derive(Debug)]
-pub(super) struct Examples<B = crate::hypothesis_combination::coverage::Coverage> {
+pub(super) struct Examples<B = crate::top_set::coverage::Coverage> {
     pub(super) lone: Vec<Lone<B>>,
     pub(super) pairs: Vec<Pair<B>>,
     pub(super) definitions: Definitions,
@@ -775,7 +775,7 @@ enum Block {
 
 /// The report, to be written out as text or as Markdown.
 #[derive(Debug, Default)]
-pub(in crate::hypothesis_combination) struct NoiseReport {
+pub(in crate::top_set) struct NoiseReport {
     blocks: Vec<Block>,
 }
 
@@ -809,14 +809,14 @@ impl NoiseReport {
     }
 
     /// Print the report to the terminal, under its heading.
-    pub(in crate::hypothesis_combination) fn print(&self) {
+    pub(in crate::top_set) fn print(&self) {
         println!("=== Noise ===\n{}", self.text());
     }
 
     /// Write the report as Markdown to `noise_report_<time>.md` in the
     /// working directory, and print where it went or why it could not be
     /// written.
-    pub(in crate::hypothesis_combination) fn write_to_file(&self) {
+    pub(in crate::top_set) fn write_to_file(&self) {
         let time_stamp = chrono::Utc::now().format("%d-%m-%Y,%H:%M:%S");
         let path = format!("noise_report_{time_stamp}.md");
         match std::fs::write(&path, self.markdown()) {
@@ -1234,5 +1234,5 @@ pub(super) fn report_positive<B: ExampleSet>(
 /// nothing more), `p4` only with a negative but no one negative in
 /// particular, and nothing covers `p5`.
 #[cfg(test)]
-#[path = "../../../unit_tests/hypothesis_combination/noise/report.rs"]
+#[path = "../../../unit_tests/top_set/noise/report.rs"]
 mod tests;

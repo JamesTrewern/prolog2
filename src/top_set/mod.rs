@@ -1,33 +1,52 @@
-//! Sub hypothesis combination: from the sub hypotheses generalisation
-//! found to the hypotheses returned.
+//! The top set: every sub hypothesis that proves a positive example without
+//! entailing more negatives than the noise bound allows. Its construction,
+//! and its reduction to the hypotheses returned.
 //!
-//! [`combine`] is the way in. Its stages, in order:
+//! It is to sub hypotheses what the top program is to clauses. A sub
+//! hypothesis is the clauses one proof of an example learns.
 //!
-//! 1. **Profile** (`coverage`): every example is proved against every sub
+//! [`learn`] runs the whole of it, with the [`Generaliser`] it is given.
+//!
+//! **Construction**
+//!
+//! 1. **Generalise** (a [`Generaliser`]): the sub hypotheses that prove a
+//!    positive example are searched for.
+//! 2. **Merge** (`merge`, `predicate_unification`): they are collected into
+//!    one store, and the predicates they invent unified.
+//! 3. **Profile** (`coverage`): every example is proved against every sub
 //!    hypothesis, once.
-//! 2. **Specialise** (`coverage`): the sub hypotheses within the negative
-//!    noise bound are kept.
-//! 3. **Noise** (`noise`): the positives none of them proves are left out
+//! 4. **Specialise** (`coverage`): the sub hypotheses within the negative
+//!    noise bound are kept. These are the top set.
+//! 5. **Noise** (`noise`): the positives none of them proves are left out
 //!    of the examples when the positive noise bound allows, and otherwise
 //!    end the run with a report.
-//! 4. **Search** (`search`): groups of sub hypotheses covering the
+//!
+//! **Reduction**
+//!
+//! 6. **Search** (`search`): groups of sub hypotheses covering the
 //!    positives are built from the profiles alone.
-//! 5. **Pool** (`pool`): each group's hypothesis is reduced, proved and
+//! 7. **Pool** (`pool`): each group's hypothesis is reduced, proved and
 //!    ranked, and the best returned.
 
 mod coverage;
+mod merge;
 mod noise;
+mod pipeline;
 mod pool;
-pub(crate) mod predicate_unification;
+mod predicate_unification;
 mod search;
 
 #[cfg(test)]
-#[path = "../../unit_tests/hypothesis_combination/test_helpers.rs"]
+#[path = "../../unit_tests/top_set/test_helpers.rs"]
 mod test_helpers;
 
 use coverage::{build_profiles, specialise, ExampleSet, HProfile};
 use noise::within_tolerance;
+
+pub(crate) use merge::{HypothesisMsg, SmallH};
+pub(crate) use pipeline::{learn, Generaliser};
 use pool::best_of_pool;
+pub(crate) use predicate_unification::PredDef;
 use search::{undominated, Search, BRANCHING_FACTOR, MAX_EFFORT};
 
 use crate::{
@@ -44,7 +63,7 @@ use predicate_unification::PredDefTable;
 /// so they are passed as one value rather than re-listed at each hop.
 /// `Copy`, so handing it on costs nothing.
 #[derive(Clone, Copy)]
-pub(crate) struct SearchCtx<'a> {
+struct SearchCtx<'a> {
     pub(super) heap: &'a ProgramHeap,
     pub(super) predicate_table: &'a PredicateTable,
     /// The hypotheses, named by index.
@@ -56,7 +75,7 @@ pub(crate) struct SearchCtx<'a> {
 }
 
 impl<'a> SearchCtx<'a> {
-    pub(super) fn new(
+    fn new(
         heap: &'a ProgramHeap,
         predicate_table: &'a PredicateTable,
         hypotheses: &'a PackedMetaSubGroups,
@@ -75,12 +94,13 @@ impl<'a> SearchCtx<'a> {
     }
 }
 
-/// The hypotheses learned from the sub hypotheses in `ctx`, as Prolog
-/// source and best first; `None` when there is none to return.
+/// The top set of the sub hypotheses in `ctx`, reduced to the hypotheses
+/// learned: as Prolog source and best first, or `None` when there is none
+/// to return.
 ///
 /// `pos_goals` and `neg_goals` are the examples, compiled onto the program
 /// heap. At most 1024 of either can be learned from.
-pub(crate) fn combine(
+fn specialise_and_reduce(
     pos_goals: &[usize],
     neg_goals: &[usize],
     ctx: SearchCtx,
@@ -89,14 +109,14 @@ pub(crate) fn combine(
     // sub hypothesis, and the search reads them all at every step.
     let most = pos_goals.len().max(neg_goals.len());
     match most {
-        0..=8 => combine_as::<u8>(pos_goals, neg_goals, ctx),
-        9..=16 => combine_as::<u16>(pos_goals, neg_goals, ctx),
-        17..=32 => combine_as::<u32>(pos_goals, neg_goals, ctx),
-        33..=64 => combine_as::<u64>(pos_goals, neg_goals, ctx),
-        65..=128 => combine_as::<u128>(pos_goals, neg_goals, ctx),
-        129..=256 => combine_as::<[u128; 2]>(pos_goals, neg_goals, ctx),
-        257..=512 => combine_as::<[u128; 4]>(pos_goals, neg_goals, ctx),
-        513..=1024 => combine_as::<[u128; 8]>(pos_goals, neg_goals, ctx),
+        0..=8 => specialise_and_reduce_as::<u8>(pos_goals, neg_goals, ctx),
+        9..=16 => specialise_and_reduce_as::<u16>(pos_goals, neg_goals, ctx),
+        17..=32 => specialise_and_reduce_as::<u32>(pos_goals, neg_goals, ctx),
+        33..=64 => specialise_and_reduce_as::<u64>(pos_goals, neg_goals, ctx),
+        65..=128 => specialise_and_reduce_as::<u128>(pos_goals, neg_goals, ctx),
+        129..=256 => specialise_and_reduce_as::<[u128; 2]>(pos_goals, neg_goals, ctx),
+        257..=512 => specialise_and_reduce_as::<[u128; 4]>(pos_goals, neg_goals, ctx),
+        513..=1024 => specialise_and_reduce_as::<[u128; 8]>(pos_goals, neg_goals, ctx),
         _ => {
             println!(
                 "{most} positive or negative examples are more than the 1024 of either that \
@@ -108,13 +128,14 @@ pub(crate) fn combine(
     }
 }
 
-/// [`combine`] with profiles holding sets of `B`: profile them, keep those within the negative noise
-/// bound, search for groups of them, and take the best of the hypotheses
-/// those groups stand for.
+/// [`specialise_and_reduce`] with profiles holding sets of `B`: profile the
+/// sub hypotheses, keep those within the negative noise bound as the top
+/// set, search it for groups, and take the best of the hypotheses those
+/// groups stand for.
 ///
 /// `B` must be wide enough for as many examples as there are of either
 /// kind.
-fn combine_as<B: ExampleSet>(
+fn specialise_and_reduce_as<B: ExampleSet>(
     pos_goals: &[usize],
     neg_goals: &[usize],
     ctx: SearchCtx,
@@ -132,12 +153,12 @@ fn combine_as<B: ExampleSet>(
     targets.dedup();
 
     // What each sub hypothesis proves, then those within the negative noise
-    // bound apart from the over general.
+    // bound, the top set, apart from the over general.
     let profiles: Vec<HProfile<B>> = build_profiles(pos_goals, neg_goals, ctx, "sub hypotheses");
-    let (mut kept, over_general) = specialise(profiles, parallel.neg_noise);
+    let (mut top_set, over_general) = specialise(profiles, parallel.neg_noise);
     println!(
         "=== Specialisation ===\n{} of {} hypotheses entail {} of the {} negatives",
-        kept.len(),
+        top_set.len(),
         ctx.hypotheses.len(),
         match parallel.neg_noise {
             0 => "none".to_string(),
@@ -150,7 +171,7 @@ fn combine_as<B: ExampleSet>(
     // From here the examples are those that can.
     let mut pos_goals = pos_goals.to_vec();
     let n_pos = pos_goals.len();
-    match within_tolerance(&mut kept, &over_general, &mut pos_goals, neg_goals, ctx) {
+    match within_tolerance(&mut top_set, &over_general, &mut pos_goals, neg_goals, ctx) {
         Ok(noisy) if noisy.is_empty() => (),
         Ok(noisy) => {
             // TODO: refine. Every uncovered positive is left as noise when
@@ -177,7 +198,8 @@ fn combine_as<B: ExampleSet>(
 
     // Groups of sub hypotheses covering the positives within the bound,
     // going by what each proves alone.
-    let candidates = undominated(&kept, parallel.sort_by_literals);
+    println!("=== Top Set Reduction ===");
+    let candidates = undominated(&top_set, parallel.sort_by_literals);
     eprintln!("{} of those are not bettered by another", candidates.len());
     let groups = Search {
         profiles: &candidates,
@@ -210,9 +232,9 @@ fn combine_as<B: ExampleSet>(
 
     let mut buffer = Vec::new();
     for (i, profile) in pool.best.iter().enumerate() {
-        println!("Hypothesis {i}");
         let hypothesis: OwnedPackedH<'_> = pool.hypotheses.get(profile.h as usize).iter().collect();
         buffer.push(hypothesis_string(
+            i,
             &hypothesis,
             &targets,
             ctx.heap,
@@ -235,8 +257,10 @@ fn combine_as<B: ExampleSet>(
 }
 
 /// `hypothesis` as Prolog source, a clause to a line, with the predicates
-/// it defines in one clause unfolded apart from `targets`. Printed as well.
+/// it defines in one clause unfolded apart from `targets`. Printed as well,
+/// as the `index`th hypothesis returned.
 fn hypothesis_string(
+    index: usize,
     hypothesis: &PackedH<'_>,
     targets: &[SymbolArity],
     heap: &ProgramHeap,
@@ -250,7 +274,7 @@ fn hypothesis_string(
         buffer += &clause.to_string(&scratch);
         buffer += "\n";
     }
-    println!("\n=== Top Program ({} clauses) ===", clauses.len());
+    println!("\n=== Hypothesis {index} ({} clauses) ===", clauses.len());
     println!("{buffer}");
     buffer
 }

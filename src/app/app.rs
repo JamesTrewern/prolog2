@@ -127,8 +127,8 @@ impl App {
         App { auto, ..self }
     }
 
-    /// Learn from the examples by parallel Top Program Construction rather
-    /// than running them as a direct query.
+    /// Learn from the examples by top set construction and reduction, with
+    /// the parallel generaliser, rather than running them as a direct query.
     ///
     /// `update` is given the parallel settings so far -- the defaults, if
     /// none were set -- and returns the ones to use:

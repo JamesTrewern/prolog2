@@ -4,7 +4,7 @@ use super::{
 };
 use crate::utils::BitFlag;
 use crate::{
-    hypothesis_combination::{
+    top_set::{
         coverage::HProfile,
         noise::tolerance::noisy_positives,
         test_helpers::toy_model::{model, single, Model, BASE},
