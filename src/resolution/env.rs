@@ -3,6 +3,7 @@
 //! Each [`Env`] represents a single goal on the proof stack. The [`Strategy`]
 //! enum separates clause-based resolution from predicate function evaluation,
 //! keeping the two execution paths explicit at the type level.
+use crate::app::SymbolDB;
 use smallvec::SmallVec;
 
 use crate::bindings::{
@@ -10,7 +11,7 @@ use crate::bindings::{
     VarBind::{self, Addr, VarId},
 };
 use crate::{
-    heap::{Heap, HeapPoint, QueryHeap, SymbolDB, Tag},
+    heap::{Heap, HeapPoint, QueryHeap, Tag},
     hypothesis::{Constraints, Hypothesis},
     predicate_modules::{FnChoice, PredReturn, PredicateFunction},
     program::{BitFlag64, Clause, PredicateRef, PredicateTable, MAX_ARG},
@@ -270,12 +271,13 @@ impl<'a> Env<'a> {
         &mut self,
         hypothesis: &mut H,
         heap: &mut QueryHeap,
+        symbols: &SymbolDB,
         debug: bool,
     ) -> usize {
         if debug {
             eprintln!(
                 "[UNDO_TRY] goal={} addr={}",
-                heap.term_string(self.goal),
+                heap.term_string(self.goal, symbols),
                 self.goal
             );
         }
@@ -334,6 +336,7 @@ impl<'a> Env<'a> {
         heap: &mut QueryHeap,
         hypothesis: &mut H,
         predicate_table: &'a PredicateTable,
+        symbols: &SymbolDB,
         config: ResolutionConfig,
     ) -> Option<Vec<Env<'a>>> {
         if self.depth > config.max_depth {
@@ -341,18 +344,21 @@ impl<'a> Env<'a> {
                 eprintln!(
                     "[FAIL_ON_DEPTH|{}] goal={}",
                     self.depth,
-                    heap.term_string(self.goal),
+                    heap.term_string(self.goal, symbols),
                 );
             }
             return None;
         }
 
         match &self.strategy {
-            Strategy::PredFn { .. } => self.try_pred_fn(heap, hypothesis, predicate_table, config),
+            Strategy::PredFn { .. } => {
+                self.try_pred_fn(heap, hypothesis, predicate_table, symbols, config)
+            }
             Strategy::Clause { .. } => self.try_clause(
                 heap,
                 hypothesis,
                 predicate_table,
+                symbols,
                 H::LEARNS && hypothesis.len() < config.max_clause,
                 config.debug,
             ),
@@ -368,6 +374,7 @@ impl<'a> Env<'a> {
         heap: &mut QueryHeap,
         hypothesis: &mut H,
         predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
         config: ResolutionConfig,
     ) -> Option<Vec<Env<'a>>> {
         let Strategy::PredFn {
@@ -387,12 +394,13 @@ impl<'a> Env<'a> {
                 hypothesis.learned(),
                 self.goal,
                 predicate_table,
+                symbols,
                 config,
             ) {
                 PredReturn::True => return Some(Vec::new()),
                 PredReturn::False => {
                     if config.debug {
-                        println!("[FAILED] {}", heap.term_string(self.goal))
+                        println!("[FAILED] {}", heap.term_string(self.goal, symbols))
                     }
                     return None;
                 }
@@ -452,6 +460,7 @@ impl<'a> Env<'a> {
         heap: &mut QueryHeap,
         hypothesis: &mut H,
         predicate_table: &'a PredicateTable,
+        symbols: &SymbolDB,
         allow_new_clause: bool,
         debug: bool,
     ) -> Option<Vec<Env<'a>>> {
@@ -474,7 +483,7 @@ impl<'a> Env<'a> {
             };
 
             if debug {
-                eprintln!("[CALL] {}", clause.to_string(heap));
+                eprintln!("[CALL] {}", clause.to_string(heap, symbols));
             }
 
             choices_tried += 1;
@@ -501,8 +510,8 @@ impl<'a> Env<'a> {
                 eprintln!(
                     "[MATCH|{}] {} / {}, choices_remaining={}",
                     self.depth,
-                    heap.term_string(self.goal),
-                    clause.to_string(heap),
+                    heap.term_string(self.goal, symbols),
+                    clause.to_string(heap, symbols),
                     choices.remaining()
                 );
             }
@@ -572,7 +581,7 @@ impl<'a> Env<'a> {
                             "[INVENT_PRED|{}] var={} goal={}",
                             self.depth,
                             var_id,
-                            heap.term_string(self.goal)
+                            heap.term_string(self.goal, symbols)
                         );
                     }
                 }
@@ -587,8 +596,8 @@ impl<'a> Env<'a> {
                     eprintln!(
                         "[ADD_CLAUSE|{}] {}\n[HYPOTHESIS]:\n{}",
                         self.depth,
-                        heap.term_string(self.goal),
-                        hypothesis.to_string(heap, predicate_table)
+                        heap.term_string(self.goal, symbols),
+                        hypothesis.to_string(heap, predicate_table, symbols)
                     );
                 }
             }
@@ -597,7 +606,9 @@ impl<'a> Env<'a> {
         }
 
         // Every program clause is spent; the hypothesis is tried last.
-        if let Some(children) = self.try_hypothesis(heap, hypothesis, predicate_table, debug) {
+        if let Some(children) =
+            self.try_hypothesis(heap, hypothesis, predicate_table, symbols, debug)
+        {
             return Some(children);
         }
 
@@ -605,7 +616,7 @@ impl<'a> Env<'a> {
             eprintln!(
                 "[NO_MATCH|{}] goal={} tried {} choices",
                 self.depth,
-                heap.term_string(self.goal),
+                heap.term_string(self.goal, symbols),
                 choices_tried,
             );
         }
@@ -626,6 +637,7 @@ impl<'a> Env<'a> {
         heap: &mut QueryHeap,
         hypothesis: &H,
         predicate_table: &'a PredicateTable,
+        symbols: &SymbolDB,
         debug: bool,
     ) -> Option<Vec<Env<'a>>> {
         loop {
@@ -644,7 +656,7 @@ impl<'a> Env<'a> {
 
             let template = hypothesis.template(index, predicate_table);
             if debug {
-                eprintln!("[CALL|H{index}] {}", template.to_string(heap));
+                eprintln!("[CALL|H{index}] {}", template.to_string(heap, symbols));
             }
 
             let mut substitution = Substitution::new(template.max_arg);
@@ -673,8 +685,8 @@ impl<'a> Env<'a> {
                 eprintln!(
                     "[MATCH|H{index}|{}] {} / {}",
                     self.depth,
-                    heap.term_string(self.goal),
-                    template.to_string(heap),
+                    heap.term_string(self.goal, symbols),
+                    template.to_string(heap, symbols),
                 );
             }
 

@@ -1,3 +1,4 @@
+use crate::app::SymbolDB;
 use crate::bindings::Substitution;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
@@ -14,11 +15,12 @@ fn inlined(source: &[&str]) -> Vec<String> {
 
 fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String> {
     let mut prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
     let parsed: ClauseH = source
         .iter()
-        .map(|clause| _build_clause(&mut prog, clause))
+        .map(|clause| _build_clause(&mut prog, clause, symbols))
         .collect();
-    let t = prog.symbols().set_const("t");
+    let t = symbols.set_const("t");
     let mut heap = QueryHeap::new(&prog, None);
     // Rebuilt in query space with every variable left an `Arg`, as the
     // clauses of a hypothesis are.
@@ -34,8 +36,8 @@ fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String
         })
         .collect();
     clauses
-        .inlined(&[(t, 2)], &mut heap, predicate_table)
-        .clause_strings(&mut heap, predicate_table)
+        .inlined(&[(t, 2)], &mut heap, predicate_table, symbols)
+        .clause_strings(&mut heap, predicate_table, symbols)
 }
 
 #[test]
@@ -161,8 +163,9 @@ fn a_predicate_passed_as_an_argument_is_left() {
 #[test]
 fn a_predicate_the_program_also_defines_is_left() {
     let mut prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
     let mut predicate_table = PredicateTable::new();
-    let clause = _build_clause(&mut prog, "inv(a,b).");
+    let clause = _build_clause(&mut prog, "inv(a,b).", symbols);
     let key = prog.symbol_arity(clause.head());
     predicate_table
         .add_clause_to_predicate(clause, key)

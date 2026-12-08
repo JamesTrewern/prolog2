@@ -3,6 +3,7 @@
 //!
 //! [`ParallelGeneraliser`] is the [`Generaliser`] it is done by.
 
+use crate::app::SymbolDB;
 use std::{
     collections::HashMap,
     fmt::{self, Display},
@@ -64,6 +65,7 @@ impl Generaliser for ParallelGeneraliser {
         scope: &'scope Scope<'scope, 'env>,
         pos_goals: &'env [usize],
         predicate_table: &'env PredicateTable,
+        symbols: &'env SymbolDB,
         heap: &'env ProgramHeap,
         config: ResolutionConfig,
     ) -> (Self::Msgs, Searched) {
@@ -87,7 +89,7 @@ impl Generaliser for ParallelGeneraliser {
                     let tx = tx.clone();
                     let done = Arc::clone(&done);
                     s.spawn(move |_| {
-                        generalise_thread(goal, predicate_table, heap, config, &tx);
+                        generalise_thread(goal, predicate_table, symbols, heap, config, &tx);
                         done.fetch_add(1, Ordering::Relaxed);
                     });
                 }
@@ -115,6 +117,7 @@ impl Generaliser for ParallelGeneraliser {
 fn generalise_thread(
     goal: usize,
     predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     prog_heap: &ProgramHeap,
     config: ResolutionConfig,
     tx: &mpsc::SyncSender<HypothesisMsg>,
@@ -123,8 +126,8 @@ fn generalise_thread(
 
     let mut proof = Proof::new(&query_heap, &[goal]);
 
-    while proof.prove(&mut query_heap, predicate_table, config) {
-        let mut dst = QueryHeap::detached(prog_heap);
+    while proof.prove(&mut query_heap, predicate_table, symbols, config) {
+        let mut dst = QueryHeap::detached();
         let (hypothesis, defs) = extract_hypothesis(&proof, &query_heap, &mut dst, predicate_table);
         let _ = tx.send((hypothesis, defs, (dst.cells, dst.var_regs)));
     }

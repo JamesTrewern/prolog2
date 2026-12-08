@@ -1,12 +1,13 @@
 //! The [`App`] struct, its builder methods and its loading functions.
 
+use super::SymbolDB;
 use std::{fs, path::Path};
 
 use super::config::{
     BodyPred, Config, ExampleSource, Examples, ParallelConfig, ResolutionConfig, TryIntoBodyPred,
 };
 use crate::{
-    heap::{Heap, ProgramHeap},
+    heap::ProgramHeap,
     parser::{execute_tree, tokenise, Namespaces, TokenStream},
     predicate_modules::{maths::set_approx_tolerance, PredicateModule, STANDARD_MODULES},
     program::PredicateTable,
@@ -47,6 +48,7 @@ use crate::{
 pub struct App {
     pub(crate) predicate_table: PredicateTable,
     pub(crate) prog_heap: ProgramHeap,
+    pub(crate) symbols: SymbolDB,
     pub(crate) resolution: ResolutionConfig,
     pub(crate) auto: bool,
     pub(crate) examples: Option<Examples>,
@@ -76,6 +78,7 @@ impl App {
         App {
             predicate_table: PredicateTable::new(),
             prog_heap: ProgramHeap::new(),
+            symbols: SymbolDB::new(),
             resolution: ResolutionConfig::default(),
             auto: false,
             examples: None,
@@ -247,6 +250,7 @@ impl App {
         let mut app = App {
             predicate_table: PredicateTable::new(),
             prog_heap: ProgramHeap::new(),
+            symbols: SymbolDB::new(),
             resolution: config.resolution,
             auto: config.auto,
             examples: config.examples,
@@ -301,6 +305,7 @@ impl App {
             &mut self.prog_heap,
             &mut self.predicate_table,
             &self.namespaces,
+            &self.symbols,
         )?;
         Ok(self)
     }
@@ -350,10 +355,7 @@ impl App {
         for (symbol, arity, pred_fn) in predicate_module.0.iter() {
             self.predicate_table
                 .insert_predicate_function(
-                    (
-                        self.prog_heap.symbols().set_const((*symbol).to_string()),
-                        *arity,
-                    ),
+                    (self.symbols.set_const((*symbol).to_string()), *arity),
                     *pred_fn,
                 )
                 .unwrap();
@@ -393,7 +395,7 @@ impl App {
     ) -> Result<Self> {
         for item in body_preds {
             let BodyPred { symbol, arity } = item.try_into_body_pred()?;
-            let sym = self.prog_heap.symbols().set_const(symbol.clone());
+            let sym = self.symbols.set_const(symbol.clone());
             self.predicate_table
                 .set_body((sym, arity), true)
                 .map_err(|e| Error::BodyPred(format!("{e}: {symbol}/{arity}")))?;

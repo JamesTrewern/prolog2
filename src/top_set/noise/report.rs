@@ -736,7 +736,7 @@ fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
                     });
                 }
             }
-            literals.push(heap.term_string(addr));
+            literals.push(heap.term_string(addr, ctx.symbols));
         }
     }
     literals.sort_unstable();
@@ -915,7 +915,7 @@ pub(super) fn report_positive<B: ExampleSet>(
     let names = |heap: &QueryHeap, set: B, goals: &[usize]| -> Vec<String> {
         set.indices()
             .into_iter()
-            .map(|example| heap.term_string(goals[example]))
+            .map(|example| heap.term_string(goals[example], ctx.symbols))
             .collect()
     };
     let hypotheses = |count: usize| match count {
@@ -929,10 +929,10 @@ pub(super) fn report_positive<B: ExampleSet>(
             .test_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
         meta_subs
             .as_slice()
-            .clause_strings(heap, ctx.predicate_table)
+            .clause_strings(heap, ctx.predicate_table, ctx.symbols)
     };
 
-    let name = heap.term_string(pos_goals[positive.pos]);
+    let name = heap.term_string(pos_goals[positive.pos], ctx.symbols);
     report.blocks.push(Block::Example(name));
 
     // The noisy positive and its minimal negative set.
@@ -941,7 +941,7 @@ pub(super) fn report_positive<B: ExampleSet>(
             "Noisy positive (entailed by {})",
             hypotheses(positive.covering)
         ),
-        [heap.term_string(pos_goals[positive.pos])],
+        [heap.term_string(pos_goals[positive.pos], ctx.symbols)],
     );
     if positive.shared_is_minimal() {
         report.list(
@@ -1018,9 +1018,10 @@ pub(super) fn report_positive<B: ExampleSet>(
                     (0..def.len()).map(move |clause| def.get(clause))
                 })
                 .collect();
-            let clauses = meta_subs
-                .as_slice()
-                .clause_strings(&mut heap, ctx.predicate_table);
+            let clauses =
+                meta_subs
+                    .as_slice()
+                    .clause_strings(&mut heap, ctx.predicate_table, ctx.symbols);
             report.list("Definition", clauses);
             report.line(format!(
                 "Used by {} of {} entailing the noisy positive, and {} of {} entailing no \
@@ -1124,9 +1125,10 @@ pub(super) fn report_positive<B: ExampleSet>(
         report.sub_section();
         let sub_hypotheses = group.iter().map(|&h| ctx.hypotheses.get(h as usize));
         let meta_subs = ctx.pdt.union_meta_subs(sub_hypotheses, ctx.heap);
-        let clauses = meta_subs
-            .as_slice()
-            .clause_strings(&mut heap, ctx.predicate_table);
+        let clauses =
+            meta_subs
+                .as_slice()
+                .clause_strings(&mut heap, ctx.predicate_table, ctx.symbols);
         report.list(
             format!(
                 "{heading} ({} sub {})",

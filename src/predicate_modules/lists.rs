@@ -5,6 +5,7 @@
 //!   `(Lis, ptr) → head | (Lis, ptr) → head | … | (ELis, 0)`
 //! Partial lists like `[a | T]` have a `Ref` cell as the tail.
 
+use crate::app::SymbolDB;
 use std::sync::Arc;
 
 use super::{maths::Number, utils::*, PredReturn, PredicateModule};
@@ -30,6 +31,7 @@ pub fn length(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let len_arg = resolve_to_cell(heap, goal_arg(heap, goal, 1));
@@ -67,6 +69,7 @@ pub fn sort(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let (Var, var_id) = resolve_to_cell(heap, goal_arg(heap, goal, 1)) else {
@@ -100,7 +103,7 @@ pub fn sort(
                 n1.partial_cmp(n2).unwrap_or(std::cmp::Ordering::Equal)
             });
             let sorted_addrs: Vec<usize> = indexed.into_iter().map(|(a, _)| a).collect();
-            let list_addr = build_list(heap, &sorted_addrs);
+            let list_addr = build_list(heap, &sorted_addrs, symbols);
             heap.bind(var_id, Addr(list_addr));
             [var_id].into()
         }
@@ -115,8 +118,8 @@ pub fn sort(
                 .into_iter()
                 .map(|a| {
                     let s = match heap[a] {
-                        (Stri, idx) => heap.symbols().get_string(idx),
-                        (Con, id) => heap.symbols().get_const(id),
+                        (Stri, idx) => symbols.get_string(idx),
+                        (Con, id) => symbols.get_const(id),
                         _ => unreachable!("sort: tag changed unexpectedly"),
                     };
                     (a, s)
@@ -124,7 +127,7 @@ pub fn sort(
                 .collect();
             indexed.sort_by(|(_, s1), (_, s2)| s1.cmp(s2));
             let sorted_addrs: Vec<usize> = indexed.into_iter().map(|(a, _)| a).collect();
-            let list_addr = build_list(heap, &sorted_addrs);
+            let list_addr = build_list(heap, &sorted_addrs, symbols);
             heap.bind(var_id, Addr(list_addr));
             [var_id].into()
         }

@@ -180,7 +180,7 @@ fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseReport {
             "No hypothesis entails",
             unprovable
                 .iter()
-                .map(|pos| heap.term_string(pos_goals[pos])),
+                .map(|pos| heap.term_string(pos_goals[pos], ctx.symbols)),
         );
     }
     for positive in &noisy {

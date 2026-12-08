@@ -92,3 +92,9 @@ impl TestWrapper {
         assert!(self.app.query_session(query).unwrap().next().is_some())
     }
 }
+
+/// One symbol table shared by the tests that do not need their own.
+pub(crate) fn test_symbols() -> &'static crate::app::SymbolDB {
+    static SYMBOLS: std::sync::OnceLock<crate::app::SymbolDB> = std::sync::OnceLock::new();
+    SYMBOLS.get_or_init(crate::app::SymbolDB::new)
+}

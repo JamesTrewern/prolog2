@@ -10,6 +10,7 @@
 //! predicate (e.g. `atom_concat` always produces a constant, `string_concat`
 //! always produces a string).
 
+use crate::app::SymbolDB;
 use std::sync::Arc;
 
 use super::{utils::*, PredReturn, PredicateModule};
@@ -57,21 +58,20 @@ pub fn atom_string_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let (con_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
     let (stri_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
     match (con_cell, stri_cell) {
-        ((Con, id), (Stri, idx)) => {
-            (heap.symbols().get_const(id) == heap.symbols().get_string(idx)).into()
-        }
+        ((Con, id), (Stri, idx)) => (symbols.get_const(id) == symbols.get_string(idx)).into(),
         ((Con, id), (Var, var_id)) => {
-            let result = push_string(heap, heap.symbols().get_const(id));
+            let result = push_string(heap, symbols.get_const(id), symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
         ((Var, var_id), (Stri, idx)) => {
-            let result = push_const(heap, &heap.symbols().get_string(idx));
+            let result = push_const(heap, &symbols.get_string(idx), symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
@@ -90,13 +90,14 @@ pub fn atom_number_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let const_a = goal_arg(heap, goal, 0);
     let num_a = goal_arg(heap, goal, 1);
     match (heap[const_a], heap[num_a]) {
         ((Con, id), (Var, var_id)) => {
-            let text = heap.symbols().get_const(id);
+            let text = symbols.get_const(id);
             match parse_and_push_number(heap, &text) {
                 Some(result) => {
                     heap.bind(var_id, Addr(result));
@@ -107,17 +108,17 @@ pub fn atom_number_pred(
         }
         ((Var, var_id), (Int, _) | (Flt, _)) => {
             let text = number_to_string(heap, num_a).unwrap();
-            let result = push_const(heap, &text);
+            let result = push_const(heap, &text, symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
         ((Con, id), (Int, v)) => {
-            let text = heap.symbols().get_const(id);
+            let text = symbols.get_const(id);
             text.parse::<isize>()
                 .map_or(PredReturn::False, |n| (n == v as isize).into())
         }
         ((Con, id), (Flt, v)) => {
-            let text = heap.symbols().get_const(id);
+            let text = symbols.get_const(id);
             text.parse::<f64>()
                 .map_or(PredReturn::False, |f| (f.to_bits() == v as u64).into())
         }
@@ -136,6 +137,7 @@ pub fn number_string_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let num_a = goal_arg(heap, goal, 0);
@@ -143,12 +145,12 @@ pub fn number_string_pred(
     match (heap[num_a], heap[str_a]) {
         ((Int, _) | (Flt, _), (Var, var_id)) => {
             let text = number_to_string(heap, num_a).unwrap();
-            let result = push_string(heap, text.into());
+            let result = push_string(heap, text.into(), symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
         ((Var, var_id), (Stri, idx)) => {
-            let text = heap.symbols().get_string(idx);
+            let text = symbols.get_string(idx);
             match parse_and_push_number(heap, &text) {
                 Some(result) => {
                     heap.bind(var_id, Addr(result));
@@ -158,12 +160,12 @@ pub fn number_string_pred(
             }
         }
         ((Int, v), (Stri, idx)) => {
-            let text = heap.symbols().get_string(idx);
+            let text = symbols.get_string(idx);
             text.parse::<isize>()
                 .map_or(PredReturn::False, |n| (n == v as isize).into())
         }
         ((Flt, v), (Stri, idx)) => {
-            let text = heap.symbols().get_string(idx);
+            let text = symbols.get_string(idx);
             text.parse::<f64>()
                 .map_or(PredReturn::False, |f| (f.to_bits() == v as u64).into())
         }
@@ -179,6 +181,7 @@ pub fn term_string_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let term_a = goal_arg(heap, goal, 0);
@@ -186,8 +189,8 @@ pub fn term_string_pred(
     let (Var, var_id) = heap[str_a] else {
         return false.into();
     };
-    let text = heap.term_string(term_a);
-    let result = push_string(heap, text.into());
+    let text = heap.term_string(term_a, symbols);
+    let result = push_string(heap, text.into(), symbols);
     heap.bind(var_id, Addr(result));
     [var_id].into()
 }
@@ -204,16 +207,17 @@ pub fn char_code_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let char_a = goal_arg(heap, goal, 0);
     let code_a = goal_arg(heap, goal, 1);
 
-    fn single_char(heap: &QueryHeap, addr: usize) -> Option<char> {
+    fn single_char(heap: &QueryHeap, addr: usize, symbols: &SymbolDB) -> Option<char> {
         let (Con, id) = heap[addr] else {
             return None;
         };
-        let name = heap.symbols().get_const(id);
+        let name = symbols.get_const(id);
         let mut iter = name.chars();
         match (iter.next(), iter.next()) {
             (Some(c), None) => Some(c),
@@ -222,7 +226,7 @@ pub fn char_code_pred(
     }
 
     match (heap[char_a], heap[code_a]) {
-        ((Con, _), (Var, var_id)) => match single_char(heap, char_a) {
+        ((Con, _), (Var, var_id)) => match single_char(heap, char_a, symbols) {
             Some(c) => {
                 let int_addr = push_int(heap, c as isize);
                 heap.bind(var_id, Addr(int_addr));
@@ -232,13 +236,13 @@ pub fn char_code_pred(
         },
         ((Var, var_id), (Int, v)) => match char::from_u32(v as u32) {
             Some(c) => {
-                let result = push_const(heap, &c.to_string());
+                let result = push_const(heap, &c.to_string(), symbols);
                 heap.bind(var_id, Addr(result));
                 [var_id].into()
             }
             None => PredReturn::False,
         },
-        ((Con, _), (Int, v)) => match single_char(heap, char_a) {
+        ((Con, _), (Int, v)) => match single_char(heap, char_a, symbols) {
             Some(c) => (c as usize == v).into(),
             None => PredReturn::False,
         },
@@ -254,9 +258,10 @@ pub fn atom_length_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    length_impl(heap, goal, |cell| matches!(cell, (Con, _)))
+    length_impl(heap, goal, |cell| matches!(cell, (Con, _)), symbols)
 }
 
 /// `string_length/2`: length (in characters) of a string.
@@ -265,21 +270,27 @@ pub fn string_length_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    length_impl(heap, goal, |cell| matches!(cell, (Stri, _)))
+    length_impl(heap, goal, |cell| matches!(cell, (Stri, _)), symbols)
 }
 
 /// Shared logic for `atom_length` / `string_length`.
 ///
 /// `accepts` keeps each predicate to its own representation: `atom_length`
 /// rejects a string and vice versa, even though both are readable as text.
-fn length_impl(heap: &mut QueryHeap, goal: usize, accepts: fn(Cell) -> bool) -> PredReturn {
+fn length_impl(
+    heap: &mut QueryHeap,
+    goal: usize,
+    accepts: fn(Cell) -> bool,
+    symbols: &SymbolDB,
+) -> PredReturn {
     let text_arg = goal_arg(heap, goal, 0);
     if !accepts(resolve_to_cell(heap, text_arg)) {
         return PredReturn::False;
     }
-    let Some(text) = read_text(heap, text_arg) else {
+    let Some(text) = read_text(heap, text_arg, symbols) else {
         return PredReturn::False;
     };
     unify_with_int(heap, goal_arg(heap, goal, 1), text.chars().count() as isize)
@@ -291,20 +302,25 @@ fn length_impl(heap: &mut QueryHeap, goal: usize, accepts: fn(Cell) -> bool) -> 
 fn concat_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    make_result: fn(&mut QueryHeap, &str) -> usize,
+    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
+    symbols: &SymbolDB,
 ) -> PredReturn {
     let a = goal_arg(heap, goal, 0);
     let b = goal_arg(heap, goal, 1);
     let c = goal_arg(heap, goal, 2);
 
-    let (a_text, b_text, c_text) = (read_text(heap, a), read_text(heap, b), read_text(heap, c));
+    let (a_text, b_text, c_text) = (
+        read_text(heap, a, symbols),
+        read_text(heap, b, symbols),
+        read_text(heap, c, symbols),
+    );
 
     match (a_text, b_text, c_text) {
         (Some(at), Some(bt), None) => {
             let (Var, var_id) = resolve_to_cell(heap, c) else {
                 return false.into();
             };
-            let result = make_result(heap, &format!("{at}{bt}"));
+            let result = make_result(heap, &format!("{at}{bt}"), symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
@@ -315,7 +331,7 @@ fn concat_impl(
             };
             match ct.strip_prefix(at.as_ref()) {
                 Some(suffix) => {
-                    let result = make_result(heap, suffix);
+                    let result = make_result(heap, suffix, symbols);
                     heap.bind(var_id, Addr(result));
                     [var_id].into()
                 }
@@ -328,7 +344,7 @@ fn concat_impl(
             };
             match ct.strip_suffix(bt.as_ref()) {
                 Some(prefix) => {
-                    let result = make_result(heap, prefix);
+                    let result = make_result(heap, prefix, symbols);
                     heap.bind(var_id, Addr(result));
                     [var_id].into()
                 }
@@ -345,9 +361,10 @@ pub fn atom_concat_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    concat_impl(heap, goal, push_const)
+    concat_impl(heap, goal, push_const, symbols)
 }
 
 /// `string_concat/3`: concatenate or split strings.
@@ -356,54 +373,70 @@ pub fn string_concat_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    concat_impl(heap, goal, |h, s| push_string(h, Arc::from(s)))
+    concat_impl(
+        heap,
+        goal,
+        |h, s, symbols| push_string(h, Arc::from(s), symbols),
+        symbols,
+    )
 }
 
 // ── Case-conversion predicates ────────────────────────────────────────────────
 
-fn upcase_impl(heap: &mut QueryHeap, goal: usize, string_mode: bool) -> PredReturn {
+fn upcase_impl(
+    heap: &mut QueryHeap,
+    goal: usize,
+    string_mode: bool,
+    symbols: &SymbolDB,
+) -> PredReturn {
     let in_a = goal_arg(heap, goal, 0);
     let out_a = goal_arg(heap, goal, 1);
-    let Some(text) = read_text(heap, in_a) else {
+    let Some(text) = read_text(heap, in_a, symbols) else {
         return false.into();
     };
     let upper = text.to_uppercase();
     match heap[out_a] {
         (Var, var_id) => {
             let result = if string_mode {
-                push_string(heap, upper.into())
+                push_string(heap, upper.into(), symbols)
             } else {
-                push_const(heap, &upper)
+                push_const(heap, &upper, symbols)
             };
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
-        _ => read_text(heap, out_a).map_or(PredReturn::False, |existing| {
+        _ => read_text(heap, out_a, symbols).map_or(PredReturn::False, |existing| {
             (existing.as_ref() == upper.as_str()).into()
         }),
     }
 }
 
-fn downcase_impl(heap: &mut QueryHeap, goal: usize, string_mode: bool) -> PredReturn {
+fn downcase_impl(
+    heap: &mut QueryHeap,
+    goal: usize,
+    string_mode: bool,
+    symbols: &SymbolDB,
+) -> PredReturn {
     let in_a = goal_arg(heap, goal, 0);
     let out_a = goal_arg(heap, goal, 1);
-    let Some(text) = read_text(heap, in_a) else {
+    let Some(text) = read_text(heap, in_a, symbols) else {
         return false.into();
     };
     let lower = text.to_lowercase();
     match heap[out_a] {
         (Var, var_id) => {
             let result = if string_mode {
-                push_string(heap, lower.into())
+                push_string(heap, lower.into(), symbols)
             } else {
-                push_const(heap, &lower)
+                push_const(heap, &lower, symbols)
             };
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
-        _ => read_text(heap, out_a).map_or(PredReturn::False, |existing| {
+        _ => read_text(heap, out_a, symbols).map_or(PredReturn::False, |existing| {
             (existing.as_ref() == lower.as_str()).into()
         }),
     }
@@ -415,9 +448,10 @@ pub fn upcase_atom_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    upcase_impl(heap, goal, false)
+    upcase_impl(heap, goal, false, symbols)
 }
 
 /// `downcase_atom/2`: convert a constant to lower case.
@@ -426,9 +460,10 @@ pub fn downcase_atom_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    downcase_impl(heap, goal, false)
+    downcase_impl(heap, goal, false, symbols)
 }
 
 /// `upcase_string/2`: convert a string to upper case.
@@ -437,9 +472,10 @@ pub fn upcase_string_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    upcase_impl(heap, goal, true)
+    upcase_impl(heap, goal, true, symbols)
 }
 
 /// `downcase_string/2`: convert a string to lower case.
@@ -448,9 +484,10 @@ pub fn downcase_string_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    downcase_impl(heap, goal, true)
+    downcase_impl(heap, goal, true, symbols)
 }
 
 // ── Character-list predicates ─────────────────────────────────────────────────
@@ -459,20 +496,21 @@ pub fn downcase_string_pred(
 fn chars_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    make_result: fn(&mut QueryHeap, &str) -> usize,
+    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
+    symbols: &SymbolDB,
 ) -> PredReturn {
     let text_a = goal_arg(heap, goal, 0);
     let ((list_tag, list_value), list_addr) =
         resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
 
-    match (read_text(heap, text_a), list_tag) {
+    match (read_text(heap, text_a, symbols), list_tag) {
         (Some(text), Var) => {
             let var_id = list_value;
             let cells: Vec<Cell> = text
                 .chars()
-                .map(|c| (Con, heap.symbols().set_const(c.to_string())))
+                .map(|c| (Con, symbols.set_const(c.to_string())))
                 .collect();
-            let result = build_list(heap, &cells);
+            let result = build_list(heap, &cells, symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
@@ -488,14 +526,14 @@ fn chars_impl(
                 let Con = tag else {
                     return false.into();
                 };
-                let name = heap.symbols().get_const(v);
+                let name = symbols.get_const(v);
                 let mut iter = name.chars();
                 match (iter.next(), iter.next()) {
                     (Some(c), None) => buf.push(c),
                     _ => return false.into(),
                 }
             }
-            let result = make_result(heap, &buf);
+            let result = make_result(heap, &buf, symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
@@ -514,7 +552,7 @@ fn chars_impl(
                 let Con = tag else {
                     return false.into();
                 };
-                let name = heap.symbols().get_const(v);
+                let name = symbols.get_const(v);
                 let mut iter = name.chars();
                 match (iter.next(), iter.next()) {
                     (Some(c2), None) if c2 == c => {}
@@ -533,9 +571,10 @@ pub fn atom_chars_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    chars_impl(heap, goal, push_const)
+    chars_impl(heap, goal, push_const, symbols)
 }
 
 /// `string_chars/2`: convert between a string and a list of single-character constants.
@@ -544,26 +583,33 @@ pub fn string_chars_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    chars_impl(heap, goal, |h, s| push_string(h, Arc::from(s)))
+    chars_impl(
+        heap,
+        goal,
+        |h, s, symbols| push_string(h, Arc::from(s), symbols),
+        symbols,
+    )
 }
 
 /// Shared logic for `atom_codes` / `string_codes`.
 fn codes_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    make_result: fn(&mut QueryHeap, &str) -> usize,
+    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
+    symbols: &SymbolDB,
 ) -> PredReturn {
     let text_a = goal_arg(heap, goal, 0);
     let ((list_tag, list_value), list_addr) =
         resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
 
-    match (read_text(heap, text_a), list_tag) {
+    match (read_text(heap, text_a, symbols), list_tag) {
         (Some(text), Var) => {
             let var_id = list_value;
             let cells: Vec<Cell> = text.chars().map(|c| (Int, c as usize)).collect();
-            let result = build_list(heap, &cells);
+            let result = build_list(heap, &cells, symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
@@ -584,7 +630,7 @@ fn codes_impl(
                     None => return false.into(),
                 }
             }
-            let result = make_result(heap, &buf);
+            let result = make_result(heap, &buf, symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
@@ -619,9 +665,10 @@ pub fn atom_codes_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    codes_impl(heap, goal, push_const)
+    codes_impl(heap, goal, push_const, symbols)
 }
 
 /// `string_codes/2`: convert between a string and a list of Unicode code points.
@@ -630,9 +677,15 @@ pub fn string_codes_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
-    codes_impl(heap, goal, |h, s| push_string(h, Arc::from(s)))
+    codes_impl(
+        heap,
+        goal,
+        |h, s, symbols| push_string(h, Arc::from(s), symbols),
+        symbols,
+    )
 }
 
 // ── Substring predicates ──────────────────────────────────────────────────────
@@ -649,7 +702,7 @@ pub fn string_codes_pred(
 //     let after_a = goal_arg(heap, goal, 3);
 //     let sub_a = goal_arg(heap, goal, 4);
 
-//     let Some(whole_text) = read_text(heap, whole_a) else {
+//     let Some(whole_text) = read_text(heap, whole_a, symbols) else {
 //         return false.into();
 //     };
 //     let total_chars: Vec<char> = whole_text.chars().collect();
@@ -663,7 +716,7 @@ pub fn string_codes_pred(
 //         (Int, v) => Some(v),
 //         _ => None,
 //     };
-//     let sub_text = read_text(heap, sub_a);
+//     let sub_text = read_text(heap, sub_a, symbols);
 
 //     // Extract mode: Whole + Before + Length are all bound.
 //     if let (Some(before), Some(length)) = (before_val, length_val) {
@@ -684,7 +737,7 @@ pub fn string_codes_pred(
 //             let (Ref, var_id) = heap[sub_a] else {
 //                 return false.into();
 //             };
-//             bindings.push((var_id, make_result(heap, &sub_str)));
+//             bindings.push((var_id, make_result(heap, &sub_str, symbols)));
 //         } else if sub_text.map_or(true, |t| t.as_ref() != sub_str.as_str()) {
 //             return false.into();
 //         }
@@ -748,7 +801,7 @@ pub fn string_codes_pred(
 //     _: &PredicateTable,
 //     _: ResolutionConfig,
 // ) -> PredReturn {
-//     sub_impl(heap, goal, |h, s| push_const(h, s))
+//     sub_impl(heap, goal, |h, s| push_const(h, s, symbols))
 // }
 
 // /// `sub_string/5`: extract or check a sub-string.
@@ -759,7 +812,7 @@ pub fn string_codes_pred(
 //     _: &PredicateTable,
 //     _: ResolutionConfig,
 // ) -> PredReturn {
-//     sub_impl(heap, goal, |h, s| push_string(h, Arc::from(s)))
+//     sub_impl(heap, goal, |h, s| push_string(h, Arc::from(s), symbols))
 // }
 
 // ── Module registration ───────────────────────────────────────────────────────

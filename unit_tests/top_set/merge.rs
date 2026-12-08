@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::SymbolDB;
 use crate::heap::Tag::{Comp, Con};
 use smallvec::smallvec;
 
@@ -16,9 +17,10 @@ fn test_prog() -> &'static ProgramHeap {
 fn merge(
     results: Vec<HypothesisMsg>,
     heap: &ProgramHeap,
+    symbols: &SymbolDB,
 ) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
     // No meta clauses, so no symmetries.
-    merge_messages(results, &PredicateTable::new(), heap, &"")
+    merge_messages(results, &PredicateTable::new(), symbols, heap, &"")
 }
 
 /// A fresh, 0-indexed thread-local heap to build a test's clauses and
@@ -47,6 +49,7 @@ fn merge_grounds_a_pred_defs_variable() {
     let (cells, _, pdt) = merge(
         vec![(SmallVec::new(), vec![pred_def], parts(heap))],
         test_prog(),
+        &SymbolDB::new(),
     );
 
     // The only cell is the constant coined for the predicate.
@@ -79,7 +82,11 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
         (SmallVec::new(), vec![pred_def], parts(heap))
     };
 
-    let (cells, _, pdt) = merge(vec![make_message(0), make_message(1)], test_prog());
+    let (cells, _, pdt) = merge(
+        vec![make_message(0), make_message(1)],
+        test_prog(),
+        &SymbolDB::new(),
+    );
 
     assert_eq!(
         pdt.len(),
@@ -114,9 +121,9 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
 
 #[test]
 fn merge_shifts_substitution_addresses_between_messages() {
-    let prog = test_prog();
-    let sym_p = prog.symbols().set_const("merge_test_shift_p");
-    let sym_q = prog.symbols().set_const("merge_test_shift_q");
+    let symbols = &SymbolDB::new();
+    let sym_p = symbols.set_const("merge_test_shift_p");
+    let sym_q = symbols.set_const("merge_test_shift_q");
 
     let message = |sym: usize| {
         let mut heap = thread_heap();
@@ -128,7 +135,7 @@ fn merge_shifts_substitution_addresses_between_messages() {
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
 
-    let (cells, hypotheses, _) = merge(vec![message(sym_p), message(sym_q)], test_prog());
+    let (cells, hypotheses, _) = merge(vec![message(sym_p), message(sym_q)], test_prog(), symbols);
 
     assert_eq!(cells, vec![(Con, sym_p), (Con, sym_q)]);
     assert_eq!(
@@ -150,8 +157,8 @@ fn merge_shifts_substitution_addresses_between_messages() {
 
 #[test]
 fn merge_drops_duplicate_hypotheses_found_across_messages() {
-    let prog = test_prog();
-    let sym_p = prog.symbols().set_const("merge_test_dup_p");
+    let symbols = &SymbolDB::new();
+    let sym_p = symbols.set_const("merge_test_dup_p");
 
     let message = || {
         let mut heap = thread_heap();
@@ -163,7 +170,7 @@ fn merge_drops_duplicate_hypotheses_found_across_messages() {
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
 
-    let (cells, hypotheses, _) = merge(vec![message(), message()], test_prog());
+    let (cells, hypotheses, _) = merge(vec![message(), message()], test_prog(), symbols);
 
     assert_eq!(
         hypotheses.len(),
@@ -176,8 +183,8 @@ fn merge_drops_duplicate_hypotheses_found_across_messages() {
 
 #[test]
 fn merge_stores_a_term_named_by_several_messages_once() {
-    let prog = test_prog();
-    let sym_p = prog.symbols().set_const("merge_test_share_p");
+    let symbols = &SymbolDB::new();
+    let sym_p = symbols.set_const("merge_test_share_p");
 
     // Different meta clauses, so the hypotheses differ, but the same
     // constant.
@@ -191,7 +198,7 @@ fn merge_stores_a_term_named_by_several_messages_once() {
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
 
-    let (cells, hypotheses, _) = merge(vec![message(0), message(1)], test_prog());
+    let (cells, hypotheses, _) = merge(vec![message(0), message(1)], test_prog(), symbols);
 
     assert_eq!(cells, vec![(Con, sym_p)]);
     assert_eq!(hypotheses.len(), 2);
@@ -203,9 +210,9 @@ fn merge_stores_a_term_named_by_several_messages_once() {
 
 #[test]
 fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
-    let prog = test_prog();
-    let sym_f = prog.symbols().set_const("merge_test_sub_f");
-    let sym_a = prog.symbols().set_const("merge_test_sub_a");
+    let symbols = &SymbolDB::new();
+    let sym_f = symbols.set_const("merge_test_sub_f");
+    let sym_a = symbols.set_const("merge_test_sub_a");
 
     // `f(a)`, then `a` on its own.
     let mut compound = thread_heap();
@@ -230,6 +237,7 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
             (smallvec![second], Vec::new(), parts(constant)),
         ],
         test_prog(),
+        symbols,
     );
 
     assert_eq!(cells, vec![(Comp, 2), (Con, sym_f), (Con, sym_a)]);
@@ -246,8 +254,8 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
 fn merge_panics_if_a_ref_cell_survives_grounding() {
     // A term holding a variable that no pred_def grounds must trip the
     // same guard `learn` relies on never firing.
-    let prog = test_prog();
-    let sym_f = prog.symbols().set_const("merge_test_stray_f");
+    let symbols = &SymbolDB::new();
+    let sym_f = symbols.set_const("merge_test_stray_f");
     let mut heap = thread_heap();
     let stray_var = heap.new_var(VarReg::UNBOUND);
     let term = heap.heap_push((Comp, 2));
@@ -261,6 +269,7 @@ fn merge_panics_if_a_ref_cell_survives_grounding() {
     let _ = merge(
         vec![(smallvec![meta_sub], Vec::new(), parts(heap))],
         test_prog(),
+        symbols,
     );
 }
 
@@ -279,6 +288,7 @@ fn merge_panics_if_a_hypothesis_stays_unbound() {
     let _ = merge(
         vec![(smallvec![meta_sub], Vec::new(), parts(heap))],
         test_prog(),
+        &SymbolDB::new(),
     );
 }
 
@@ -289,11 +299,12 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
     use crate::{parser::_build_clause, program::Clause};
 
     let mut prog = ProgramHeap::new();
+    let symbol_db = &SymbolDB::new();
     let rules = [
-        _build_clause(&mut prog, "P(X):-Q(X),R(X),{P,Q,R}."),
-        _build_clause(&mut prog, "P(X,Y):-Q(X,Z),R(Z,Y),{P,Q,R}."),
+        _build_clause(&mut prog, "P(X):-Q(X),R(X),{P,Q,R}.", symbol_db),
+        _build_clause(&mut prog, "P(X,Y):-Q(X,Z),R(Z,Y),{P,Q,R}.", symbol_db),
     ];
-    let symbols = ["p", "q", "r"].map(|name| prog.symbols().set_const(name));
+    let symbols = ["p", "q", "r"].map(|name| symbol_db.set_const(name));
     let prog: &'static ProgramHeap = Box::leak(Box::new(prog));
     let mut table = PredicateTable::new();
     for rule in &rules {
@@ -307,7 +318,7 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
         let clause_idx = table.index_of(table.get_meta_clause(id).unwrap()).unwrap();
         let message = |order: [usize; 3]| {
             // As a worker sends it: addressed past the program's cells.
-            let mut heap = QueryHeap::detached(prog);
+            let mut heap = QueryHeap::detached();
             let bindings = order
                 .iter()
                 .map(|&symbol| VarReg::from_addr(heap.heap_push((Con, symbols[symbol]))))
@@ -322,7 +333,7 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
             )
         };
         let messages = vec![message([0, 1, 2]), message([0, 2, 1])];
-        let (_, hypotheses, _) = merge_messages(messages, &table, prog, &"");
+        let (_, hypotheses, _) = merge_messages(messages, &table, symbol_db, prog, &"");
         hypotheses.len()
     };
 

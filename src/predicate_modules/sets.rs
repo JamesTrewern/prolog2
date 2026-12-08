@@ -10,6 +10,7 @@
 //! `PredReturn::Choices` to create backtrackable alternatives.
 
 use super::{utils::*, PredReturn, PredicateModule};
+use crate::app::SymbolDB;
 use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag},
@@ -50,9 +51,14 @@ fn read_two_sets(heap: &QueryHeap, goal: usize) -> Option<(Vec<usize>, Vec<usize
 /// Every binary set operation ends this way: the result argument may be
 /// unbound, in which case it takes the new set, or already bound, in which
 /// case it has to match.
-fn finish_set_result(heap: &mut QueryHeap, goal: usize, elements: &[usize]) -> PredReturn {
+fn finish_set_result(
+    heap: &mut QueryHeap,
+    goal: usize,
+    elements: &[usize],
+    symbols: &SymbolDB,
+) -> PredReturn {
     let result = goal_arg(heap, goal, 2);
-    let new_set = build_set(heap, elements);
+    let new_set = build_set(heap, elements, symbols);
     unify_with_term(heap, result, new_set)
 }
 
@@ -109,6 +115,7 @@ pub fn set_member_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    _: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let elem = goal_arg(heap, goal, 0);
@@ -144,6 +151,7 @@ pub fn subset_sized(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let size_arg = resolve_to_cell(heap, goal_arg(heap, goal, 2));
@@ -176,7 +184,7 @@ pub fn subset_sized(
     };
 
     if size == 0 {
-        let empty = build_set(heap, &[] as &[usize]);
+        let empty = build_set(heap, &[] as &[usize], symbols);
         return PredReturn::bind_addr(heap, var_id, empty);
     }
 
@@ -187,7 +195,7 @@ pub fn subset_sized(
     let alternatives: Vec<_> = combos
         .chunks(size)
         .map(|combo| {
-            let subset = build_set(heap, combo);
+            let subset = build_set(heap, combo, symbols);
             (vec![(var_id, Addr(subset))], vec![])
         })
         .collect();
@@ -204,6 +212,7 @@ pub fn set_union_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some((first, second)) = read_two_sets(heap, goal) else {
@@ -212,7 +221,7 @@ pub fn set_union_pred(
     // `build_set` drops duplicates, so the two can simply be concatenated.
     let mut union = first;
     union.extend(second);
-    finish_set_result(heap, goal, &union)
+    finish_set_result(heap, goal, &union, symbols)
 }
 
 /// `set_intersection(+Set1, +Set2, ?Result)` — Result is the intersection.
@@ -221,6 +230,7 @@ pub fn set_intersection_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some((first, second)) = read_two_sets(heap, goal) else {
@@ -230,7 +240,7 @@ pub fn set_intersection_pred(
         .into_iter()
         .filter(|&elem| set_contains(heap, &second, elem))
         .collect();
-    finish_set_result(heap, goal, &common)
+    finish_set_result(heap, goal, &common, symbols)
 }
 
 /// `set_difference(+Set1, +Set2, ?Result)` — Result is Set1 without the
@@ -240,6 +250,7 @@ pub fn set_difference_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some((first, second)) = read_two_sets(heap, goal) else {
@@ -249,7 +260,7 @@ pub fn set_difference_pred(
         .into_iter()
         .filter(|&elem| !set_contains(heap, &second, elem))
         .collect();
-    finish_set_result(heap, goal, &difference)
+    finish_set_result(heap, goal, &difference, symbols)
 }
 
 /// `set_symmetric_difference(+Set1, +Set2, ?Result)` — the elements in one
@@ -259,6 +270,7 @@ pub fn set_symdiff_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some((first, second)) = read_two_sets(heap, goal) else {
@@ -275,7 +287,7 @@ pub fn set_symdiff_pred(
             .copied()
             .filter(|&elem| !set_contains(heap, &first, elem)),
     );
-    finish_set_result(heap, goal, &symmetric)
+    finish_set_result(heap, goal, &symmetric, symbols)
 }
 
 /// `set_size(+Set, ?N)` — N is the number of elements in Set.
@@ -284,6 +296,7 @@ pub fn set_size_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    _: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some(elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
@@ -299,6 +312,7 @@ pub fn set_add_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some(mut elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
@@ -311,7 +325,7 @@ pub fn set_add_pred(
     if !set_contains(heap, &elements, elem) {
         elements.push(elem);
     }
-    finish_set_result(heap, goal, &elements)
+    finish_set_result(heap, goal, &elements, symbols)
 }
 
 /// `set_del(+Set, +Elem, ?Result)` — Result is Set without Elem.
@@ -320,6 +334,7 @@ pub fn set_del_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some(elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
@@ -330,7 +345,7 @@ pub fn set_del_pred(
         .into_iter()
         .filter(|&member| !heap.term_equal(member, elem))
         .collect();
-    finish_set_result(heap, goal, &remaining)
+    finish_set_result(heap, goal, &remaining, symbols)
 }
 
 /// `set_to_list(+Set, ?List)` — List holds the elements of Set.
@@ -339,13 +354,14 @@ pub fn set_to_list_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some(elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
         return PredReturn::False;
     };
     let list_arg = goal_arg(heap, goal, 1);
-    let list = build_list(heap, &elements);
+    let list = build_list(heap, &elements, symbols);
     unify_with_term(heap, list_arg, list)
 }
 
@@ -356,13 +372,14 @@ pub fn list_to_set_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let Some(elements) = read_list_addrs(heap, goal_arg(heap, goal, 0)) else {
         return PredReturn::False;
     };
     let set_arg = goal_arg(heap, goal, 1);
-    let new_set = build_set(heap, &elements);
+    let new_set = build_set(heap, &elements, symbols);
     unify_with_term(heap, set_arg, new_set)
 }
 

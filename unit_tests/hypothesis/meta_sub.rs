@@ -67,6 +67,7 @@ mod packed_tests {
 
 mod template_tests {
     use super::super::{MetaSub, MetaSubTrait};
+    use crate::app::SymbolDB;
     use crate::bindings::VarReg;
     use crate::{
         heap::{Heap, ProgramHeap, Tag::*},
@@ -78,8 +79,9 @@ mod template_tests {
     /// a `MetaSub` recorded against it.
     fn table_and_recorded_meta_sub(
         prog_heap: &mut ProgramHeap,
+        symbols: &SymbolDB,
     ) -> (PredicateTable, Clause, MetaSub) {
-        let meta = _build_clause(prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
+        let meta = _build_clause(prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
         let mut predicate_table = PredicateTable::new();
         predicate_table
             .add_clause_to_predicate(meta.clone(), (0, 2))
@@ -87,7 +89,7 @@ mod template_tests {
         let stored = predicate_table
             .get_meta_clause(meta.meta_data.as_ref().unwrap().id)
             .unwrap();
-        let p = prog_heap.symbols().set_const("p");
+        let p = symbols.set_const("p");
         let p = prog_heap.heap_push((Con, p));
         let meta_sub = MetaSub {
             clause_idx: predicate_table.index_of(stored).unwrap(),
@@ -99,7 +101,9 @@ mod template_tests {
     #[test]
     fn template_reads_the_meta_clause_by_arena_index() {
         let mut prog_heap = ProgramHeap::new();
-        let (predicate_table, meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap);
+        let symbols = &SymbolDB::new();
+        let (predicate_table, meta, meta_sub) =
+            table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         assert_eq!(meta_sub.template(&predicate_table), &meta);
     }
@@ -109,10 +113,12 @@ mod template_tests {
     #[should_panic(expected = "the predicate table was changed while this MetaSub was held")]
     fn template_refuses_an_index_that_no_longer_holds_its_meta_clause() {
         let mut prog_heap = ProgramHeap::new();
-        let (mut predicate_table, _meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap);
+        let symbols = &SymbolDB::new();
+        let (mut predicate_table, _meta, meta_sub) =
+            table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         // (0, 1) sorts before (0, 2), so this moves the meta clause along.
-        let fact = _build_clause(&mut prog_heap, "a(X).");
+        let fact = _build_clause(&mut prog_heap, "a(X).", symbols);
         predicate_table
             .add_clause_to_predicate(fact, (0, 1))
             .unwrap();
@@ -125,11 +131,13 @@ mod template_tests {
     #[should_panic(expected = "the predicate table was changed while this MetaSub was held")]
     fn template_refuses_a_meta_clause_with_a_different_number_of_meta_variables() {
         let mut prog_heap = ProgramHeap::new();
-        let (mut predicate_table, _meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap);
+        let symbols = &SymbolDB::new();
+        let (mut predicate_table, _meta, meta_sub) =
+            table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         // Put a three-variable meta clause where the two-variable one was.
         predicate_table.remove_predicate((0, 2));
-        let wider = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+        let wider = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
         predicate_table
             .add_clause_to_predicate(wider, (0, 2))
             .unwrap();
@@ -143,8 +151,9 @@ mod template_tests {
         // shifts every entry index after it. The index is keyed on
         // symbol_arity precisely so that this does not disturb it.
         let mut prog_heap = ProgramHeap::new();
-        let first = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
-        let second = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
+        let symbols = &SymbolDB::new();
+        let first = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+        let second = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
         let (first_id, second_id) = (
             first.meta_data.as_ref().unwrap().id,
             second.meta_data.as_ref().unwrap().id,
@@ -161,7 +170,7 @@ mod template_tests {
             .unwrap();
 
         // (0, 1) sorts before (0, 2) and so shifts that entry along.
-        let fact = _build_clause(&mut prog_heap, "a(X).");
+        let fact = _build_clause(&mut prog_heap, "a(X).", symbols);
         predicate_table
             .add_clause_to_predicate(fact, (0, 1))
             .unwrap();

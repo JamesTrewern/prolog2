@@ -1,5 +1,6 @@
 //! AST execution: encodes parsed terms onto the heap and populates the predicate table.
 
+use crate::app::SymbolDB;
 use std::collections::HashMap;
 
 use super::{
@@ -24,6 +25,7 @@ pub(crate) fn build_clause(
     meta_vars: Option<(Vec<String>, Vec<String>)>,
     heap: &mut impl Heap,
     query: bool,
+    symbols: &SymbolDB,
 ) -> Clause {
     let mut var_values = HashMap::new();
 
@@ -51,7 +53,7 @@ pub(crate) fn build_clause(
 
     let literals: Vec<usize> = literals
         .into_iter()
-        .map(|term| term.encode(heap, &mut var_values, query))
+        .map(|term| term.encode(heap, &mut var_values, query, symbols))
         .collect();
 
     assert!(
@@ -414,6 +416,7 @@ pub(crate) fn execute_tree(
     heap: &mut impl Heap,
     pred_table: &mut PredicateTable,
     namespaces: &Namespaces,
+    symbols: &SymbolDB,
 ) -> crate::Result<()> {
     for clause in syntax_tree {
         let variants = match clause {
@@ -440,7 +443,7 @@ pub(crate) fn execute_tree(
         };
 
         for (literals, meta_vars) in variants {
-            let clause = build_clause(literals, meta_vars, heap, false);
+            let clause = build_clause(literals, meta_vars, heap, false, symbols);
             let symbol_arity = heap.symbol_arity(clause[0]);
             pred_table
                 .add_clause_to_predicate(clause, symbol_arity)
@@ -452,17 +455,17 @@ pub(crate) fn execute_tree(
 
 /// Testing helper
 /// Build a single clause on heap without adding to a predicate table
-pub(crate) fn _build_clause(heap: &mut impl Heap, clause: &str) -> Clause {
+pub(crate) fn _build_clause(heap: &mut impl Heap, clause: &str, symbols: &SymbolDB) -> Clause {
     let clause = TokenStream::new(tokenise(clause).unwrap())
         .parse_clause()
         .unwrap()
         .unwrap();
     match clause {
-        TreeClause::Fact(term) => build_clause(vec![term], None, heap, false),
-        TreeClause::Rule(terms) => build_clause(terms, None, heap, false),
+        TreeClause::Fact(term) => build_clause(vec![term], None, heap, false, symbols),
+        TreeClause::Rule(terms) => build_clause(terms, None, heap, false, symbols),
         TreeClause::MetaRule(mut terms) => {
             let vars = extract_meta_rule_vars(&mut terms).unwrap();
-            build_clause(terms, Some(vars), heap, false)
+            build_clause(terms, Some(vars), heap, false, symbols)
         }
         TreeClause::MetaFact(head, meta_data) => {
             let meta_vars = extract_var_names_from_set(meta_data).unwrap();
@@ -471,6 +474,7 @@ pub(crate) fn _build_clause(heap: &mut impl Heap, clause: &str) -> Clause {
                 Some((meta_vars.clone(), meta_vars)),
                 heap,
                 false,
+                symbols,
             )
         }
     }

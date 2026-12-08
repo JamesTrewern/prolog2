@@ -14,6 +14,7 @@
 //!    positive;
 //! 5. rank the rest and keep the best.
 
+use crate::app::SymbolDB;
 use rayon::prelude::*;
 
 use super::{
@@ -73,6 +74,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
                     hypothesis,
                     ctx.heap,
                     ctx.predicate_table,
+                    ctx.symbols,
                     ctx.config,
                 ),
                 false => hypothesis,
@@ -100,6 +102,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
     let finals = SearchCtx::new(
         ctx.heap,
         ctx.predicate_table,
+        ctx.symbols,
         &hypotheses,
         &no_definitions,
         ctx.config,
@@ -141,6 +144,7 @@ fn reduce<'m>(
     mut hypothesis: OwnedPackedH<'m>,
     heap: &ProgramHeap,
     predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     config: ResolutionConfig,
 ) -> OwnedPackedH<'m> {
     // Learning is off on the proofs below, not here.
@@ -157,7 +161,7 @@ fn reduce<'m>(
         let redundant = pos_goals.iter().all(|&goal| {
             let mut query_heap = QueryHeap::new(heap, None);
             let mut proof = Proof::with_hypothesis(&query_heap, &[goal], hypothesis.as_slice());
-            proof.prove(&mut query_heap, predicate_table, config)
+            proof.prove(&mut query_heap, predicate_table, symbols, config)
         });
 
         // A redundant clause stays out, and the next slides into its place.

@@ -1,4 +1,5 @@
 use crate::heap::test_prog;
+use crate::test_helpers::test_symbols;
 use std::collections::HashMap;
 
 use crate::bindings::{
@@ -33,8 +34,9 @@ fn var_deref() {
 #[test]
 fn dereference() {
     let prog = test_prog();
-    let f = prog.symbols().set_const("f");
-    let a = prog.symbols().set_const("a");
+    let symbols = test_symbols();
+    let f = symbols.set_const("f");
+    let a = symbols.set_const("a");
 
     let mut heap = QueryHeap::new(prog, None);
     heap.var_regs.extend_from_slice(&[
@@ -45,13 +47,13 @@ fn dereference() {
     ]);
 
     heap.cells = vec![(Var, 0), (Var, 1), (Var, 2), (Var, 3)];
-    assert_eq!(heap.term_string(0), "Ref_3");
+    assert_eq!(heap.term_string(0, symbols), "Ref_3");
 
     heap.cells = vec![(Var, 0), (Var, 1), (Var, 2), (Arg, 0)];
-    assert_eq!(heap.term_string(0), "A");
+    assert_eq!(heap.term_string(0, symbols), "A");
 
     heap.cells = vec![(Var, 0), (Var, 1), (Var, 2), (Con, a)];
-    assert_eq!(heap.term_string(0), "a");
+    assert_eq!(heap.term_string(0, symbols), "a");
 
     heap.cells = vec![
         (Var, 0),
@@ -62,13 +64,13 @@ fn dereference() {
         (Con, a),
         (Var, 3),
     ];
-    assert_eq!(heap.term_string(0), "f(a,Ref_3)");
+    assert_eq!(heap.term_string(0, symbols), "f(a,Ref_3)");
 
     heap.cells = vec![(Var, 0), (Var, 1), (Var, 2), (Tup, 2), (Con, a), (Var, 3)];
-    assert_eq!(heap.term_string(0), "(a,Ref_3)");
+    assert_eq!(heap.term_string(0, symbols), "(a,Ref_3)");
 
     heap.cells = vec![(Var, 0), (Var, 1), (Var, 2), (Set, 2), (Con, a), (Var, 3)];
-    assert_eq!(heap.term_string(0), "{a,Ref_3}");
+    assert_eq!(heap.term_string(0, symbols), "{a,Ref_3}");
 
     heap.cells = vec![
         (Var, 0),
@@ -80,15 +82,16 @@ fn dereference() {
         (Var, 3),
         EMPTY_LIS,
     ];
-    assert_eq!(heap.term_string(0), "[a,Ref_3]");
+    assert_eq!(heap.term_string(0, symbols), "[a,Ref_3]");
 }
 
 #[test]
 fn clone_term() {
     let prog = test_prog();
-    let a = prog.symbols().set_const("a");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = test_symbols();
+    let a = symbols.set_const("a");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
 
     //Test simple
     let mut heap = QueryHeap::new(prog, None);
@@ -193,9 +196,10 @@ fn clone_term() {
 #[test]
 fn str_symbol_arity() {
     let prog = test_prog();
-    let p = prog.symbols().set_const("p");
-    let f = prog.symbols().set_const("f");
-    let a = prog.symbols().set_const("a");
+    let symbols = test_symbols();
+    let p = symbols.set_const("p");
+    let f = symbols.set_const("f");
+    let a = symbols.set_const("a");
 
     let mut heap = QueryHeap::new(prog, None);
 
@@ -240,13 +244,15 @@ fn str_symbol_arity() {
 
 mod term_equal_tests {
     use crate::heap::test_prog;
+    use crate::test_helpers::test_symbols;
 
     use crate::bindings::{VarBind, VarReg};
     use crate::heap::{Cell, Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS};
 
     fn con(name: &str) -> Cell {
-        let prog = test_prog();
-        (Con, prog.symbols().set_const(name))
+        let _prog = test_prog();
+        let symbols = test_symbols();
+        (Con, symbols.set_const(name))
     }
 
     /// Lay `cells` on a fresh heap and return the address they start at.
@@ -418,15 +424,15 @@ mod term_equal_tests {
         assert!(!heap.term_equal(first, differs));
     }
 
-    /// Equal text interned twice gets different indices, so strings have to
-    /// be compared by content.
+    /// Equal text is interned once, so equal strings have equal cells.
     #[test]
-    fn strings_compare_by_content() {
+    fn equal_strings_are_equal_terms() {
         let prog = test_prog();
+        let symbols = test_symbols();
         let mut heap = QueryHeap::new(prog, None);
-        let hi = prog.symbols().set_string("hi");
-        let hi_again = prog.symbols().set_string("hi");
-        let ho = prog.symbols().set_string("ho");
+        let hi = symbols.set_string("hi");
+        let hi_again = symbols.set_string("hi");
+        let ho = symbols.set_string("ho");
         let first = push(&mut heap, &[(Stri, hi)]);
         let same = push(&mut heap, &[(Stri, hi_again)]);
         let other = push(&mut heap, &[(Stri, ho)]);

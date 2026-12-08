@@ -122,7 +122,7 @@ fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) 
     for (i, &goal) in goals.iter().enumerate() {
         let mut query_heap = QueryHeap::new(ctx.heap, None);
         let mut proof = Proof::with_hypothesis(&query_heap, &[goal], meta_subs);
-        if proof.prove(&mut query_heap, ctx.predicate_table, config) {
+        if proof.prove(&mut query_heap, ctx.predicate_table, ctx.symbols, config) {
             coverage.set(i);
         }
     }

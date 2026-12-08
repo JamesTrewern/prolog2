@@ -1,4 +1,4 @@
-use super::{Cell, Heap, ProgramHeap, SymbolDB, Tag::*, TermWalk, Walk};
+use super::{Cell, Heap, Tag::*, TermWalk, Walk};
 use crate::bindings::{
     VarBind::{self, *},
     VarReg,
@@ -27,12 +27,6 @@ pub type HeapPoint = (usize, usize);
 /// branching via an optional parent pointer for backtracking.
 pub struct QueryHeap<'a> {
     pub(crate) cells: Vec<Cell>,
-    /// The program this heap reads symbols from.
-    ///
-    /// Separate from `prog_cells` because the two are independent: a
-    /// detached heap (see [`Self::detached`]) addresses from zero while still
-    /// naming constants in the program's table.
-    prog: &'a ProgramHeap,
     prog_cells: &'a [Cell],
     /// The cells of the heap this one was branched from, read-only.
     ///
@@ -64,11 +58,10 @@ pub struct QueryHeap<'a> {
 }
 
 impl<'a> QueryHeap<'a> {
-    pub fn new(prog: &'a ProgramHeap, root: Option<&'a [Cell]>) -> QueryHeap<'a> {
+    pub fn new(prog_cells: &'a [Cell], root: Option<&'a [Cell]>) -> QueryHeap<'a> {
         QueryHeap {
             cells: Vec::new(),
-            prog,
-            prog_cells: prog.cells(),
+            prog_cells,
             root,
             var_regs: Vec::new(),
             var_names: VarNames::new(),
@@ -76,16 +69,14 @@ impl<'a> QueryHeap<'a> {
         }
     }
 
-    /// A heap that shares `prog`'s symbols but none of its cells, so its own
-    /// addresses start at zero.
+    /// A heap over no program cells, so its own addresses start at zero.
     ///
     /// For scratch heaps whose cells are later relocated into another heap:
     /// addresses that begin at zero need no program-length offset unwound at
     /// the point of the move.
-    pub(crate) fn detached(prog: &'a ProgramHeap) -> QueryHeap<'a> {
+    pub(crate) fn detached() -> QueryHeap<'a> {
         QueryHeap {
             cells: Vec::new(),
-            prog,
             prog_cells: &[],
             root: None,
             var_regs: Vec::new(),
@@ -162,7 +153,6 @@ impl<'a> QueryHeap<'a> {
         (0..count)
             .map(|_| QueryHeap {
                 cells: Vec::new(),
-                prog: self.prog,
                 prog_cells: self.prog_cells,
                 root: Some(&self.cells),
                 var_regs: if inherit {
@@ -261,20 +251,6 @@ impl Heap for QueryHeap<'_> {
         QueryHeap::truncate(self, heap_point)
     }
 
-    fn symbols(&self) -> &SymbolDB {
-        self.prog.symbols()
-    }
-
-    /// An `Arg` below the program cells is a clause template read from the
-    /// program, so its parsed name comes from there. One in query space was
-    /// built during a proof and has no parsed name; printing falls back to a
-    /// positional one.
-    fn arg_symbol(&self, addr: usize) -> Option<Arc<str>> {
-        (addr < self.prog_cells.len())
-            .then(|| self.prog.arg_symbol(addr))
-            .flatten()
-    }
-
     /// This heap's own names, then an inherited parent's.
     ///
     /// The two ranges are disjoint: a branch that inherited names also
@@ -302,7 +278,7 @@ impl Heap for QueryHeap<'_> {
     }
 
     fn prog_addr(&self, addr: usize) -> bool {
-        addr >= self.prog_cells.len()
+        addr < self.prog_cells.len()
     }
 
     fn heap_last(&mut self) -> &mut Cell {

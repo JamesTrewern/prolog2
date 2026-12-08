@@ -1,18 +1,15 @@
 //! Heap memory management for terms.
 //!
 //! The heap stores Prolog terms as flat arrays of [`Cell`](crate::heap::Cell) values.
-//! [`ProgramHeap`](crate::heap::ProgramHeap) holds the loaded program's cells
-//! together with the [`SymbolDB`](crate::heap::SymbolDB) mapping between string
-//! symbols and the numeric IDs those cells store, and
-//! [`QueryHeap`](crate::heap::QueryHeap) borrows a program heap and extends it with
-//! mutable storage for proof search. Any heap reaches its symbols through
-//! [`Heap::symbols`](crate::heap::Heap::symbols), so naming a term never needs the
-//! table passed alongside it.
+//! [`ProgramHeap`](crate::heap::ProgramHeap) holds the loaded program's cells, and
+//! [`QueryHeap`](crate::heap::QueryHeap) borrows those cells and extends them with
+//! mutable storage for proof search. The names behind the numeric IDs the cells
+//! store are in the [`SymbolDB`](crate::app::SymbolDB), which is passed alongside a
+//! heap wherever a term is read from text or printed.
 
 mod heap;
 mod program_heap;
 mod query_heap;
-mod symbol_db;
 mod walk;
 
 // Public: what a predicate function needs to read its goal and build a result.
@@ -21,7 +18,6 @@ mod walk;
 pub use heap::{Cell, Heap, Tag, EMPTY_LIS, LIS};
 pub use program_heap::ProgramHeap;
 pub use query_heap::{HeapPoint, QueryHeap};
-pub use symbol_db::SymbolDB;
 pub use walk::{TermWalk, Walk};
 
 // Internal: argument registers belong to clause resolution, and the paired

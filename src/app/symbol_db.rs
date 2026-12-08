@@ -7,11 +7,10 @@
 //! Clause `Arg`s are named here too, by the program address of the cell.
 //! Query variable names are *not* here: a variable is identified by a
 //! register id that means nothing outside the heap that created it, so each
-//! [`QueryHeap`](super::QueryHeap) keeps its own.
+//! [`QueryHeap`](crate::heap::QueryHeap) keeps its own.
 //!
-//! A [`SymbolDB`] is owned by a [`ProgramHeap`](super::ProgramHeap) rather
-//! than living in a global static, so two engines in one process keep
-//! separate symbol spaces. Reach it through [`Heap::symbols`](super::Heap::symbols).
+//! A [`SymbolDB`] is owned by an [`App`](super::App) rather than living in a
+//! global static, so two engines in one process keep separate symbol spaces.
 
 use std::{
     collections::HashMap,
@@ -50,7 +49,7 @@ const KNOWN_SYMBOLS: &[&str] = &[
 const INVENTED_PREFIX: &str = "pred_";
 
 #[derive(Default)]
-struct Consts {
+struct Interned {
     symbols: Vec<Arc<str>>,
     indexes: HashMap<Arc<str>, usize>,
 }
@@ -63,7 +62,7 @@ struct Consts {
 ///
 /// Every method takes `&self`: the interior locks mean a symbol can be
 /// interned through a shared reference, which is what lets a
-/// [`QueryHeap`](super::QueryHeap) holding `&ProgramHeap` intern while
+/// goal parser intern while the program is borrowed, while
 /// parsing a goal, and lets branches on worker threads read names.
 ///
 /// Guards are never handed out, only taken and dropped inside a method, so
@@ -71,8 +70,10 @@ struct Consts {
 /// non-reentrant `RwLock`.
 pub struct SymbolDB {
     /// Interned constants, and a reverse index so interning is not a scan.
-    consts: RwLock<Consts>,
-    strings: RwLock<Vec<Arc<str>>>,
+    consts: RwLock<Interned>,
+    /// Interned string literals. Each text has one index, so two `Stri`
+    /// cells are equal exactly when their values are.
+    strings: RwLock<Interned>,
     /// Id the next invented symbol takes, or 0 before the first is invented.
     ///
     /// 0 can stand for "none" because the preloaded symbols hold the low ids.
@@ -104,8 +105,8 @@ impl SymbolDB {
         }
 
         SymbolDB {
-            consts: RwLock::new(Consts { symbols, indexes }),
-            strings: RwLock::new(Vec::new()),
+            consts: RwLock::new(Interned { symbols, indexes }),
+            strings: RwLock::new(Interned::default()),
             next_inv: AtomicUsize::new(0),
             arg_symbols: RwLock::new(HashMap::new()),
         }
@@ -117,7 +118,7 @@ impl SymbolDB {
         if let Some(&id) = self.consts.read().unwrap().indexes.get(&symbol) {
             return id;
         }
-        let Consts { symbols, indexes } = &mut *self.consts.write().unwrap();
+        let Interned { symbols, indexes } = &mut *self.consts.write().unwrap();
         // Re-check: another thread may have interned it between the two locks.
         *indexes.entry(symbol.clone()).or_insert_with(|| {
             debug_assert_eq!(
@@ -175,16 +176,23 @@ impl SymbolDB {
     }
 
     pub fn get_string(&self, index: usize) -> Arc<str> {
-        self.strings.read().unwrap()[index].clone()
+        self.strings.read().unwrap().symbols[index].clone()
     }
 
+    /// Intern a string literal, returning its index. Idempotent.
     pub fn set_string(&self, value: impl Into<Arc<str>>) -> usize {
-        let mut strings = self.strings.write().unwrap();
-        strings.push(value.into());
-        strings.len() - 1
+        let value: Arc<str> = value.into();
+        if let Some(&index) = self.strings.read().unwrap().indexes.get(&value) {
+            return index;
+        }
+        let Interned { symbols, indexes } = &mut *self.strings.write().unwrap();
+        *indexes.entry(value.clone()).or_insert_with(|| {
+            symbols.push(value);
+            symbols.len() - 1
+        })
     }
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/heap/symbol_db.rs"]
+#[path = "../../unit_tests/app/symbol_db.rs"]
 mod tests;

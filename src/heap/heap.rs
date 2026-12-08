@@ -1,4 +1,5 @@
-use super::{HeapPoint, SymbolDB, Tag::*, TermWalk, Walk};
+use super::{HeapPoint, Tag::*, TermWalk, Walk};
+use crate::app::SymbolDB;
 use crate::bindings::VarBind::{self, *};
 use std::{
     collections::HashMap,
@@ -30,13 +31,13 @@ pub enum Tag {
     Lis,
     /// Empty list.
     ELis,
-    /// Constant: value is a symbol ID from the [`super::symbol_db::SymbolDB`].
+    /// Constant: value is a symbol ID from the [`SymbolDB`].
     Con,
     /// Integer: value is the raw bits of an `isize`.
     Int,
     /// Float: value is the raw bits of an `fsize`.
     Flt,
-    /// String literal: value is an index into [`super::symbol_db::SymbolDB`] strings.
+    /// String literal: value is an index into [`SymbolDB`] strings.
     Stri,
     /// Anonymous variable: terms starting with '_' which unify with any term but don't bind
     AVar,
@@ -89,31 +90,10 @@ pub trait Heap:
     /// Drop everything added since `heap_point` was taken.
     fn truncate(&mut self, heap_point: HeapPoint);
 
-    /// The symbol table these cells are interpreted against.
-    ///
-    /// Every heap can reach one: the program heap owns it, and a query heap
-    /// forwards to the program it borrows. This is why naming a constant or
-    /// a variable needs no extra parameter anywhere -- any code holding a
-    /// heap already holds its symbols.
-    fn symbols(&self) -> &SymbolDB;
-
-    /// The source name of the `Arg` cell at `addr`, if it has one.
-    ///
-    /// `Arg` ids are clause-local, so a name belongs to an address rather
-    /// than to an id: the same id in two clauses is two different variables.
-    /// Only the program's symbol table records these, from parsing; an `Arg` in query
-    /// space gets a positional name instead: `A`, `B`, ... `Z`, `A2`.
-    fn arg_symbol(&self, _addr: usize) -> Option<Arc<str>> {
-        None
-    }
-
     /// The source name of variable register `var_id`, if it has one.
     fn var_name(&self, _var_id: usize) -> Option<Arc<str>> {
         None
     }
-
-    /// Record the source name of the `Arg` cell at `addr`.
-    fn set_arg_symbol(&mut self, _addr: usize, _symbol: Arc<str>) {}
 
     /// Record the source name of variable register `var_id`.
     fn set_var_name(&mut self, _var_id: usize, _symbol: Arc<str>) {}
@@ -152,6 +132,7 @@ pub trait Heap:
         }
     }
 
+    /// Is `addr` a program cell? Only those have parsed `Arg` names.
     fn prog_addr(&self, _addr: usize) -> bool {
         true
     }
@@ -369,14 +350,6 @@ pub trait Heap:
                     consume_subterm(&mut walk2, self);
                 }
 
-                // Equal text may have been interned twice under different
-                // indices, so compare the content.
-                (Some((_, (Stri, index1))), Some((_, (Stri, index2)))) => {
-                    if *self.symbols().get_string(index1) != *self.symbols().get_string(index2) {
-                        return false;
-                    }
-                }
-
                 (Some((_, cell1)), Some((_, cell2))) => {
                     if cell1 != cell2 {
                         return false;
@@ -420,33 +393,32 @@ pub trait Heap:
                     (Set, len).hash(hasher);
                     consume_subterm(&mut walk, self);
                 }
-                (Stri, index) => {
-                    Stri.hash(hasher);
-                    self.symbols().get_string(index).hash(hasher);
-                }
                 cell => cell.hash(hasher),
             }
         }
     }
 
     ///Debug function for printing formatted string of current heap state
-    fn _print_heap(&self) {
-        self._print_heap_from(0);
+    fn _print_heap(&self, symbols: &SymbolDB) {
+        self._print_heap_from(0, symbols);
     }
 
     ///Debug function for printing formatted string of current heap state
-    fn _print_heap_from(&self, from: usize) {
+    fn _print_heap_from(&self, from: usize, symbols: &SymbolDB) {
         let w = 6;
         for i in from..self.heap_len() {
             let (tag, value) = self[i];
             match tag {
                 Con => {
-                    println!("[{i:3}]|{tag:w$}|{:w$}|", self.symbols().get_const(value))
+                    println!("[{i:3}]|{tag:w$}|{:w$}|", symbols.get_const(value))
                 }
                 Lis => println!("[{i:3}]|{tag:w$}|{value:w$}|"),
                 ELis => println!("[{i:3}]|{tag:w$}|{:w$}|", "[]"),
                 Var | Arg => {
-                    println!("[{i:3}]|{tag:w$?}|{value:w$}|:({})", self.term_string(i))
+                    println!(
+                        "[{i:3}]|{tag:w$?}|{value:w$}|:({})",
+                        self.term_string(i, symbols)
+                    )
                 }
                 Int => {
                     let value: isize = unsafe { mem::transmute_copy(&value) };
@@ -456,11 +428,11 @@ pub trait Heap:
                     let value: fsize = unsafe { mem::transmute_copy(&value) };
                     println!("[{i:3}]|{tag:w$?}|{value:w$}|")
                 }
-                Tup => println!("[{i:3}]| Tup |{value:w$}| {}", self.term_string(i)),
-                Set => println!("[{i:3}]| Set |{value:w$}| {}", self.term_string(i)),
+                Tup => println!("[{i:3}]| Tup |{value:w$}| {}", self.term_string(i, symbols)),
+                Set => println!("[{i:3}]| Set |{value:w$}| {}", self.term_string(i, symbols)),
                 Stri => println!(
                     "[{i:3}]|Stri |{value:w$}| \"{}\"",
-                    self.symbols().get_string(value)
+                    symbols.get_string(value)
                 ),
                 _ => println!("[{i:3}]|{tag:w$?}|{value:w$}|"),
             };
@@ -469,11 +441,16 @@ pub trait Heap:
     }
 
     ///Create a string from a list
-    fn list_string(&self, addr: &mut usize, buf: &mut String) -> Result<(), std::fmt::Error> {
+    fn list_string(
+        &self,
+        addr: &mut usize,
+        buf: &mut String,
+        symbols: &SymbolDB,
+    ) -> Result<(), std::fmt::Error> {
         write!(buf, "[")?;
         loop {
             *addr += 1;
-            self.term_string_rec(addr, buf)?;
+            self.term_string_rec(addr, buf, symbols)?;
             *addr += 1;
             match self[*addr].0 {
                 Lis => {
@@ -482,7 +459,7 @@ pub trait Heap:
                 ELis => break,
                 _ => {
                     write!(buf, "|")?;
-                    self.term_string_rec(addr, buf)?;
+                    self.term_string_rec(addr, buf, symbols)?;
                     break;
                 }
             }
@@ -492,14 +469,19 @@ pub trait Heap:
     }
 
     ///Create a string for a compound structure
-    fn comp_string(&self, addr: &mut usize, buf: &mut String) -> Result<(), std::fmt::Error> {
+    fn comp_string(
+        &self,
+        addr: &mut usize,
+        buf: &mut String,
+        symbols: &SymbolDB,
+    ) -> Result<(), std::fmt::Error> {
         let len = self[*addr].1;
         *addr += 1;
-        self.term_string_rec(addr, buf)?;
+        self.term_string_rec(addr, buf, symbols)?;
         write!(buf, "(")?;
         for _ in 1..len {
             *addr += 1;
-            self.term_string_rec(addr, buf)?;
+            self.term_string_rec(addr, buf, symbols)?;
             write!(buf, ",")?;
         }
 
@@ -509,12 +491,17 @@ pub trait Heap:
     }
 
     ///Create a string for a tuple
-    fn tuple_string(&self, addr: &mut usize, buf: &mut String) -> Result<(), std::fmt::Error> {
+    fn tuple_string(
+        &self,
+        addr: &mut usize,
+        buf: &mut String,
+        symbols: &SymbolDB,
+    ) -> Result<(), std::fmt::Error> {
         let len = self[*addr].1;
         write!(buf, "(")?;
         for _ in 0..len {
             *addr += 1;
-            self.term_string_rec(addr, buf)?;
+            self.term_string_rec(addr, buf, symbols)?;
             write!(buf, ",")?;
         }
 
@@ -524,7 +511,12 @@ pub trait Heap:
     }
 
     ///Create a string for a set
-    fn set_string(&self, addr: &mut usize, buf: &mut String) -> Result<(), std::fmt::Error> {
+    fn set_string(
+        &self,
+        addr: &mut usize,
+        buf: &mut String,
+        symbols: &SymbolDB,
+    ) -> Result<(), std::fmt::Error> {
         let len = self[*addr].1;
         if len == 0 {
             buf.write_str("{}")?;
@@ -534,7 +526,7 @@ pub trait Heap:
         buf.write_str("{")?;
         for _ in 0..len {
             *addr += 1;
-            self.term_string_rec(addr, buf)?;
+            self.term_string_rec(addr, buf, symbols)?;
             buf.write_str(",")?;
         }
         buf.pop();
@@ -543,19 +535,28 @@ pub trait Heap:
     }
 
     /// Create String to represent cell, can be recursively used to format complex structures or list
-    fn term_string_rec(&self, addr: &mut usize, buf: &mut String) -> Result<(), std::fmt::Error> {
+    fn term_string_rec(
+        &self,
+        addr: &mut usize,
+        buf: &mut String,
+        symbols: &SymbolDB,
+    ) -> Result<(), std::fmt::Error> {
         // println!("[{addr}]:{:?}", self[addr]);
         match self[*addr].0 {
-            Con => buf.write_str(&self.symbols().get_const(self[*addr].1)),
-            Comp => self.comp_string(addr, buf),
-            Lis => self.list_string(addr, buf),
+            Con => buf.write_str(&symbols.get_const(self[*addr].1)),
+            Comp => self.comp_string(addr, buf, symbols),
+            Lis => self.list_string(addr, buf, symbols),
             ELis => write!(buf, "[]"),
-            Arg => match self.arg_symbol(*addr) {
+            Arg => match self
+                .prog_addr(*addr)
+                .then(|| symbols.arg_symbol(*addr))
+                .flatten()
+            {
                 Some(symbol) => buf.write_str(&symbol),
                 None => buf.write_str(&arg_name(self[*addr].1)),
             },
             Var => match self.var_deref(self[*addr].1) {
-                Addr(mut ref_addr) => self.term_string_rec(&mut ref_addr, buf),
+                Addr(mut ref_addr) => self.term_string_rec(&mut ref_addr, buf, symbols),
                 VarId(var_id) => match self.var_name(var_id) {
                     Some(symbol) => buf.write_str(&symbol),
                     // Name the *representative*, not the cell. Unifying two
@@ -577,16 +578,16 @@ pub trait Heap:
                 let value: fsize = unsafe { mem::transmute_copy(&self[*addr].1) };
                 write!(buf, "{value}")
             }
-            Tup => self.tuple_string(addr, buf),
-            Set => self.set_string(addr, buf),
-            Stri => write!(buf, "\"{}\"", self.symbols().get_string(self[*addr].1)),
+            Tup => self.tuple_string(addr, buf, symbols),
+            Set => self.set_string(addr, buf, symbols),
+            Stri => write!(buf, "\"{}\"", symbols.get_string(self[*addr].1)),
             AVar => write!(buf, "_"),
         }
     }
 
-    fn term_string(&self, mut addr: usize) -> String {
+    fn term_string(&self, mut addr: usize, symbols: &SymbolDB) -> String {
         let mut buf = String::new();
-        self.term_string_rec(&mut addr, &mut buf).unwrap();
+        self.term_string_rec(&mut addr, &mut buf, symbols).unwrap();
         buf
     }
 }

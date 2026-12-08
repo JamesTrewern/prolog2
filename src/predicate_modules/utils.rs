@@ -17,13 +17,14 @@
 //! A predicate computing the length of something looks like:
 //!
 //! ```ignore
-//! let text = read_text(heap, goal_arg(heap, goal, 0))?;
+//! let text = read_text(heap, goal_arg(heap, goal, 0), symbols)?;
 //! unify_with_int(heap, goal_arg(heap, goal, 1), text.chars().count() as isize)
 //! ```
 //!
 //! Nothing here allocates on the heap unless its name says so (`push_*`,
 //! `build_*`), and every address returned points at a term's first cell.
 
+use crate::app::SymbolDB;
 use std::sync::Arc;
 
 use crate::bindings::VarBind;
@@ -139,10 +140,10 @@ pub fn read_structure_addrs(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>>
 ///
 /// Accepts either representation, so a predicate that works on text does not
 /// need to care which one it was handed.
-pub fn read_text(heap: &QueryHeap, addr: usize) -> Option<Arc<str>> {
+pub fn read_text(heap: &QueryHeap, addr: usize, symbols: &SymbolDB) -> Option<Arc<str>> {
     match resolve_to_cell(heap, addr) {
-        (Con, id) => Some(heap.symbols().get_const(id)),
-        (Stri, idx) => Some(heap.symbols().get_string(idx)),
+        (Con, id) => Some(symbols.get_const(id)),
+        (Stri, idx) => Some(symbols.get_string(idx)),
         _ => None,
     }
 }
@@ -155,14 +156,14 @@ pub fn read_text(heap: &QueryHeap, addr: usize) -> Option<Arc<str>> {
 // ---------------------------------------------------------------------------
 
 /// Intern `text` as an atom and push a `Con` cell for it.
-pub fn push_const(heap: &mut QueryHeap, text: &str) -> usize {
-    let id = heap.symbols().set_const(text);
+pub fn push_const(heap: &mut QueryHeap, text: &str, symbols: &SymbolDB) -> usize {
+    let id = symbols.set_const(text);
     heap.heap_push((Con, id))
 }
 
 /// Intern `text` as a string and push a `Stri` cell for it.
-pub fn push_string(heap: &mut QueryHeap, text: Arc<str>) -> usize {
-    let idx = heap.symbols().set_string(text.to_string());
+pub fn push_string(heap: &mut QueryHeap, text: Arc<str>, symbols: &SymbolDB) -> usize {
+    let idx = symbols.set_string(text.to_string());
     heap.heap_push((Stri, idx))
 }
 
@@ -211,25 +212,35 @@ pub fn unify_with_int(heap: &mut QueryHeap, arg: usize, value: isize) -> PredRet
 }
 
 /// Unify `arg` with an atom, pushing a cell only if `arg` is unbound.
-pub fn unify_with_const(heap: &mut QueryHeap, arg: usize, text: &str) -> PredReturn {
+pub fn unify_with_const(
+    heap: &mut QueryHeap,
+    arg: usize,
+    text: &str,
+    symbols: &SymbolDB,
+) -> PredReturn {
     match resolve_to_cell(heap, arg) {
         (Var, var_id) => {
-            let addr = push_const(heap, text);
+            let addr = push_const(heap, text, symbols);
             PredReturn::bind_addr(heap, var_id, addr)
         }
-        (Con, id) => (&*heap.symbols().get_const(id) == text).into(),
+        (Con, id) => (&*symbols.get_const(id) == text).into(),
         _ => PredReturn::False,
     }
 }
 
 /// Unify `arg` with a string, pushing a cell only if `arg` is unbound.
-pub fn unify_with_string(heap: &mut QueryHeap, arg: usize, text: Arc<str>) -> PredReturn {
+pub fn unify_with_string(
+    heap: &mut QueryHeap,
+    arg: usize,
+    text: Arc<str>,
+    symbols: &SymbolDB,
+) -> PredReturn {
     match resolve_to_cell(heap, arg) {
         (Var, var_id) => {
-            let addr = push_string(heap, text);
+            let addr = push_string(heap, text, symbols);
             PredReturn::bind_addr(heap, var_id, addr)
         }
-        (Stri, idx) => (heap.symbols().get_string(idx) == text).into(),
+        (Stri, idx) => (symbols.get_string(idx) == text).into(),
         _ => PredReturn::False,
     }
 }
@@ -258,11 +269,11 @@ pub trait HeapTerm {
     /// Append this term's cells to the heap.
     ///
     /// The term starts at the heap length observed before the call.
-    fn push_to_heap(&self, heap: &mut QueryHeap);
+    fn push_to_heap(&self, heap: &mut QueryHeap, symbols: &SymbolDB);
 }
 
 impl HeapTerm for Cell {
-    fn push_to_heap(&self, heap: &mut QueryHeap) {
+    fn push_to_heap(&self, heap: &mut QueryHeap, _: &SymbolDB) {
         heap.heap_push(*self);
     }
 }
@@ -270,31 +281,31 @@ impl HeapTerm for Cell {
 /// An address is copied, so the built structure owns its elements rather
 /// than pointing into terms that may be truncated on backtracking.
 impl HeapTerm for usize {
-    fn push_to_heap(&self, heap: &mut QueryHeap) {
+    fn push_to_heap(&self, heap: &mut QueryHeap, _: &SymbolDB) {
         heap.copy_term(*self);
     }
 }
 
 impl HeapTerm for [Cell] {
-    fn push_to_heap(&self, heap: &mut QueryHeap) {
+    fn push_to_heap(&self, heap: &mut QueryHeap, _: &SymbolDB) {
         heap.cells.extend_from_slice(self);
     }
 }
 
 impl<T: HeapTerm + ?Sized> HeapTerm for &T {
-    fn push_to_heap(&self, heap: &mut QueryHeap) {
-        (**self).push_to_heap(heap)
+    fn push_to_heap(&self, heap: &mut QueryHeap, symbols: &SymbolDB) {
+        (**self).push_to_heap(heap, symbols)
     }
 }
 
 /// Build a proper list and return the address of its first cell.
 ///
 /// An empty slice yields the empty list.
-pub fn build_list(heap: &mut QueryHeap, elements: &[impl HeapTerm]) -> usize {
+pub fn build_list(heap: &mut QueryHeap, elements: &[impl HeapTerm], symbols: &SymbolDB) -> usize {
     let list_start = heap.heap_len();
     for element in elements {
         heap.heap_push(LIS);
-        element.push_to_heap(heap);
+        element.push_to_heap(heap, symbols);
     }
     heap.heap_push(EMPTY_LIS);
     list_start
@@ -304,19 +315,19 @@ pub fn build_list(heap: &mut QueryHeap, elements: &[impl HeapTerm]) -> usize {
 ///
 /// The first element is the functor, which must be a single `Con` cell; the
 /// rest are its arguments.
-pub fn build_compound(heap: &mut QueryHeap, parts: &[impl HeapTerm]) -> usize {
+pub fn build_compound(heap: &mut QueryHeap, parts: &[impl HeapTerm], symbols: &SymbolDB) -> usize {
     let header = heap.heap_push((Comp, parts.len()));
     for part in parts {
-        part.push_to_heap(heap);
+        part.push_to_heap(heap, symbols);
     }
     header
 }
 
 /// Build a `Tup` and return the address of its `(Tup, len)` header.
-pub fn build_tuple(heap: &mut QueryHeap, elements: &[impl HeapTerm]) -> usize {
+pub fn build_tuple(heap: &mut QueryHeap, elements: &[impl HeapTerm], symbols: &SymbolDB) -> usize {
     let header = heap.heap_push((Tup, elements.len()));
     for element in elements {
-        element.push_to_heap(heap);
+        element.push_to_heap(heap, symbols);
     }
     header
 }
@@ -327,14 +338,14 @@ pub fn build_tuple(heap: &mut QueryHeap, elements: &[impl HeapTerm]) -> usize {
 /// is only known once it is on the heap, each is written and then compared
 /// against those already kept, and a duplicate is rolled back off the heap.
 /// The header's length is patched once the survivors are known.
-pub fn build_set(heap: &mut QueryHeap, elements: &[impl HeapTerm]) -> usize {
+pub fn build_set(heap: &mut QueryHeap, elements: &[impl HeapTerm], symbols: &SymbolDB) -> usize {
     let header = heap.heap_push((Set, 0));
 
     let mut kept: Vec<usize> = Vec::with_capacity(elements.len());
     for element in elements {
         let before = heap.heap_point();
         let addr = heap.heap_len();
-        element.push_to_heap(heap);
+        element.push_to_heap(heap, symbols);
 
         if kept.iter().any(|&existing| heap.term_equal(addr, existing)) {
             heap.truncate(before);

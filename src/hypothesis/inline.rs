@@ -11,6 +11,7 @@
 //! [`inline`] replaces each such call with the body it stands for and drops
 //! the definition, leaving `t(A,B):-q(A,B),r(A,B).`
 
+use crate::app::SymbolDB;
 use std::collections::HashMap;
 
 use crate::{
@@ -40,6 +41,7 @@ pub(super) fn inline(
     keep: &[SymbolArity],
     heap: &mut impl Heap,
     predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
 ) -> ClauseH {
     if clauses.iter().any(|clause| has_var_cell(clause, heap)) {
         return clauses;
@@ -89,7 +91,7 @@ pub(super) fn inline(
     }
     let mut seen = Vec::new();
     clauses.retain(|clause| {
-        let text = clause.to_string(heap);
+        let text = clause.to_string(heap, symbols);
         let new = !seen.contains(&text);
         seen.push(text);
         new

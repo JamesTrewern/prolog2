@@ -1,3 +1,4 @@
+use crate::app::SymbolDB;
 use std::{collections::HashMap, mem};
 
 use self::{Str::*, Term::*};
@@ -64,9 +65,10 @@ impl Term {
         heap: &mut impl Heap,
         var_values: &mut HashMap<String, usize>,
         query: bool,
+        symbols: &SymbolDB,
     ) -> usize {
         let addr = heap.heap_len();
-        self.encode_rec(heap, var_values, query);
+        self.encode_rec(heap, var_values, query, symbols);
         addr
     }
 
@@ -75,17 +77,20 @@ impl Term {
         heap: &mut impl Heap,
         var_values: &mut HashMap<String, usize>,
         query: bool,
+        symbols: &SymbolDB,
     ) {
         match self {
-            List(head, tail) => encode_list(head, *tail, heap, var_values, query),
-            Str(str_type, terms) => encode_struct(str_type, terms, heap, var_values, query),
+            List(head, tail) => encode_list(head, *tail, heap, var_values, query, symbols),
+            Str(str_type, terms) => {
+                encode_struct(str_type, terms, heap, var_values, query, symbols)
+            }
             EmptyList => _ = heap.heap_push(EMPTY_LIS),
             EmptySet => _ = heap.heap_push((Tag::Set, 0)),
             Constant(symbol) => {
-                let id = heap.symbols().set_const(symbol.clone());
+                let id = symbols.set_const(symbol.clone());
                 heap.heap_push((Tag::Con, id));
             }
-            Variable(symbol) => encode_var(symbol, heap, var_values, query),
+            Variable(symbol) => encode_var(symbol, heap, var_values, query, symbols),
             Int(value) => {
                 heap.heap_push((Tag::Int, unsafe { mem::transmute_copy(&value) }));
             }
@@ -93,7 +98,7 @@ impl Term {
                 heap.heap_push((Tag::Flt, unsafe { mem::transmute_copy(&value) }));
             }
             Text(text) => {
-                let str_id = heap.symbols().set_string(text.clone());
+                let str_id = symbols.set_string(text.clone());
                 heap.heap_push((Tag::Stri, str_id));
             }
             AnonVar => _ = heap.heap_push((Tag::AVar, 0)),
@@ -126,6 +131,7 @@ fn encode_var(
     heap: &mut impl Heap,
     var_values: &mut HashMap<String, usize>,
     query: bool,
+    symbols: &SymbolDB,
 ) {
     match var_values.get(&symbol) {
         // Seen already: reuse the variable register, which carries the name.
@@ -134,7 +140,9 @@ fn encode_var(
         // so this occurrence needs naming as well as the first.
         Some(&arg) => {
             let addr = heap.heap_push((Tag::Arg, arg));
-            heap.set_arg_symbol(addr, symbol.into());
+            if heap.prog_addr(addr) {
+                symbols.set_arg_symbol(addr, symbol);
+            }
         }
         None if query => {
             let var_id = heap.set_var(None);
@@ -145,7 +153,9 @@ fn encode_var(
             let arg = var_values.len();
             var_values.insert(symbol.clone(), arg);
             let addr = heap.heap_push((Tag::Arg, arg));
-            heap.set_arg_symbol(addr, symbol.into());
+            if heap.prog_addr(addr) {
+                symbols.set_arg_symbol(addr, symbol);
+            }
         }
     }
 }
@@ -156,6 +166,7 @@ fn encode_struct(
     heap: &mut impl Heap,
     var_values: &mut HashMap<String, usize>,
     query: bool,
+    symbols: &SymbolDB,
 ) {
     if str_type == Set {
         terms.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -163,7 +174,7 @@ fn encode_struct(
     }
     heap.heap_push((str_type.tag(), terms.len()));
     for term in terms {
-        term.encode_rec(heap, var_values, query);
+        term.encode_rec(heap, var_values, query, symbols);
     }
 }
 
@@ -173,12 +184,13 @@ fn encode_list(
     heap: &mut impl Heap,
     var_values: &mut HashMap<String, usize>,
     query: bool,
+    symbols: &SymbolDB,
 ) {
     for term in head {
         heap.heap_push(LIS);
-        term.encode_rec(heap, var_values, query);
+        term.encode_rec(heap, var_values, query, symbols);
     }
-    tail.encode_rec(heap, var_values, query);
+    tail.encode_rec(heap, var_values, query, symbols);
 }
 
 #[cfg(test)]

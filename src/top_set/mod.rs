@@ -40,6 +40,7 @@ mod search;
 #[path = "../../unit_tests/top_set/test_helpers.rs"]
 mod test_helpers;
 
+use crate::app::SymbolDB;
 use coverage::{build_profiles, specialise, ExampleSet, HProfile};
 use noise::within_tolerance;
 
@@ -66,6 +67,7 @@ use predicate_unification::PredDefTable;
 struct SearchCtx<'a> {
     pub(super) heap: &'a ProgramHeap,
     pub(super) predicate_table: &'a PredicateTable,
+    pub(super) symbols: &'a SymbolDB,
     /// The hypotheses, named by index.
     pub(super) hypotheses: &'a PackedMetaSubGroups,
     /// The definitions of the predicates they invent.
@@ -78,6 +80,7 @@ impl<'a> SearchCtx<'a> {
     fn new(
         heap: &'a ProgramHeap,
         predicate_table: &'a PredicateTable,
+        symbols: &'a SymbolDB,
         hypotheses: &'a PackedMetaSubGroups,
         pdt: &'a PredDefTable,
         config: ResolutionConfig,
@@ -86,6 +89,7 @@ impl<'a> SearchCtx<'a> {
         Self {
             heap,
             predicate_table,
+            symbols,
             hypotheses,
             pdt,
             config,
@@ -183,7 +187,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
             );
             let heap = QueryHeap::new(ctx.heap, None);
             for goal in noisy {
-                println!("\t{}", heap.term_string(goal));
+                println!("\t{}", heap.term_string(goal, ctx.symbols));
             }
         }
         Err(report) => {
@@ -239,6 +243,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
             &targets,
             ctx.heap,
             ctx.predicate_table,
+            ctx.symbols,
         ));
 
         if !profile.neg_coverage.is_empty() {
@@ -249,7 +254,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
             );
             let heap = QueryHeap::new(ctx.heap, None);
             for neg in profile.neg_coverage.iter() {
-                println!("\t{}", heap.term_string(neg_goals[neg]));
+                println!("\t{}", heap.term_string(neg_goals[neg], ctx.symbols));
             }
         }
     }
@@ -265,13 +270,14 @@ fn hypothesis_string(
     targets: &[SymbolArity],
     heap: &ProgramHeap,
     predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
 ) -> String {
     // Clauses are built to be printed, on a scratch heap.
     let mut scratch = QueryHeap::new(heap, None);
-    let clauses = hypothesis.inlined(targets, &mut scratch, predicate_table);
+    let clauses = hypothesis.inlined(targets, &mut scratch, predicate_table, symbols);
     let mut buffer = String::new();
     for clause in &clauses {
-        buffer += &clause.to_string(&scratch);
+        buffer += &clause.to_string(&scratch, symbols);
         buffer += "\n";
     }
     println!("\n=== Hypothesis {index} ({} clauses) ===", clauses.len());

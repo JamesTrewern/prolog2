@@ -5,9 +5,11 @@
 mod app;
 mod config;
 mod run;
+mod symbol_db;
 
 pub use app::App;
 pub use config::{
     BodyPred, Config, ExampleSource, Examples, ParallelConfig, ResolutionConfig, TryIntoBodyPred,
 };
 pub use run::{QuerySession, Solution};
+pub use symbol_db::SymbolDB;

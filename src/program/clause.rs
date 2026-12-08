@@ -1,4 +1,5 @@
 //! Clause representation and metadata.
+use crate::app::SymbolDB;
 use crate::{
     heap::{Heap, Tag},
     utils::BitFlag,
@@ -269,13 +270,13 @@ impl Clause {
         }
     }
 
-    pub fn to_string(&self, heap: &impl Heap) -> String {
+    pub fn to_string(&self, heap: &impl Heap, symbols: &SymbolDB) -> String {
         if self.len() == 1 {
-            return heap.term_string(self.head()) + ".";
+            return heap.term_string(self.head(), symbols) + ".";
         }
-        let mut buffer = format!("{}:-", heap.term_string(self.head()));
+        let mut buffer = format!("{}:-", heap.term_string(self.head(), symbols));
         for body_literal in self.body() {
-            buffer += &heap.term_string(*body_literal);
+            buffer += &heap.term_string(*body_literal, symbols);
             buffer += ","
         }
         buffer.pop();

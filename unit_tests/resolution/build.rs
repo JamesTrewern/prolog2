@@ -1,4 +1,5 @@
 use super::{build, re_build_bound_arg_terms};
+use crate::app::SymbolDB;
 use crate::bindings::{Substitution, VarBind::*, VarReg};
 use crate::{
     heap::{Cell, Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
@@ -33,19 +34,16 @@ use crate::{
 /// Every program fixture starts with one at address 0, so no real term
 /// begins at address 0. Code that falls back to address 0 by accident then
 /// shows up in an assertion instead of matching a real cell.
-fn poison(prog: &ProgramHeap) -> Cell {
-    (Con, prog.symbols().set_const("__poison__"))
+fn poison(symbols: &SymbolDB) -> Cell {
+    (Con, symbols.set_const("__poison__"))
 }
 
 /// Check a program-heap fixture against the invariants above.
 ///
-/// Takes the heap rather than returning one: the cells name constants in
-/// `prog`'s symbol table, so that table has to exist -- and be the one the
-/// cells are later installed in -- before the cells can be built.
-fn check_prog(prog: &ProgramHeap, cells: Vec<Cell>) -> Vec<Cell> {
+fn check_prog(symbols: &SymbolDB, cells: Vec<Cell>) -> Vec<Cell> {
     assert_eq!(
         cells[0],
-        poison(prog),
+        poison(symbols),
         "program fixture must begin with a poison cell"
     );
     assert!(
@@ -74,13 +72,14 @@ fn check_prog(prog: &ProgramHeap, cells: Vec<Cell>) -> Vec<Cell> {
 #[test]
 fn rebuild_replaces_arg_with_fresh_ref() {
     let mut prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            LIS,           // 1: [A0]
-            (Arg, 0),      // 2
-            EMPTY_LIS,     // 3
+            poison(symbols), // 0
+            LIS,             // 1: [A0]
+            (Arg, 0),        // 2
+            EMPTY_LIS,       // 3
         ],
     );
     prog.extend_from_slice(&cells);
@@ -119,16 +118,17 @@ fn rebuild_replaces_arg_with_fresh_ref() {
 #[test]
 fn unflagged_binding_is_untouched() {
     let mut prog = ProgramHeap::new();
-    let f = prog.symbols().set_const("f");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let f = symbols.set_const("f");
+    let a = symbols.set_const("a");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: f(a)
-            (Con, f),      // 2
-            (Con, a),      // 3
+            poison(symbols), // 0
+            (Comp, 2),       // 1: f(a)
+            (Con, f),        // 2
+            (Con, a),        // 3
         ],
     );
     prog.extend_from_slice(&cells);
@@ -163,24 +163,25 @@ fn unflagged_binding_is_untouched() {
 #[test]
 fn rebuild_resolves_nested_args_and_preserves_sharing() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let g = prog.symbols().set_const("g");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let g = symbols.set_const("g");
+    let a = symbols.set_const("a");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 4),     // 1: p(A0, g(A1, a), [A0])
-            (Con, p),      // 2
-            (Arg, 0),      // 3
-            (Comp, 3),     // 4:   g(A1, a)
-            (Con, g),      // 5
-            (Arg, 1),      // 6
-            (Con, a),      // 7
-            LIS,           // 8:   [A0]
-            (Arg, 0),      // 9
-            EMPTY_LIS,     // 10
+            poison(symbols), // 0
+            (Comp, 4),       // 1: p(A0, g(A1, a), [A0])
+            (Con, p),        // 2
+            (Arg, 0),        // 3
+            (Comp, 3),       // 4:   g(A1, a)
+            (Con, g),        // 5
+            (Arg, 1),        // 6
+            (Con, a),        // 7
+            LIS,             // 8:   [A0]
+            (Arg, 0),        // 9
+            EMPTY_LIS,       // 10
         ],
     );
     prog.extend_from_slice(&cells);
@@ -224,18 +225,19 @@ fn rebuild_resolves_nested_args_and_preserves_sharing() {
 #[test]
 fn rebuild_shares_fresh_var_with_later_goal_build() {
     let mut prog = ProgramHeap::new();
-    let q_sym = prog.symbols().set_const("q");
+    let symbols = &SymbolDB::new();
+    let q_sym = symbols.set_const("q");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            LIS,           // 1: head subterm [A0]
-            (Arg, 0),      // 2
-            EMPTY_LIS,     // 3
-            (Comp, 2),     // 4: body literal q(A0)
-            (Con, q_sym),  // 5
-            (Arg, 0),      // 6
+            poison(symbols), // 0
+            LIS,             // 1: head subterm [A0]
+            (Arg, 0),        // 2
+            EMPTY_LIS,       // 3
+            (Comp, 2),       // 4: body literal q(A0)
+            (Con, q_sym),    // 5
+            (Arg, 0),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -274,17 +276,18 @@ fn rebuild_shares_fresh_var_with_later_goal_build() {
 #[test]
 fn rebuild_expands_arg_bound_to_query_term() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: p(A0)
-            (Con, p),      // 2
-            (Arg, 0),      // 3
+            poison(symbols), // 0
+            (Comp, 2),       // 1: p(A0)
+            (Con, p),        // 2
+            (Arg, 0),        // 3
         ],
     );
     prog.extend_from_slice(&cells);
@@ -305,7 +308,7 @@ fn rebuild_expands_arg_bound_to_query_term() {
         heap[q + 3..],
         [(Comp, 2), (Con, p), (Tup, 2), (Con, a), (Con, b)]
     );
-    assert_eq!(heap.term_string(q + 3), "p((a,b))");
+    assert_eq!(heap.term_string(q + 3, symbols), "p((a,b))");
     assert_eq!(heap.var_regs[0], Addr(q + 3).into());
 }
 
@@ -319,13 +322,14 @@ fn rebuild_expands_arg_bound_to_query_term() {
 #[test]
 fn two_vars_bound_to_same_term_get_separate_copies() {
     let mut prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            LIS,           // 1: [A0]
-            (Arg, 0),      // 2
-            EMPTY_LIS,     // 3
+            poison(symbols), // 0
+            LIS,             // 1: [A0]
+            (Arg, 0),        // 2
+            EMPTY_LIS,       // 3
         ],
     );
     prog.extend_from_slice(&cells);
@@ -373,17 +377,18 @@ fn two_vars_bound_to_same_term_get_separate_copies() {
 #[test]
 fn distinct_args_get_distinct_vars() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 4),     // 1: p(A0, A0, A1)
-            (Con, p),      // 2
-            (Arg, 0),      // 3
-            (Arg, 0),      // 4
-            (Arg, 1),      // 5
+            poison(symbols), // 0
+            (Comp, 4),       // 1: p(A0, A0, A1)
+            (Con, p),        // 2
+            (Arg, 0),        // 3
+            (Arg, 0),        // 4
+            (Arg, 1),        // 5
         ],
     );
     prog.extend_from_slice(&cells);
@@ -409,15 +414,16 @@ fn distinct_args_get_distinct_vars() {
 #[test]
 fn arg_bound_to_var_emits_ref_without_allocating() {
     let mut prog = ProgramHeap::new();
-    let q_sym = prog.symbols().set_const("q");
+    let symbols = &SymbolDB::new();
+    let q_sym = symbols.set_const("q");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: q(A0)
-            (Con, q_sym),  // 2
-            (Arg, 0),      // 3
+            poison(symbols), // 0
+            (Comp, 2),       // 1: q(A0)
+            (Con, q_sym),    // 2
+            (Arg, 0),        // 3
         ],
     );
     prog.extend_from_slice(&cells);
@@ -444,18 +450,19 @@ fn arg_bound_to_var_emits_ref_without_allocating() {
 #[test]
 fn arg_bound_to_addr_copies_structure() {
     let mut prog = ProgramHeap::new();
-    let q_sym = prog.symbols().set_const("q");
-    let f = prog.symbols().set_const("f");
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let q_sym = symbols.set_const("q");
+    let f = symbols.set_const("f");
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: q(A0)
-            (Con, q_sym),  // 2
-            (Arg, 0),      // 3
+            poison(symbols), // 0
+            (Comp, 2),       // 1: q(A0)
+            (Con, q_sym),    // 2
+            (Arg, 0),        // 3
         ],
     );
     prog.extend_from_slice(&cells);
@@ -469,7 +476,7 @@ fn arg_bound_to_addr_copies_structure() {
     let goal = build(&mut heap, &mut sub, None, 1);
 
     assert_eq!(goal, q + 3);
-    assert_eq!(heap.term_string(goal), "q(f(a))");
+    assert_eq!(heap.term_string(goal, symbols), "q(f(a))");
     let built = heap[goal..].to_vec();
     assert_eq!(
         built,
@@ -486,19 +493,20 @@ fn arg_bound_to_addr_copies_structure() {
 #[test]
 fn arg_bound_to_addr_containing_further_args() {
     let mut prog = ProgramHeap::new();
-    let q_sym = prog.symbols().set_const("q");
-    let g = prog.symbols().set_const("g");
+    let symbols = &SymbolDB::new();
+    let q_sym = symbols.set_const("q");
+    let g = symbols.set_const("g");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: q(A0)
-            (Con, q_sym),  // 2
-            (Arg, 0),      // 3
-            (Comp, 2),     // 4: g(A1)
-            (Con, g),      // 5
-            (Arg, 1),      // 6
+            poison(symbols), // 0
+            (Comp, 2),       // 1: q(A0)
+            (Con, q_sym),    // 2
+            (Arg, 0),        // 3
+            (Comp, 2),       // 4: g(A1)
+            (Con, g),        // 5
+            (Arg, 1),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -527,19 +535,20 @@ fn arg_bound_to_addr_containing_further_args() {
 #[test]
 fn fresh_vars_shared_across_body_literals() {
     let mut prog = ProgramHeap::new();
-    let q_sym = prog.symbols().set_const("q");
-    let r = prog.symbols().set_const("r");
+    let symbols = &SymbolDB::new();
+    let q_sym = symbols.set_const("q");
+    let r = symbols.set_const("r");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: q(A0)
-            (Con, q_sym),  // 2
-            (Arg, 0),      // 3
-            (Comp, 2),     // 4: r(A0)
-            (Con, r),      // 5
-            (Arg, 0),      // 6
+            poison(symbols), // 0
+            (Comp, 2),       // 1: q(A0)
+            (Con, q_sym),    // 2
+            (Arg, 0),        // 3
+            (Comp, 2),       // 4: r(A0)
+            (Con, r),        // 5
+            (Arg, 0),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -576,23 +585,24 @@ fn fresh_vars_shared_across_body_literals() {
 #[test]
 fn all_structure_tags_expand_args() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 4),     // 1: p({A0,A1}, (A2,A3), [A4|A5])
-            (Con, p),      // 2
-            (Set, 2),      // 3
-            (Arg, 0),      // 4
-            (Arg, 1),      // 5
-            (Tup, 2),      // 6
-            (Arg, 2),      // 7
-            (Arg, 3),      // 8
-            LIS,           // 9
-            (Arg, 4),      // 10
-            (Arg, 5),      // 11
+            poison(symbols), // 0
+            (Comp, 4),       // 1: p({A0,A1}, (A2,A3), [A4|A5])
+            (Con, p),        // 2
+            (Set, 2),        // 3
+            (Arg, 0),        // 4
+            (Arg, 1),        // 5
+            (Tup, 2),        // 6
+            (Arg, 2),        // 7
+            (Arg, 3),        // 8
+            LIS,             // 9
+            (Arg, 4),        // 10
+            (Arg, 5),        // 11
         ],
     );
     prog.extend_from_slice(&cells);
@@ -628,19 +638,20 @@ fn all_structure_tags_expand_args() {
 #[test]
 fn list_with_arg_tail_splices() {
     let mut prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            LIS,           // 1: [a,b|A0]
-            (Con, a),      // 2
-            LIS,           // 3
-            (Con, b),      // 4
-            (Arg, 0),      // 5
+            poison(symbols), // 0
+            LIS,             // 1: [a,b|A0]
+            (Con, a),        // 2
+            LIS,             // 3
+            (Con, b),        // 4
+            (Arg, 0),        // 5
         ],
     );
     prog.extend_from_slice(&cells);
@@ -657,7 +668,7 @@ fn list_with_arg_tail_splices() {
         heap[goal..],
         [LIS, (Con, a), LIS, (Con, b), LIS, (Con, c), EMPTY_LIS]
     );
-    assert_eq!(heap.term_string(goal), "[a,b,c]");
+    assert_eq!(heap.term_string(goal, symbols), "[a,b,c]");
 }
 
 /// `EMPTY_LIS` must survive as `ELis`, not decay into some other zero-
@@ -666,15 +677,16 @@ fn list_with_arg_tail_splices() {
 #[test]
 fn arg_bound_to_empty_list() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: p(A0)
-            (Con, p),      // 2
-            (Arg, 0),      // 3
+            poison(symbols), // 0
+            (Comp, 2),       // 1: p(A0)
+            (Con, p),        // 2
+            (Arg, 0),        // 3
         ],
     );
     prog.extend_from_slice(&cells);
@@ -696,19 +708,20 @@ fn arg_bound_to_empty_list() {
 #[test]
 fn ground_template_is_copied_verbatim() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: p(a, [a])
-            (Con, p),      // 2
-            (Con, a),      // 3
-            LIS,           // 4
-            (Con, a),      // 5
-            EMPTY_LIS,     // 6
+            poison(symbols), // 0
+            (Comp, 3),       // 1: p(a, [a])
+            (Con, p),        // 2
+            (Con, a),        // 3
+            LIS,             // 4
+            (Con, a),        // 5
+            EMPTY_LIS,       // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -736,11 +749,12 @@ fn ground_template_is_copied_verbatim() {
 #[test]
 fn bare_arg_template() {
     let mut prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Arg, 0),      // 1
+            poison(symbols), // 0
+            (Arg, 0),        // 1
         ],
     );
     prog.extend_from_slice(&cells);
@@ -776,17 +790,18 @@ fn bare_arg_template() {
 #[test]
 fn non_meta_args_pass_through_unchanged() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: A2(A0, A1) — the metarule head
-            (Arg, 2),      // 2   A2 is the predicate symbol
-            (Arg, 0),      // 3
-            (Arg, 1),      // 4
-            (Con, p),      // 5: the symbol A0 is bound to
+            poison(symbols), // 0
+            (Comp, 3),       // 1: A2(A0, A1) — the metarule head
+            (Arg, 2),        // 2   A2 is the predicate symbol
+            (Arg, 0),        // 3
+            (Arg, 1),        // 4
+            (Con, p),        // 5: the symbol A0 is bound to
         ],
     );
     prog.extend_from_slice(&cells);
@@ -823,19 +838,20 @@ fn non_meta_args_pass_through_unchanged() {
 #[test]
 fn non_meta_arg_ignores_an_existing_binding() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: A2(A0, A1)
-            (Arg, 2),      // 2
-            (Arg, 0),      // 3
-            (Arg, 1),      // 4
-            (Con, p),      // 5
-            (Con, a),      // 6
+            poison(symbols), // 0
+            (Comp, 3),       // 1: A2(A0, A1)
+            (Arg, 2),        // 2
+            (Arg, 0),        // 3
+            (Arg, 1),        // 4
+            (Con, p),        // 5
+            (Con, a),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -869,14 +885,15 @@ fn non_meta_arg_ignores_an_existing_binding() {
 #[test]
 fn unbound_meta_var_creates_fresh_var() {
     let mut prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: A2(A0, A1)
-            (Arg, 2),      // 2
-            (Arg, 0),      // 3
-            (Arg, 1),      // 4
+            poison(symbols), // 0
+            (Comp, 3),       // 1: A2(A0, A1)
+            (Arg, 2),        // 2
+            (Arg, 0),        // 3
+            (Arg, 1),        // 4
         ],
     );
     prog.extend_from_slice(&cells);
@@ -900,14 +917,15 @@ fn unbound_meta_var_creates_fresh_var() {
 #[test]
 fn meta_var_bound_to_var_emits_ref() {
     let mut prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: A2(A0, A1)
-            (Arg, 2),      // 2
-            (Arg, 0),      // 3
-            (Arg, 1),      // 4
+            poison(symbols), // 0
+            (Comp, 3),       // 1: A2(A0, A1)
+            (Arg, 2),        // 2
+            (Arg, 0),        // 3
+            (Arg, 1),        // 4
         ],
     );
     prog.extend_from_slice(&cells);
@@ -938,23 +956,24 @@ fn meta_var_bound_to_var_emits_ref() {
 #[test]
 fn metarule_end_to_end_matches_env_ordering() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let q_sym = prog.symbols().set_const("q");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let q_sym = symbols.set_const("q");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: head A2(A0, A1)
-            (Arg, 2),      // 2
-            (Arg, 0),      // 3
-            (Arg, 1),      // 4
-            (Comp, 3),     // 5: body A3(A0, A1)
-            (Arg, 3),      // 6
-            (Arg, 0),      // 7
-            (Arg, 1),      // 8
-            (Con, p),      // 9
-            (Con, q_sym),  // 10
+            poison(symbols), // 0
+            (Comp, 3),       // 1: head A2(A0, A1)
+            (Arg, 2),        // 2
+            (Arg, 0),        // 3
+            (Arg, 1),        // 4
+            (Comp, 3),       // 5: body A3(A0, A1)
+            (Arg, 3),        // 6
+            (Arg, 0),        // 7
+            (Arg, 1),        // 8
+            (Con, p),        // 9
+            (Con, q_sym),    // 10
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1011,17 +1030,18 @@ fn metarule_end_to_end_matches_env_ordering() {
 #[test]
 fn meta_threshold_works_at_the_top_of_the_arg_range() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: A63(A62, A0)
-            (Arg, 63),     // 2  flagged
-            (Arg, 62),     // 3  unflagged
-            (Arg, 0),      // 4  unflagged
-            (Con, p),      // 5
+            poison(symbols), // 0
+            (Comp, 3),       // 1: A63(A62, A0)
+            (Arg, 63),       // 2  flagged
+            (Arg, 62),       // 3  unflagged
+            (Arg, 0),        // 4  unflagged
+            (Con, p),        // 5
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1053,19 +1073,20 @@ fn meta_threshold_works_at_the_top_of_the_arg_range() {
 #[test]
 fn meta_threshold_is_forwarded_through_a_bound_arg() {
     let mut prog = ProgramHeap::new();
-    let t = prog.symbols().set_const("t");
-    let s = prog.symbols().set_const("s");
+    let symbols = &SymbolDB::new();
+    let t = symbols.set_const("t");
+    let s = symbols.set_const("s");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: template t(A1)
-            (Con, t),      // 2
-            (Arg, 1),      // 3
-            (Comp, 2),     // 4: the term A1 is bound to, s(A0)
-            (Con, s),      // 5
-            (Arg, 0),      // 6
+            poison(symbols), // 0
+            (Comp, 2),       // 1: template t(A1)
+            (Con, t),        // 2
+            (Arg, 1),        // 3
+            (Comp, 2),       // 4: the term A1 is bound to, s(A0)
+            (Con, s),        // 5
+            (Arg, 0),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1115,10 +1136,11 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
 #[test]
 fn hypothesis_ref_bound_to_const_materialises_it() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
 
-    let cells = check_prog(&prog, vec![poison(&prog)]);
+    let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
     let mut heap = QueryHeap::new(&prog, None);
     let q = prog.len();
@@ -1147,9 +1169,10 @@ fn hypothesis_ref_bound_to_const_materialises_it() {
 #[test]
 fn hypothesis_ref_unbound_stays_a_ref() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
 
-    let cells = check_prog(&prog, vec![poison(&prog)]);
+    let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
     let mut heap = QueryHeap::new(&prog, None);
     let q = prog.len();
@@ -1173,9 +1196,10 @@ fn hypothesis_ref_unbound_stays_a_ref() {
 #[test]
 fn hypothesis_ref_bound_to_var_collapses_to_representative() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
 
-    let cells = check_prog(&prog, vec![poison(&prog)]);
+    let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
     let mut heap = QueryHeap::new(&prog, None);
     let q = prog.len();
@@ -1204,14 +1228,15 @@ fn hypothesis_ref_bound_to_var_collapses_to_representative() {
 #[test]
 fn hypothesis_ref_bound_to_program_constant() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Con, a),      // 1: a program constant
+            poison(symbols), // 0
+            (Con, a),        // 1: a program constant
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1240,11 +1265,12 @@ fn hypothesis_ref_bound_to_program_constant() {
 #[test]
 fn hypothesis_ref_to_structure_is_copied_per_occurrence() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
 
-    let cells = check_prog(&prog, vec![poison(&prog)]);
+    let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
     let mut heap = QueryHeap::new(&prog, None);
     let q = prog.len();
@@ -1276,7 +1302,7 @@ fn hypothesis_ref_to_structure_is_copied_per_occurrence() {
             (Con, b),
         ]
     );
-    assert_eq!(heap.term_string(built), "p((a,b),(a,b))");
+    assert_eq!(heap.term_string(built, symbols), "p((a,b),(a,b))");
 }
 
 /// Refs and args in one literal, built both ways.
@@ -1287,10 +1313,11 @@ fn hypothesis_ref_to_structure_is_copied_per_occurrence() {
 #[test]
 fn hypothesis_refs_and_args_built_as_goal_and_as_template() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
 
-    let cells = check_prog(&prog, vec![poison(&prog)]);
+    let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
     let mut heap = QueryHeap::new(&prog, None);
     let q = prog.len();
@@ -1336,10 +1363,11 @@ fn hypothesis_refs_and_args_built_as_goal_and_as_template() {
 #[test]
 fn hypothesis_ref_binding_is_time_dependent() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let a = symbols.set_const("a");
 
-    let cells = check_prog(&prog, vec![poison(&prog)]);
+    let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
     let mut heap = QueryHeap::new(&prog, None);
     let q = prog.len();
@@ -1384,19 +1412,20 @@ fn hypothesis_ref_binding_is_time_dependent() {
 #[test]
 fn clause_head_arg_bound_to_goal_var_then_body_built() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let q_sym = prog.symbols().set_const("q");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let q_sym = symbols.set_const("q");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: head p(A0)
-            (Con, p),      // 2
-            (Arg, 0),      // 3
-            (Comp, 2),     // 4: body q(A0)
-            (Con, q_sym),  // 5
-            (Arg, 0),      // 6
+            poison(symbols), // 0
+            (Comp, 2),       // 1: head p(A0)
+            (Con, p),        // 2
+            (Arg, 0),        // 3
+            (Comp, 2),       // 4: body q(A0)
+            (Con, q_sym),    // 5
+            (Arg, 0),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1432,25 +1461,26 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
 #[test]
 fn head_structure_binds_goal_var_triggering_rebuild() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let q_sym = prog.symbols().set_const("q");
-    let r = prog.symbols().set_const("r");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let q_sym = symbols.set_const("q");
+    let r = symbols.set_const("r");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: head p([A0])
-            (Con, p),      // 2
-            LIS,           // 3
-            (Arg, 0),      // 4
-            EMPTY_LIS,     // 5
-            (Comp, 2),     // 6: body q(A0)
-            (Con, q_sym),  // 7
-            (Arg, 0),      // 8
-            (Comp, 2),     // 9: body r(A0)
-            (Con, r),      // 10
-            (Arg, 0),      // 11
+            poison(symbols), // 0
+            (Comp, 2),       // 1: head p([A0])
+            (Con, p),        // 2
+            LIS,             // 3
+            (Arg, 0),        // 4
+            EMPTY_LIS,       // 5
+            (Comp, 2),       // 6: body q(A0)
+            (Con, q_sym),    // 7
+            (Arg, 0),        // 8
+            (Comp, 2),       // 9: body r(A0)
+            (Con, r),        // 10
+            (Arg, 0),        // 11
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1518,19 +1548,20 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
 #[test]
 fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let b = symbols.set_const("b");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 3),     // 1: p([A0], b)
-            (Con, p),      // 2
-            LIS,           // 3
-            (Arg, 0),      // 4
-            EMPTY_LIS,     // 5
-            (Con, b),      // 6
+            poison(symbols), // 0
+            (Comp, 3),       // 1: p([A0], b)
+            (Con, p),        // 2
+            LIS,             // 3
+            (Arg, 0),        // 4
+            EMPTY_LIS,       // 5
+            (Con, b),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1576,20 +1607,21 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
 #[test]
 fn head_arg_binds_to_goal_structure_and_flows_into_body() {
     let mut prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let q_sym = prog.symbols().set_const("q");
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let q_sym = symbols.set_const("q");
+    let a = symbols.set_const("a");
 
     let cells = check_prog(
-        &prog,
+        symbols,
         vec![
-            poison(&prog), // 0
-            (Comp, 2),     // 1: head p(A0)
-            (Con, p),      // 2
-            (Arg, 0),      // 3
-            (Comp, 2),     // 4: body q(A0)
-            (Con, q_sym),  // 5
-            (Arg, 0),      // 6
+            poison(symbols), // 0
+            (Comp, 2),       // 1: head p(A0)
+            (Con, p),        // 2
+            (Arg, 0),        // 3
+            (Comp, 2),       // 4: body q(A0)
+            (Con, q_sym),    // 5
+            (Arg, 0),        // 6
         ],
     );
     prog.extend_from_slice(&cells);
@@ -1617,7 +1649,7 @@ fn head_arg_binds_to_goal_structure_and_flows_into_body() {
         heap[goal..],
         [(Comp, 2), (Con, q_sym), LIS, (Con, a), EMPTY_LIS]
     );
-    assert_eq!(heap.term_string(goal), "q([a])");
+    assert_eq!(heap.term_string(goal, symbols), "q([a])");
     assert!(
         heap.var_regs.is_empty(),
         "a ground resolution allocates no variables"

@@ -2,7 +2,7 @@ use super::SymbolDB;
 
 #[test]
 fn invented_ids_follow_the_interned_constants() {
-    let symbols = SymbolDB::new();
+    let symbols = &SymbolDB::new();
     let last = symbols.set_const("invented_ids_last_constant");
 
     assert_eq!(symbols.next_inv(), last + 1);
@@ -12,7 +12,7 @@ fn invented_ids_follow_the_interned_constants() {
 
 #[test]
 fn an_invented_symbol_is_named_by_its_number() {
-    let symbols = SymbolDB::new();
+    let symbols = &SymbolDB::new();
     let first = symbols.next_inv();
     let second = symbols.next_inv();
 
@@ -22,7 +22,7 @@ fn an_invented_symbol_is_named_by_its_number() {
 
 #[test]
 fn an_interned_constant_can_still_be_looked_up_after_inventing() {
-    let symbols = SymbolDB::new();
+    let symbols = &SymbolDB::new();
     let id = symbols.set_const("looked_up_after_inventing");
     symbols.next_inv();
 
@@ -34,7 +34,7 @@ fn an_interned_constant_can_still_be_looked_up_after_inventing() {
 #[cfg(debug_assertions)]
 #[should_panic(expected = "would reuse an invented id")]
 fn interning_a_new_constant_after_inventing_is_refused() {
-    let symbols = SymbolDB::new();
+    let symbols = &SymbolDB::new();
     symbols.next_inv();
     symbols.set_const("interned_after_inventing");
 }

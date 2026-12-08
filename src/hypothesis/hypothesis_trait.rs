@@ -1,6 +1,7 @@
 //! [`Hypothesis`]: what a proof needs of a hypothesis, whichever form
 //! its clauses are held in.
 
+use crate::app::SymbolDB;
 use smallvec::SmallVec;
 
 use super::{active_hypothesis::EMPTY, inline, ActiveHypothesis, ClauseH, MetaSubTrait, PackedH};
@@ -71,12 +72,13 @@ pub(crate) trait Hypothesis {
         &self,
         heap: &mut impl Heap,
         predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
     ) -> Vec<String> {
         let heap_point = heap.heap_point();
         let strings = self
             .clauses(heap, predicate_table)
             .iter()
-            .map(|clause| clause.to_string(heap))
+            .map(|clause| clause.to_string(heap, symbols))
             .collect();
         heap.truncate(heap_point);
         strings
@@ -115,14 +117,21 @@ pub(crate) trait Hypothesis {
         keep: &[SymbolArity],
         heap: &mut impl Heap,
         predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
     ) -> ClauseH {
         let clauses = self.clauses(heap, predicate_table);
-        inline::inline(clauses, keep, heap, predicate_table)
+        inline::inline(clauses, keep, heap, predicate_table, symbols)
     }
 
     /// [`Self::clause_strings`], one per line.
-    fn to_string(&self, heap: &mut impl Heap, predicate_table: &PredicateTable) -> String {
-        self.clause_strings(heap, predicate_table).join("\n")
+    fn to_string(
+        &self,
+        heap: &mut impl Heap,
+        predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
+    ) -> String {
+        self.clause_strings(heap, predicate_table, symbols)
+            .join("\n")
     }
 
     // ── learning only ───────────────────────────────────────────────────

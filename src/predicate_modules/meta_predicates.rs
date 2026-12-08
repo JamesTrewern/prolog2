@@ -1,3 +1,4 @@
+use crate::app::SymbolDB;
 use crate::{
     heap::{Heap, QueryHeap},
     hypothesis::ActiveHypothesis,
@@ -15,6 +16,7 @@ pub fn not(
     hypothesis: &ActiveHypothesis,
     goal: usize,
     predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     config: ResolutionConfig,
 ) -> PredReturn {
     //Extract inner negated goal
@@ -34,7 +36,7 @@ pub fn not(
     if config.debug {
         eprintln!(
             "[NEGATE] {} with {} hypothesis clauses",
-            heap.term_string(inner_goal),
+            heap.term_string(inner_goal, symbols),
             inner_proof.hypothesis.len()
         );
     }
@@ -42,7 +44,7 @@ pub fn not(
     // Try to prove the inner goal with the current hypothesis
     // If it succeeds, not/1 fails (the hypothesis entails something it shouldn't)
     // If it fails, not/1 succeeds (the hypothesis correctly doesn't entail this)
-    let proved = inner_proof.prove(heap, predicate_table, config);
+    let proved = inner_proof.prove(heap, predicate_table, symbols, config);
 
     // Restore the shared heap to its pre-call state.
     inner_proof.undo_all(heap);
@@ -50,12 +52,18 @@ pub fn not(
 
     if proved {
         if config.debug {
-            eprintln!("[FAILED_TO_NEGATE] {}", heap.term_string(inner_goal));
+            eprintln!(
+                "[FAILED_TO_NEGATE] {}",
+                heap.term_string(inner_goal, symbols)
+            );
         }
         PredReturn::False
     } else {
         if config.debug {
-            eprintln!("[NEGATED_THROUGH_FAILURE] {}", heap.term_string(inner_goal));
+            eprintln!(
+                "[NEGATED_THROUGH_FAILURE] {}",
+                heap.term_string(inner_goal, symbols)
+            );
         }
         PredReturn::True
     }
@@ -67,6 +75,7 @@ pub fn findall(
     _hypothesis: &ActiveHypothesis,
     _goal: usize,
     _predicate_table: &PredicateTable,
+    _: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     todo!()

@@ -10,7 +10,11 @@ const CLAUSES: [(&str, &str); 3] = [("p", "good"), ("p", "bad"), ("q", "good")];
 #[test]
 fn profiles_record_positive_and_negative_coverage() {
     let mut fixture = fixture(&CLAUSES, &["p(c)"]);
-    let pos_goals = compile_examples(&["p(d)".to_string()], &mut fixture.prog_heap);
+    let pos_goals = compile_examples(
+        &["p(d)".to_string()],
+        &mut fixture.prog_heap,
+        &fixture.symbols,
+    );
     let ctx = fixture.ctx(ParallelConfig::default());
 
     // Every one is profiled, then split by the negatives it proves.
@@ -47,7 +51,11 @@ fn profiles_are_the_same_at_every_width() {
 
     fn seen<B: BitFlag + Send>() -> Vec<Seen> {
         let mut fixture = fixture(&CLAUSES, &["p(c)"]);
-        let pos_goals = compile_examples(&["p(d)".to_string()], &mut fixture.prog_heap);
+        let pos_goals = compile_examples(
+            &["p(d)".to_string()],
+            &mut fixture.prog_heap,
+            &fixture.symbols,
+        );
         let ctx = fixture.ctx(ParallelConfig::default());
         let all: Vec<super::HProfile<B>> =
             build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses");
@@ -102,7 +110,7 @@ fn a_profile_is_sized_by_its_sets() {
 fn more_examples_than_the_width_holds_are_refused() {
     let mut fixture = fixture(&CLAUSES, &["p(c)"]);
     let positives: Vec<String> = (0..9).map(|i| format!("p(d{i})")).collect();
-    let pos_goals = compile_examples(&positives, &mut fixture.prog_heap);
+    let pos_goals = compile_examples(&positives, &mut fixture.prog_heap, &fixture.symbols);
     let ctx = fixture.ctx(ParallelConfig::default());
     let _: Vec<super::HProfile<u8>> =
         build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses");

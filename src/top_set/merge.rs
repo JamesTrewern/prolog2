@@ -5,6 +5,7 @@
 //! the predicates they invent into a [`PredDefTable`], and keeps one of
 //! each distinct sub hypothesis.
 
+use crate::app::SymbolDB;
 use std::{
     collections::HashMap,
     fmt::Display,
@@ -62,13 +63,14 @@ pub(crate) type HypothesisMsg = (SmallH, Vec<PredDef>, (Vec<Cell>, Vec<VarReg>))
 pub(super) fn merge_messages(
     messages: impl IntoIterator<Item = HypothesisMsg>,
     predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     heap: &ProgramHeap,
     progress: &impl Display,
 ) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
     let mut acc_heap = QueryHeap::new(heap, None);
     let mut terms = TermIndex::default();
     // Rebuilt from each message's `(cells, var_regs)` so its terms can be read.
-    let mut msg_heap = QueryHeap::detached(heap);
+    let mut msg_heap = QueryHeap::detached();
     let mut pdt = PredDefTable::default();
     let mut hypotheses = PackedMetaSubGroups::default();
     // Hypothesis content hash -> indices into `hypotheses`.
@@ -96,7 +98,7 @@ pub(super) fn merge_messages(
             for meta_sub in &mut pred_def.meta_subs {
                 terms.intern_sub(meta_sub, &msg_heap, &mut acc_heap);
             }
-            pdt.insert(pred_def, predicate_table, &mut acc_heap);
+            pdt.insert(pred_def, predicate_table, symbols, &mut acc_heap);
         }
 
         //Inline variable bindings from pred def unification

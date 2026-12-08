@@ -1,6 +1,8 @@
 use super::*;
+use crate::app::SymbolDB;
 use crate::heap::test_prog;
 use crate::heap::{Heap, Tag::Con};
+use crate::test_helpers::test_symbols;
 use smallvec::smallvec;
 
 /// Build a `Proof` with no goals (so it never actually resolves anything)
@@ -16,7 +18,8 @@ fn proof_with_hypothesis<'a>(proof_heap: &QueryHeap, meta_subs: Vec<MetaSub>) ->
 /// look it up in, and its arena index. Its substitutions are `[P, Q]`.
 fn prog_with_meta_rule() -> (ProgramHeap, PredicateTable, usize) {
     let mut prog = ProgramHeap::new();
-    let meta = crate::parser::_build_clause(&mut prog, "P(X,Y):-Q(X,Y),{P,Q}.");
+    let symbols = &SymbolDB::new();
+    let meta = crate::parser::_build_clause(&mut prog, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
     let id = meta.meta_data.as_ref().unwrap().id;
     let mut table = PredicateTable::new();
     let symbol_arity = prog.symbol_arity(meta.head());
@@ -30,7 +33,7 @@ fn clone_var_reg_reuses_ref_map_for_repeated_unbound_variable() {
     let prog = test_prog();
     let mut proof_heap = QueryHeap::new(prog, None);
     let v = proof_heap.new_var(VarReg::UNBOUND);
-    let mut dst = QueryHeap::detached(prog);
+    let mut dst = QueryHeap::detached();
     let mut ref_map = HashMap::new();
 
     let first = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut ref_map);
@@ -49,11 +52,12 @@ fn clone_var_reg_reuses_ref_map_for_repeated_unbound_variable() {
 #[test]
 fn clone_var_reg_clones_a_direct_address_binding() {
     let prog = test_prog();
+    let symbols = test_symbols();
     let mut proof_heap = QueryHeap::new(prog, None);
-    let sym = prog.symbols().set_const("q");
+    let sym = symbols.set_const("q");
     let addr_q = proof_heap.heap_push((Con, sym));
 
-    let mut dst = QueryHeap::detached(prog);
+    let mut dst = QueryHeap::detached();
     let mut ref_map = HashMap::new();
 
     let cloned = clone_var_reg(
@@ -70,16 +74,17 @@ fn clone_var_reg_clones_a_direct_address_binding() {
 #[test]
 fn clone_var_reg_inlines_a_variable_bound_since_the_meta_sub_was_recorded() {
     let prog = test_prog();
+    let symbols = test_symbols();
     // Simulates a MetaSub recorded while an arg register was still an
     // unbound variable, with the proof later binding that variable to an
     // address before extraction runs.
     let mut proof_heap = QueryHeap::new(prog, None);
-    let sym = prog.symbols().set_const("p");
+    let sym = symbols.set_const("p");
     let addr_p = proof_heap.heap_push((Con, sym));
     let v = proof_heap.new_var(VarReg::UNBOUND);
     proof_heap.bind(v, Addr(addr_p));
 
-    let mut dst = QueryHeap::detached(prog);
+    let mut dst = QueryHeap::detached();
     let mut ref_map = HashMap::new();
 
     let cloned = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut ref_map);
@@ -102,7 +107,7 @@ fn clone_meta_sub_preserves_clause_idx_and_translates_subs() {
         bindings: smallvec![VarReg::from_var(v1), VarReg::from_var(v2)],
     };
 
-    let mut dst = QueryHeap::detached(prog);
+    let mut dst = QueryHeap::detached();
     let mut ref_map = HashMap::new();
     let cloned = clone_meta_sub(&mut dst, &proof_heap, &meta_sub, &mut ref_map);
 
@@ -122,8 +127,8 @@ fn extract_hypothesis_keeps_constant_headed_clauses() {
     // whose only predicate variable is in its body.
     let (prog, table, clause_idx) = prog_with_meta_rule();
     let mut proof_heap = QueryHeap::new(&prog, None);
-    let p = proof_heap.heap_push((Con, prog.symbols().set_const("p")));
-    let q = proof_heap.heap_push((Con, prog.symbols().set_const("q")));
+    let p = proof_heap.heap_push((Con, test_symbols().set_const("p")));
+    let q = proof_heap.heap_push((Con, test_symbols().set_const("q")));
     let body_var = proof_heap.new_var(VarReg::UNBOUND);
     let meta_subs = vec![
         MetaSub {
@@ -137,7 +142,7 @@ fn extract_hypothesis_keeps_constant_headed_clauses() {
     ];
 
     let proof = proof_with_hypothesis(&proof_heap, meta_subs);
-    let mut dst = QueryHeap::detached(&prog);
+    let mut dst = QueryHeap::detached();
     let (hypothesis, pred_defs) = extract_hypothesis(&proof, &proof_heap, &mut dst, &table);
 
     assert!(pred_defs.is_empty());
@@ -162,7 +167,7 @@ fn extract_hypothesis_lifts_predicate_variable_headed_clauses() {
     };
 
     let proof = proof_with_hypothesis(&proof_heap, vec![meta_sub]);
-    let mut dst = QueryHeap::detached(&prog);
+    let mut dst = QueryHeap::detached();
     let (hypothesis, pred_defs) = extract_hypothesis(&proof, &proof_heap, &mut dst, &table);
 
     assert!(
@@ -194,13 +199,13 @@ fn extract_hypothesis_uses_a_fresh_ref_map_each_call() {
     let (prog, table, clause_idx) = prog_with_meta_rule();
     let mut proof_heap = QueryHeap::new(&prog, None);
     let pred_var = proof_heap.new_var(VarReg::UNBOUND);
-    let q = proof_heap.heap_push((Con, prog.symbols().set_const("q")));
+    let q = proof_heap.heap_push((Con, test_symbols().set_const("q")));
     let meta_sub = MetaSub {
         clause_idx,
         bindings: smallvec![VarReg::from_var(pred_var), VarReg::from_addr(q)],
     };
 
-    let mut dst = QueryHeap::detached(&prog);
+    let mut dst = QueryHeap::detached();
 
     let proof1 = proof_with_hypothesis(&proof_heap, vec![meta_sub.clone()]);
     let (_, pred_defs1) = extract_hypothesis(&proof1, &proof_heap, &mut dst, &table);

@@ -1,5 +1,6 @@
 //! [`ActiveHypothesis`]: the hypothesis a proof owns and adds clauses to.
 
+use crate::app::SymbolDB;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use super::{Constraints, Hypothesis, MetaSub, MetaSubTrait};
@@ -113,8 +114,13 @@ impl ActiveHypothesis {
 
     /// The clauses as text, one per line. Each is built onto `heap` to be
     /// printed, and the heap is then put back as it was.
-    pub fn to_string(&self, heap: &mut impl Heap, predicate_table: &PredicateTable) -> String {
-        Hypothesis::to_string(self, heap, predicate_table)
+    pub fn to_string(
+        &self,
+        heap: &mut impl Heap,
+        predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
+    ) -> String {
+        Hypothesis::to_string(self, heap, predicate_table, symbols)
     }
 
     /// As [`Self::to_string`], one string per clause.
@@ -122,8 +128,9 @@ impl ActiveHypothesis {
         &self,
         heap: &mut impl Heap,
         predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
     ) -> Vec<String> {
-        Hypothesis::clause_strings(self, heap, predicate_table)
+        Hypothesis::clause_strings(self, heap, predicate_table, symbols)
     }
 
     pub fn next_pred_id() -> usize {

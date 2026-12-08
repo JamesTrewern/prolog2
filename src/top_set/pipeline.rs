@@ -12,6 +12,7 @@
 //!    groups covering the positives. The best hypotheses of those groups
 //!    are returned.
 
+use crate::app::SymbolDB;
 use std::{
     fmt::Display,
     thread::{self, Scope},
@@ -52,6 +53,7 @@ pub(crate) trait Generaliser {
         scope: &'scope Scope<'scope, 'env>,
         pos_goals: &'env [usize],
         predicate_table: &'env PredicateTable,
+        symbols: &'env SymbolDB,
         heap: &'env ProgramHeap,
         config: ResolutionConfig,
     ) -> (Self::Msgs, Self::Progress);
@@ -65,6 +67,7 @@ pub(crate) trait Generaliser {
 pub(crate) fn learn<G: Generaliser>(
     examples: Examples,
     predicate_table: &PredicateTable,
+    symbols: &SymbolDB,
     prog_heap: &mut ProgramHeap,
     resolution: ResolutionConfig,
     parallel: ParallelConfig,
@@ -84,16 +87,23 @@ pub(crate) fn learn<G: Generaliser>(
     );
 
     // Compiled once onto program heap so all threads can use heap index to same data
-    let pos_goals = compile_examples(&examples.pos, prog_heap);
-    let neg_goals = compile_examples(&examples.neg, prog_heap);
+    let pos_goals = compile_examples(&examples.pos, prog_heap, symbols);
+    let neg_goals = compile_examples(&examples.neg, prog_heap, symbols);
 
     // The generaliser's threads run in the background while the calling
     // thread merges each hypothesis as it arrives. They are done with the
     // program heap by the end of the scope, when it is next written to.
     let heap: &ProgramHeap = prog_heap;
     let (cells, hypotheses, pdt) = thread::scope(|scope| {
-        let (messages, progress) = G::start(scope, &pos_goals, predicate_table, heap, resolution);
-        merge_messages(messages, predicate_table, heap, &progress)
+        let (messages, progress) = G::start(
+            scope,
+            &pos_goals,
+            predicate_table,
+            symbols,
+            heap,
+            resolution,
+        );
+        merge_messages(messages, predicate_table, symbols, heap, &progress)
     });
     eprintln!();
 
@@ -116,6 +126,7 @@ pub(crate) fn learn<G: Generaliser>(
     let ctx = SearchCtx::new(
         prog_heap,
         predicate_table,
+        symbols,
         &hypotheses,
         &pdt,
         resolution,
@@ -127,7 +138,11 @@ pub(crate) fn learn<G: Generaliser>(
 
 /// Compile every example onto the program heap once, returning each one's
 /// goal address.
-pub(super) fn compile_examples(examples: &[String], heap: &mut ProgramHeap) -> Vec<usize> {
+pub(super) fn compile_examples(
+    examples: &[String],
+    heap: &mut ProgramHeap,
+    symbols: &SymbolDB,
+) -> Vec<usize> {
     examples
         .iter()
         .map(|example| {
@@ -154,7 +169,7 @@ pub(super) fn compile_examples(examples: &[String], heap: &mut ProgramHeap) -> V
                 );
             }
 
-            build_clause(literals, None, heap, false)[0]
+            build_clause(literals, None, heap, false, symbols)[0]
         })
         .collect()
 }

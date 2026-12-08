@@ -1,3 +1,4 @@
+use crate::app::SymbolDB;
 use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*},
@@ -19,6 +20,7 @@ pub fn equal(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     heap.term_equal(goal + 2, goal + 3).into()
@@ -30,6 +32,7 @@ pub fn not_equal(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (!heap.term_equal(goal + 2, goal + 3)).into()
@@ -41,6 +44,7 @@ pub fn not_unify(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     unify(heap, goal + 2, goal + 3, 63).is_none().into()
@@ -56,6 +60,7 @@ pub fn univ(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    symbols: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let ((comp_tag, comp_value), comp_addr) =
@@ -67,7 +72,7 @@ pub fn univ(
             // the existing list. Handles ground lists, partial lists with
             // variable tails, and variables in elements all in one shot.
             let comp_arg_addrs = heap.str_args(comp_addr);
-            let built_list = build_list(heap, &comp_arg_addrs);
+            let built_list = build_list(heap, &comp_arg_addrs, symbols);
             match unify(heap, built_list, lis_addr, MAX_ARG) {
                 Some(sub) => PredReturn::Success(sub.bound_vars, vec![]),
                 None => false.into(),
@@ -75,7 +80,7 @@ pub fn univ(
         }
         (Comp, Var) => {
             let comp_arg_addrs = heap.str_args(comp_addr);
-            let new_list_addr = build_list(heap, &comp_arg_addrs);
+            let new_list_addr = build_list(heap, &comp_arg_addrs, symbols);
             heap.bind(lis_value, Addr(new_list_addr));
             [lis_value].into()
         }
@@ -83,7 +88,7 @@ pub fn univ(
             let Some(addrs) = read_list_addrs(heap, lis_addr) else {
                 return false.into();
             };
-            let new_comp_addr = build_compound(heap, &addrs);
+            let new_comp_addr = build_compound(heap, &addrs, symbols);
             heap.bind(comp_value, Addr(new_comp_addr));
             [comp_value].into()
         }
@@ -101,6 +106,7 @@ pub fn is_var(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Var).into()
@@ -111,6 +117,7 @@ pub fn non_var(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     // goal_arg already derefs, so a Ref cell at this point is always unbound.
@@ -123,6 +130,7 @@ pub fn is_const(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Con).into()
@@ -134,6 +142,7 @@ pub fn valid_functor(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let tag = heap[goal_arg(heap, goal, 0)].0;
@@ -146,6 +155,7 @@ pub fn is_int(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Int).into()
@@ -157,6 +167,7 @@ pub fn is_float(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Flt).into()
@@ -168,6 +179,7 @@ pub fn is_number(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     matches!(heap[goal_arg(heap, goal, 0)], (Int, _) | (Flt, _)).into()
@@ -179,6 +191,7 @@ pub fn is_string(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Stri).into()
@@ -190,6 +203,7 @@ pub fn is_atomic(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (![Comp, Tup, Set, Lis].contains(&resolve_to_cell(heap, goal_arg(heap, goal, 0)).0)).into()
@@ -201,6 +215,7 @@ pub fn is_compound(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Comp).into()
@@ -212,6 +227,7 @@ pub fn is_tup(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Tup).into()
@@ -223,6 +239,7 @@ pub fn is_set(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Set).into()
@@ -234,6 +251,7 @@ pub fn is_list(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let addr = goal_arg(heap, goal, 0);

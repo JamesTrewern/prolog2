@@ -1,3 +1,4 @@
+use crate::app::SymbolDB;
 use std::{
     cmp::Ordering::{self, *},
     collections::{HashMap, HashSet},
@@ -71,7 +72,7 @@ impl PredDef {
     /// the one it depends on, which the debug assertion below reports rather
     /// than papering over by coining a constant for a predicate that already
     /// has one.
-    pub(super) fn make_const(&mut self, heap: &mut impl Heap) {
+    pub(super) fn make_const(&mut self, heap: &mut impl Heap, symbols: &SymbolDB) {
         // Heads first, across every clause. A mutually recursive group is
         // collected into a single definition, so one clause's body predicate
         // may be the head of a *later* clause in this same definition; coining
@@ -86,7 +87,7 @@ impl PredDef {
                     // definition, or by unification against the table.
                     bound @ Addr(_) => *head = bound.into(),
                     VarId(var_id) => {
-                        let pred_symbol = heap.symbols().next_inv();
+                        let pred_symbol = symbols.next_inv();
                         let addr = heap.heap_push((Con, pred_symbol));
                         heap.bind(var_id, Addr(addr));
                         *head = Addr(addr).into();
@@ -795,6 +796,7 @@ impl PredDefTable {
         &mut self,
         pred_def: PredDef,
         predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
         heap: &mut QueryHeap,
     ) {
         let Some(profile) = pred_def.key_profile(heap) else {
@@ -803,7 +805,7 @@ impl PredDefTable {
             if self.unify_against(None, &pred_def, predicate_table, heap) {
                 return;
             }
-            self.add_def(pred_def, None, predicate_table, heap);
+            self.add_def(pred_def, None, predicate_table, symbols, heap);
             return;
         };
 
@@ -853,7 +855,7 @@ impl PredDefTable {
             return;
         }
 
-        self.add_def(pred_def, Some(primary), predicate_table, heap);
+        self.add_def(pred_def, Some(primary), predicate_table, symbols, heap);
     }
 
     /// Try to unify `pred_def` onto an existing entry: the ones in `key`'s
@@ -986,9 +988,10 @@ impl PredDefTable {
         mut pred_def: PredDef,
         key: Option<u64>,
         predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
         heap: &mut QueryHeap,
     ) {
-        pred_def.make_const(heap);
+        pred_def.make_const(heap, symbols);
 
         // Read the head constants back rather than having `make_const` report
         // them: a definition whose head was already coined -- by an earlier
@@ -1038,14 +1041,14 @@ impl PredDefTable {
     /// clauses would need a mutable heap and the predicate table holding the
     /// templates -- more than a print wants -- so this shows the substitution
     /// itself.
-    pub(super) fn _print_defs(&self, heap: &impl Heap) {
+    pub(super) fn _print_defs(&self, heap: &impl Heap, symbols: &SymbolDB) {
         for (i, pred_def) in (0..self.len()).map(|i| (i, self.get(i))) {
             println!("====== Definition {i} ======");
             for msub in pred_def.iter() {
                 let bindings: Vec<String> = msub
                     .bindings()
                     .map(|binding| match binding.get_bind() {
-                        Some(Addr(addr)) => heap.term_string(addr),
+                        Some(Addr(addr)) => heap.term_string(addr, symbols),
                         Some(VarId(var_id)) => format!("Var_{var_id}"),
                         None => "UNBOUND".to_string(),
                     })
@@ -1062,10 +1065,11 @@ impl PredDefTable {
         &mut self,
         meta_subs: &mut Vec<MetaSub>,
         predicate_table: &PredicateTable,
+        symbols: &SymbolDB,
         heap: &mut QueryHeap,
     ) {
         for pred_def in PredDef::extract_from_test_hypothesis(meta_subs, predicate_table, heap) {
-            self.insert(pred_def, predicate_table, heap);
+            self.insert(pred_def, predicate_table, symbols, heap);
         }
     }
 }

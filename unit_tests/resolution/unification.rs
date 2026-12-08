@@ -1,6 +1,7 @@
+use crate::app::SymbolDB;
 use crate::bindings::{Substitution, VarBind::*, VarReg};
 use crate::{
-    heap::{Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
+    heap::{ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     resolution::unification::unify,
 };
 
@@ -11,8 +12,9 @@ use crate::{
 #[test]
 fn equal_comp() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Constant Comp
@@ -36,8 +38,9 @@ fn equal_comp() {
 #[test]
 fn equal_tup() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Constant Comp
@@ -61,8 +64,9 @@ fn equal_tup() {
 #[test]
 fn equal_comp_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Simple ref jump
@@ -87,8 +91,8 @@ fn equal_comp_ref_jump() {
 
 #[test]
 fn equal_comp_arg_jump() {
-    // let a = prog.symbols().set_const("a");
-    // let p = prog.symbols().set_const("p");
+    // let a = symbols.set_const("a");
+    // let p = symbols.set_const("p");
     // let mut heap = QueryHeap::new(&prog, None);
 
     //Simple arg jump
@@ -101,9 +105,10 @@ fn equal_comp_arg_jump() {
 #[test]
 fn equal_nested_comp() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
-    let q = prog.symbols().set_const("q");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
+    let q = symbols.set_const("q");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Basic
@@ -199,9 +204,10 @@ fn equal_nested_comp() {
 #[test]
 fn equal_set() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Same order
@@ -238,9 +244,10 @@ fn equal_set() {
 #[test]
 fn equal_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Proper List
@@ -332,9 +339,10 @@ fn equal_list() {
 #[test]
 fn equal_proper_list_with_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Jump at a head position: [a,b,c] vs [X,b,c] where X -> a
@@ -447,9 +455,10 @@ fn equal_proper_list_with_ref_jump() {
 #[test]
 fn equal_con_tail_list_with_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Jump at a head position: [a,b|c] vs [X,b|c] where X -> a
@@ -546,9 +555,10 @@ fn equal_con_tail_list_with_ref_jump() {
 #[test]
 fn equal_nested_list_with_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Jump replacing the whole inner list: [[a,b],c] vs [X,c] where X -> [a,b]
@@ -678,9 +688,10 @@ fn equal_nested_list_with_ref_jump() {
 #[test]
 fn equal_proper_list_with_arg_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Arg jump at a head position: (A,[A,b,c]) vs (a,[a,b,c])
@@ -795,9 +806,10 @@ fn equal_proper_list_with_arg_jump() {
 #[test]
 fn equal_con_tail_list_with_arg_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Arg jump at the constant tail: (A,[a|A]) vs (c,[a|c])
@@ -884,9 +896,10 @@ fn equal_con_tail_list_with_arg_jump() {
 #[test]
 fn equal_nested_list_with_arg_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Arg standing for the inner list: (A,[A,c]) vs ([a,b],[[a,b],c])
@@ -994,9 +1007,10 @@ fn equal_nested_list_with_arg_jump() {
 #[test]
 fn equal_proper_list_with_arg_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -1064,9 +1078,10 @@ fn equal_proper_list_with_arg_ref_jump() {
 #[test]
 fn equal_con_tail_list_with_arg_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -1130,9 +1145,10 @@ fn equal_con_tail_list_with_arg_ref_jump() {
 #[test]
 fn equal_nested_list_with_arg_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -1212,8 +1228,9 @@ fn equal_nested_list_with_arg_ref_jump() {
 #[test]
 fn unify_tail_same_arg() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
     let mut heap = QueryHeap::new(&prog, None);
 
     //[a,b|A] vs [a,b|A]
@@ -1276,8 +1293,9 @@ fn unify_tail_same_arg() {
 #[test]
 fn unify_tail_arg_to_ref() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
     let mut heap = QueryHeap::new(&prog, None);
 
     //arg to unbound ref: [a,b|A] vs [a,b|X]
@@ -1326,8 +1344,9 @@ fn unify_tail_arg_to_ref() {
 #[test]
 fn unify_ref_tails() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
     let mut heap = QueryHeap::new(&prog, None);
 
     //[a,b|X] vs [a,b|Y]
@@ -1416,7 +1435,8 @@ fn unify_ref_tails() {
 #[test]
 fn unify_ref_tails_through_arg() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
     let mut heap = QueryHeap::new(&prog, None);
 
     //([a|A],[a|A]) vs ([a|X],[a|Y])
@@ -1481,8 +1501,9 @@ fn unify_ref_tails_through_arg() {
 #[test]
 fn bind_ref_tail_to_empty_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -1574,9 +1595,10 @@ fn bind_ref_tail_to_empty_list() {
 #[test]
 fn bind_ref_tail_to_other_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -1703,9 +1725,10 @@ fn bind_ref_tail_to_other_list() {
 #[test]
 fn bind_ref_tail_to_con() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -1772,9 +1795,10 @@ fn bind_ref_tail_to_con() {
 #[test]
 fn bind_ref_tail_to_mested_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -1871,8 +1895,9 @@ fn bind_ref_tail_to_mested_list() {
 #[test]
 fn bind_arg_tail_to_empty_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -1951,9 +1976,10 @@ fn bind_arg_tail_to_empty_list() {
 #[test]
 fn bind_arg_tail_to_other_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -2036,9 +2062,10 @@ fn bind_arg_tail_to_other_list() {
 #[test]
 fn bind_arg_tail_to_con() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -2099,9 +2126,10 @@ fn bind_arg_tail_to_con() {
 #[test]
 fn bind_arg_tail_to_mested_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Standard
@@ -2188,9 +2216,9 @@ fn bind_arg_tail_to_mested_list() {
 
 #[test]
 fn bind_variable_tail() {
-    // let a = prog.symbols().set_const("a");
-    // let b = prog.symbols().set_const("b");
-    // let c = prog.symbols().set_const("c");
+    // let a = symbols.set_const("a");
+    // let b = symbols.set_const("b");
+    // let c = symbols.set_const("c");
     // let mut heap = QueryHeap::new(&prog, None);
 
     //Arg Tail to Empty List
@@ -2332,8 +2360,9 @@ fn unify_ref_through_arg() {
 #[test]
 fn ref_to_con_comp() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![(Var, 0), (Comp, 2), (Con, p), (Con, a)];
@@ -2353,8 +2382,9 @@ fn ref_to_con_comp() {
 #[test]
 fn ref_to_con_lis() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![(Var, 0), LIS, (Con, p), LIS, (Con, a), EMPTY_LIS];
@@ -2368,8 +2398,9 @@ fn ref_to_con_lis() {
 #[test]
 fn ref_to_con_tup_through_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -2398,8 +2429,9 @@ fn ref_to_con_tup_through_ref_jump() {
 #[test]
 fn ref_to_con_tup_through_arg() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -2423,15 +2455,15 @@ fn ref_to_con_tup_through_arg() {
 
 #[test]
 fn bind_arg_to_con_comp() {
-    // let a = prog.symbols().set_const("a");
-    // let p = prog.symbols().set_const("p");
+    // let a = symbols.set_const("a");
+    // let p = symbols.set_const("p");
     // let mut heap = QueryHeap::new(&prog, None);
 }
 
 #[test]
 fn bind_arg_to_con_tup() {
-    // let a = prog.symbols().set_const("a");
-    // let p = prog.symbols().set_const("p");
+    // let a = symbols.set_const("a");
+    // let p = symbols.set_const("p");
     // let mut heap = QueryHeap::new(&prog, None);
 }
 
@@ -2735,9 +2767,10 @@ fn ref_occurs_arg_ref_chain() {
 #[test]
 fn needs_rebuild_false_for_ground_complex() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     //X = p(a,b)
@@ -2776,8 +2809,9 @@ fn needs_rebuild_false_for_ground_complex() {
 #[test]
 fn needs_rebuild_true_for_complex_with_args() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     //p(A) = X  -- ref on the rhs
@@ -2830,7 +2864,8 @@ fn needs_rebuild_true_for_complex_with_args() {
 #[test]
 fn needs_rebuild_false_for_ref_and_atomic_bindings() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
     let mut heap = QueryHeap::new(&prog, None);
 
     //X = Y  -- (Ref, Ref)
@@ -2882,8 +2917,9 @@ fn needs_rebuild_false_for_ref_and_atomic_bindings() {
 #[test]
 fn needs_rebuild_follows_bound_ref_into_arg_term() {
     let prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
-    let q = prog.symbols().set_const("q");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
+    let q = symbols.set_const("q");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -2934,8 +2970,9 @@ fn needs_rebuild_follows_bound_ref_into_arg_term() {
 #[test]
 fn needs_rebuild_true_when_arg_already_bound() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -2965,10 +3002,11 @@ fn needs_rebuild_true_when_arg_already_bound() {
 #[test]
 fn needs_rebuild_aligns_with_bound_vars() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let p = prog.symbols().set_const("p");
-    let q = prog.symbols().set_const("q");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let p = symbols.set_const("p");
+    let q = symbols.set_const("q");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3005,8 +3043,9 @@ fn needs_rebuild_aligns_with_bound_vars() {
 #[test]
 fn needs_rebuild_empty_when_no_vars_bind() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Ground vs ground: nothing is recorded at all.
@@ -3043,11 +3082,12 @@ fn needs_rebuild_empty_when_no_vars_bind() {
 #[test]
 fn head_list_tail_arg_reused_in_comp() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3092,10 +3132,11 @@ fn head_list_tail_arg_reused_in_comp() {
 #[test]
 fn head_arg_shared_between_tuple_and_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3132,7 +3173,7 @@ fn head_arg_shared_between_tuple_and_list() {
     assert_eq!(heap.var_regs[0], Addr(13).into());
 
     //Same head against p((a,b), [d,c]) must fail: A is already a.
-    let d = prog.symbols().set_const("d");
+    let d = symbols.set_const("d");
     heap.cells[16] = (Con, d);
     heap.var_regs = vec![VarReg::UNBOUND];
     assert!(unify(&mut heap, 0, 10, 31).is_none());
@@ -3148,10 +3189,11 @@ fn head_arg_shared_between_tuple_and_list() {
 #[test]
 fn head_arg_jump_meets_goal_ref_jump() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3192,7 +3234,7 @@ fn head_arg_jump_meets_goal_ref_jump() {
 
     //If the goal's second argument disagrees with the tail found inside Y
     //the whole thing must fail: p(Y, [c]).
-    let c = prog.symbols().set_const("c");
+    let c = symbols.set_const("c");
     heap.cells[12] = (Con, c);
     heap.var_regs = vec![Addr(14).into()];
     assert!(unify(&mut heap, 0, 8, 31).is_none());
@@ -3206,10 +3248,11 @@ fn head_arg_jump_meets_goal_ref_jump() {
 #[test]
 fn goal_var_bound_then_rechecked_through_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3254,11 +3297,12 @@ fn goal_var_bound_then_rechecked_through_list() {
 #[test]
 fn head_comp_inside_partial_list() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let f = prog.symbols().set_const("f");
-    let g = prog.symbols().set_const("g");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let f = symbols.set_const("f");
+    let g = symbols.set_const("g");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3303,10 +3347,11 @@ fn head_comp_inside_partial_list() {
 #[test]
 fn head_set_inside_list_with_tail_arg() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3351,9 +3396,10 @@ fn head_set_inside_list_with_tail_arg() {
 #[test]
 fn head_arg_through_ref_then_into_comp() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3393,12 +3439,13 @@ fn head_arg_through_ref_then_into_comp() {
 #[test]
 fn head_deeply_mixed_nesting() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
-    let d = prog.symbols().set_const("d");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
+    let d = symbols.set_const("d");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3449,10 +3496,11 @@ fn head_deeply_mixed_nesting() {
 #[test]
 fn head_arg_bound_to_list_inside_comp() {
     let prog = ProgramHeap::new();
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3495,8 +3543,9 @@ fn head_arg_bound_to_list_inside_comp() {
 #[test]
 fn mismatched_arity_must_not_unify() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3529,8 +3578,9 @@ fn mismatched_arity_must_not_unify() {
 #[test]
 fn comp_and_tup_must_not_unify() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3556,7 +3606,8 @@ fn comp_and_tup_must_not_unify() {
 #[test]
 fn int_zero_and_empty_list_must_not_unify() {
     let prog = ProgramHeap::new();
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     heap.cells = vec![
@@ -3596,11 +3647,12 @@ fn int_zero_and_empty_list_must_not_unify() {
 #[test]
 fn failed_unify_must_undo_bindings() {
     let prog = ProgramHeap::new();
-    let a = prog.symbols().set_const("a");
-    let b = prog.symbols().set_const("b");
-    let c = prog.symbols().set_const("c");
-    let f = prog.symbols().set_const("f");
-    let p = prog.symbols().set_const("p");
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let c = symbols.set_const("c");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
     let mut heap = QueryHeap::new(&prog, None);
 
     //Head p(f(a), b) vs goal p(X, c) -- exits via the catch-all arm.

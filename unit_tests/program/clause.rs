@@ -1,4 +1,5 @@
 mod program_symbol_isolation {
+    use crate::app::SymbolDB;
     use crate::{heap::ProgramHeap, parser::_build_clause};
 
     /// Two programs name their own clause variables.
@@ -16,12 +17,14 @@ mod program_symbol_isolation {
     #[test]
     fn two_programs_keep_their_own_clause_var_names() {
         let mut first = ProgramHeap::new();
-        let clause = _build_clause(&mut first, "p(X,Y):-q(X,Y).");
+        let symbols = &SymbolDB::new();
+        let clause = _build_clause(&mut first, "p(X,Y):-q(X,Y).", symbols);
 
         let mut second = ProgramHeap::new();
-        let _ = _build_clause(&mut second, "p(Alpha,Beta):-q(Alpha,Beta).");
+        let other = &SymbolDB::new();
+        let _ = _build_clause(&mut second, "p(Alpha,Beta):-q(Alpha,Beta).", other);
 
-        assert_eq!(clause.to_string(&first), "p(X,Y):-q(X,Y).");
+        assert_eq!(clause.to_string(&first, symbols), "p(X,Y):-q(X,Y).");
     }
 }
 
@@ -29,12 +32,14 @@ mod program_symbol_isolation {
 /// old 64-bit flag set, so it is worth pinning against the real parser
 /// rather than against hand-built fixtures.
 mod meta_var_threshold {
+    use crate::app::SymbolDB;
     use crate::{heap::ProgramHeap, parser::_build_clause};
 
     /// Compile `src` and return `(threshold, max_arg)`.
     fn compile(src: &str) -> (usize, usize) {
         let mut prog = ProgramHeap::new();
-        let clause = _build_clause(&mut prog, src);
+        let symbols = &SymbolDB::new();
+        let clause = _build_clause(&mut prog, src, symbols);
         (
             clause.meta_threshold().expect("a meta clause"),
             clause.max_arg,
@@ -64,7 +69,8 @@ mod meta_var_threshold {
     #[test]
     fn meta_var_agrees_with_the_threshold_either_side() {
         let mut prog = ProgramHeap::new();
-        let clause = _build_clause(&mut prog, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+        let symbols = &SymbolDB::new();
+        let clause = _build_clause(&mut prog, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
         let threshold = clause.meta_threshold().unwrap();
 
         for arg_id in 0..clause.max_arg {
@@ -86,7 +92,8 @@ mod meta_var_threshold {
     #[test]
     fn an_ordinary_clause_has_no_threshold() {
         let mut prog = ProgramHeap::new();
-        let clause = _build_clause(&mut prog, "p(X,Y).");
+        let symbols = &SymbolDB::new();
+        let clause = _build_clause(&mut prog, "p(X,Y).", symbols);
         assert!(
             clause.meta_threshold().is_none(),
             "an ordinary clause is not a meta clause"

@@ -25,7 +25,7 @@ fn best(
 ) -> Vec<(u8, Vec<usize>, Vec<usize>)> {
     let mut fixture = fixture(&CLAUSES, &["p(c)"]);
     let positives: Vec<String> = positives.iter().map(|goal| goal.to_string()).collect();
-    let pos_goals = compile_examples(&positives, &mut fixture.prog_heap);
+    let pos_goals = compile_examples(&positives, &mut fixture.prog_heap, &fixture.symbols);
     let ctx = fixture.ctx(parallel);
     let profiles: Vec<HProfile<Set>> =
         build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses");

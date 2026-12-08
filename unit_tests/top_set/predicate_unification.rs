@@ -1,3 +1,4 @@
+use crate::app::SymbolDB;
 use crate::bindings::{
     ArgRegs, Substitution,
     VarBind::{self, *},
@@ -14,15 +15,12 @@ use crate::{
 };
 use smallvec::SmallVec;
 
-/// Intern `symbols` in `prog`'s table.
-///
-/// Takes the heap because each test builds its own: ids from any other
-/// table would not name these symbols in the heap under test.
-fn get_const_ids<const N: usize>(prog: &ProgramHeap, symbols: [&'static str; N]) -> [usize; N] {
+/// Intern `names` in `symbols`.
+fn get_const_ids<const N: usize>(symbols: &SymbolDB, names: [&'static str; N]) -> [usize; N] {
     let mut res = [0; N];
 
     for i in 0..N {
-        res[i] = prog.symbols().set_const(symbols[i])
+        res[i] = symbols.set_const(names[i])
     }
 
     res
@@ -128,13 +126,14 @@ fn assert_table_has_no_duplicates(pdt: &PredDefTable, heap: &mut QueryHeap) {
 #[test]
 fn identical_definitions_collapse_to_one_entry() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -155,8 +154,8 @@ fn identical_definitions_collapse_to_one_entry() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
 
     assert_eq!(pdt.len(), 1, "both hypotheses invent the same predicate");
     assert_eq!(heap.var_deref(0), heap.var_deref(1));
@@ -168,13 +167,14 @@ fn identical_definitions_collapse_to_one_entry() {
 #[test]
 fn differing_definitions_stay_separate() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r, s] = get_const_ids(&prog_heap, ["p", "q", "r", "s"]);
+    let [p, q, r, s] = get_const_ids(symbols, ["p", "q", "r", "s"]);
     let [p, q, r, s] = [p, q, r, s].map(|con_id| heap.heap_push((Con, con_id)));
 
     // Var_0 is q-then-r, Var_1 is q-then-s: different definitions.
@@ -196,8 +196,8 @@ fn differing_definitions_stay_separate() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
 
     assert_eq!(pdt.len(), 2);
     assert_ne!(heap.var_deref(0), heap.var_deref(1));
@@ -210,13 +210,14 @@ fn differing_definitions_stay_separate() {
 #[test]
 fn clause_order_within_a_definition_does_not_matter() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -240,8 +241,8 @@ fn clause_order_within_a_definition_does_not_matter() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
 
     assert_eq!(
         pdt.len(),
@@ -277,13 +278,14 @@ fn definition_heads(defs: &[PredDef]) -> Vec<usize> {
 #[test]
 fn dependencies_are_defined_before_their_dependents() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -319,12 +321,13 @@ fn dependencies_are_defined_before_their_dependents() {
 #[test]
 fn a_recursive_dependency_is_still_defined_first() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
     let meta_rules = [(&meta0, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p] = get_const_ids(&prog_heap, ["p"]);
+    let [p] = get_const_ids(symbols, ["p"]);
     let [p] = [p].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -359,13 +362,14 @@ fn a_recursive_dependency_is_still_defined_first() {
 #[test]
 fn more_than_eight_invented_predicates_are_ordered() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -400,13 +404,14 @@ fn more_than_eight_invented_predicates_are_ordered() {
 #[test]
 fn more_than_eight_invented_predicates_all_ground() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -427,7 +432,7 @@ fn more_than_eight_invented_predicates_all_ground() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, symbols, &mut heap);
 
     assert_eq!(pdt.len(), 9);
     assert_eq!(pdt.symbol_defs.len(), 9, "one constant per definition");
@@ -446,13 +451,14 @@ fn more_than_eight_invented_predicates_all_ground() {
 #[test]
 fn inserting_in_order_grounds_the_shared_variable() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -466,7 +472,7 @@ fn inserting_in_order_grounds_the_shared_variable() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, symbols, &mut heap);
 
     // Both variables are now ground, and to *different* predicates: Var_0
     // is the caller, Var_1 the callee.
@@ -497,14 +503,15 @@ fn inserting_in_order_grounds_the_shared_variable() {
 fn one_clause_pred() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -528,10 +535,10 @@ fn one_clause_pred() {
     let mut pdt = PredDefTable::default();
 
     //Seperate out pred defs
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
 
-    pdt._print_defs(&heap);
+    pdt._print_defs(&heap, symbols);
 
     assert_eq!(heap.var_deref(0), heap.var_deref(1))
 }
@@ -548,14 +555,15 @@ fn one_clause_pred() {
 fn two_clause_pred() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -580,10 +588,10 @@ fn two_clause_pred() {
 
     let mut pdt = PredDefTable::default();
 
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
 
-    pdt._print_defs(&heap);
+    pdt._print_defs(&heap, symbols);
 
     assert_eq!(heap.var_deref(0), heap.var_deref(1));
 }
@@ -600,14 +608,15 @@ fn two_clause_pred() {
 fn dependent_pred() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -631,9 +640,9 @@ fn dependent_pred() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
-    pdt._print_defs(&heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
+    pdt._print_defs(&heap, symbols);
 
     assert_eq!(heap.var_deref(0), heap.var_deref(2));
     assert_eq!(heap.var_deref(1), heap.var_deref(3));
@@ -668,17 +677,18 @@ fn pack_grounded(h: &mut ActiveHypothesis, heap: &QueryHeap, packed: &mut Packed
 #[test]
 fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
-    let q_fact = _build_clause(&mut prog_heap, "q(a).");
-    let r_fact = _build_clause(&mut prog_heap, "r(b).");
-    let p_a_b = _build_clause(&mut prog_heap, "p(a,b).")[0];
-    let p_b_a = _build_clause(&mut prog_heap, "p(b,a).")[0];
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let q_fact = _build_clause(&mut prog_heap, "q(a).", symbols);
+    let r_fact = _build_clause(&mut prog_heap, "r(b).", symbols);
+    let p_a_b = _build_clause(&mut prog_heap, "p(a,b).", symbols)[0];
+    let p_b_a = _build_clause(&mut prog_heap, "p(b,a).", symbols)[0];
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &[&meta0, &meta1, &q_fact, &r_fact]);
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -700,8 +710,8 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
     assert_eq!(pdt.len(), 3);
 
     let mut hypotheses = PackedMetaSubGroups::default();
@@ -732,7 +742,7 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
         assert_eq!(meta_subs.len(), clauses);
         for (goal, expected) in [p_a_b, p_b_a].into_iter().zip(proves) {
             let mut proof = Proof::with_hypothesis(&heap, &[goal], meta_subs.as_slice());
-            assert_eq!(proof.prove(&mut heap, &table, config), expected);
+            assert_eq!(proof.prove(&mut heap, &table, symbols, config), expected);
             proof.undo_all(&mut heap);
         }
     }
@@ -751,14 +761,15 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
 fn dependend_different() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
     let mut h1 = build_hypothesis(
         meta_rules,
@@ -782,9 +793,9 @@ fn dependend_different() {
 
     // Build Pred Def table
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
-    pdt._print_defs(&heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
+    pdt._print_defs(&heap, symbols);
 
     assert_ne!(heap.var_deref(0), heap.var_deref(2));
     assert_eq!(heap.var_deref(1), heap.var_deref(3));
@@ -802,13 +813,14 @@ fn dependend_different() {
 fn simple_mutual() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
     let meta_rules = [(&meta0, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, _, _] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
     let mut h1 = build_hypothesis(
         meta_rules,
@@ -831,9 +843,9 @@ fn simple_mutual() {
 
     // Build Pred Def table
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
-    pdt._print_defs(&heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
+    pdt._print_defs(&heap, symbols);
 
     let (Addr(addr1), Addr(addr2)) = (heap.var_deref(0), heap.var_deref(2)) else {
         panic!()
@@ -862,14 +874,15 @@ fn simple_mutual() {
 fn mutual_dependent() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, q, r] = get_const_ids(&prog_heap, ["p", "q", "r"]);
+    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
     let mut h1 = build_hypothesis(
         meta_rules,
@@ -896,9 +909,9 @@ fn mutual_dependent() {
 
     // Build Pred Def table
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, &mut heap);
-    pdt._print_defs(&heap);
+    pdt.extract_pred_defs_from_h(&mut h1.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut h2.meta_subs, &table, symbols, &mut heap);
+    pdt._print_defs(&heap, symbols);
 
     let (Addr(addr1), Addr(addr2)) = (heap.var_deref(0), heap.var_deref(3)) else {
         panic!()
@@ -923,13 +936,14 @@ fn mutual_dependent() {
 #[test]
 fn a_mutual_pair_is_not_one_predicate() {
     let mut prog_heap = ProgramHeap::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X):-Q(X),{P,Q}.");
-    let meta1 = _build_clause(&mut prog_heap, "P(X):-Q(X),R(X),[P,Q,R].");
+    let symbols = &SymbolDB::new();
+    let meta0 = _build_clause(&mut prog_heap, "P(X):-Q(X),{P,Q}.", symbols);
+    let meta1 = _build_clause(&mut prog_heap, "P(X):-Q(X),R(X),[P,Q,R].", symbols);
     let meta_rules = [(&meta0, 1), (&meta1, 1)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap, None);
-    let [p, x, y] = get_const_ids(&prog_heap, ["p", "x", "y"]);
+    let [p, x, y] = get_const_ids(symbols, ["p", "x", "y"]);
     let [p, x, y] = [p, x, y].map(|con_id| heap.heap_push((Con, con_id)));
 
     // c:-c,x.  c:-c,y.
@@ -954,8 +968,8 @@ fn a_mutual_pair_is_not_one_predicate() {
     );
 
     let mut pdt = PredDefTable::default();
-    pdt.extract_pred_defs_from_h(&mut single.meta_subs, &table, &mut heap);
-    pdt.extract_pred_defs_from_h(&mut pair.meta_subs, &table, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut single.meta_subs, &table, symbols, &mut heap);
+    pdt.extract_pred_defs_from_h(&mut pair.meta_subs, &table, symbols, &mut heap);
 
     assert_eq!(pdt.len(), 2);
     assert_ne!(heap.var_deref(1), heap.var_deref(0));
@@ -971,14 +985,14 @@ fn table_len(
     hypotheses: &[&[&[VarBind]]],
 ) -> (usize, Vec<VarBind>) {
     let mut prog_heap = ProgramHeap::new();
-    let meta = _build_clause(&mut prog_heap, meta_rule);
+    let symbols = &SymbolDB::new();
+    let meta = _build_clause(&mut prog_heap, meta_rule, symbols);
     let offset = meta.meta_threshold().unwrap();
     let table = table_of(&prog_heap, &[&meta]);
 
     let mut heap = QueryHeap::new(&prog_heap, None);
     // `Addr(n)` in a hypothesis is the `n`th constant.
-    let constants =
-        get_const_ids(&prog_heap, constants).map(|con_id| heap.heap_push((Con, con_id)));
+    let constants = get_const_ids(symbols, constants).map(|con_id| heap.heap_push((Con, con_id)));
     let mut pdt = PredDefTable::default();
     let mut vars = 0;
     for clauses in hypotheses {
@@ -997,7 +1011,7 @@ fn table_len(
             let clause = build_hypothesis([(&meta, offset)], [(0, &binds)], &mut heap);
             h.meta_subs.extend(clause.meta_subs.iter().cloned());
         }
-        pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, &mut heap);
+        pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, symbols, &mut heap);
     }
     assert_table_has_no_duplicates(&pdt, &mut heap);
     (

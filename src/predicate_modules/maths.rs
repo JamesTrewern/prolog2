@@ -1,3 +1,4 @@
+use crate::app::SymbolDB;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use super::{PredReturn, PredicateModule};
@@ -396,6 +397,7 @@ pub fn is_pred(
     _hypothesis: &ActiveHypothesis,
     goal: usize,
     _pred_table: &PredicateTable,
+    _: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     let ((Comp, 3), _) = resolve_to_cell_and_addr(heap, goal) else {
@@ -435,6 +437,7 @@ pub fn lt_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     match eval_comparison(heap, goal) {
@@ -449,6 +452,7 @@ pub fn gt_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     match eval_comparison(heap, goal) {
@@ -463,6 +467,7 @@ pub fn le_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     match eval_comparison(heap, goal) {
@@ -477,6 +482,7 @@ pub fn ge_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     match eval_comparison(heap, goal) {
@@ -494,6 +500,7 @@ pub fn arith_eq_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     match eval_comparison(heap, goal) {
@@ -515,6 +522,7 @@ pub fn approx_eq_pred(
     _: &ActiveHypothesis,
     goal: usize,
     _: &PredicateTable,
+    _: &SymbolDB,
     _: ResolutionConfig,
 ) -> PredReturn {
     let Some((lhs, rhs)) = eval_comparison(heap, goal) else {

@@ -2,6 +2,7 @@
 
 /// A small program with sub hypotheses of one meta rule.
 pub(super) mod fixture {
+    use crate::app::SymbolDB;
     use crate::bindings::VarReg;
     use crate::{
         heap::{Heap, ProgramHeap, Tag::Con},
@@ -29,6 +30,7 @@ pub(super) mod fixture {
     pub(in crate::top_set) struct Fixture {
         pub(in crate::top_set) prog_heap: ProgramHeap,
         pub(in crate::top_set) predicate_table: PredicateTable,
+        pub(in crate::top_set) symbols: crate::app::SymbolDB,
         pub(in crate::top_set) hypotheses: PackedMetaSubGroups,
         pub(in crate::top_set) pdt: PredDefTable,
         pub(in crate::top_set) neg_goals: Vec<usize>,
@@ -49,9 +51,11 @@ pub(super) mod fixture {
         negatives: &[&str],
     ) -> Fixture {
         let mut prog_heap = ProgramHeap::new();
+        let symbol_db = SymbolDB::new();
+        let symbols = &symbol_db;
         let mut predicate_table = PredicateTable::new();
         for src in ["P(X):-Q(X),{P,Q}."].iter().chain(facts) {
-            let clause = _build_clause(&mut prog_heap, src);
+            let clause = _build_clause(&mut prog_heap, src, symbols);
             let symbol_arity = prog_heap.symbol_arity(clause.head());
             predicate_table
                 .add_clause_to_predicate(clause, symbol_arity)
@@ -66,7 +70,7 @@ pub(super) mod fixture {
                 .iter()
                 .map(|(head, body)| {
                     let bindings = [head, body].map(|name| {
-                        let symbol = prog_heap.symbols().set_const(*name);
+                        let symbol = symbols.set_const(*name);
                         VarReg::from_addr(prog_heap.heap_push((Con, symbol)))
                     });
                     MetaSub {
@@ -79,10 +83,11 @@ pub(super) mod fixture {
         }
 
         let negatives: Vec<String> = negatives.iter().map(|goal| goal.to_string()).collect();
-        let neg_goals = compile_examples(&negatives, &mut prog_heap);
+        let neg_goals = compile_examples(&negatives, &mut prog_heap, symbols);
         Fixture {
             prog_heap,
             predicate_table,
+            symbols: symbol_db,
             hypotheses,
             pdt: PredDefTable::default(),
             neg_goals,
@@ -94,6 +99,7 @@ pub(super) mod fixture {
             SearchCtx::new(
                 &self.prog_heap,
                 &self.predicate_table,
+                &self.symbols,
                 &self.hypotheses,
                 &self.pdt,
                 config(),
@@ -142,7 +148,7 @@ pub(super) mod toy_model {
     pub(in crate::top_set) fn model(hypotheses: &[Vec<(&str, &str)>]) -> Model {
         let mut fixture = fixture_with_facts(FACTS, hypotheses, &NEGATIVES);
         let positives: Vec<String> = POSITIVES.iter().map(|goal| goal.to_string()).collect();
-        let pos_goals = compile_examples(&positives, &mut fixture.prog_heap);
+        let pos_goals = compile_examples(&positives, &mut fixture.prog_heap, &fixture.symbols);
 
         let ctx = fixture.ctx(ParallelConfig::default());
         let (kept, rest) = specialise(

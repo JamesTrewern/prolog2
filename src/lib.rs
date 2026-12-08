@@ -78,7 +78,7 @@
 //!
 //! ```
 //! use std::process::ExitCode;
-//! use prolog2::{app::App, ResolutionConfig};
+//! use prolog2::{app::{App, SymbolDB}, ResolutionConfig};
 //! use prolog2::predicate_modules::{
 //!     MATHS, META_PREDICATES, PredReturn, PredicateFunction, PredicateModule,
 //! };
@@ -91,6 +91,7 @@
 //!     hypothesis: &ActiveHypothesis,
 //!     goal: usize,
 //!     pred_table: &PredicateTable,
+//!     symbols: &SymbolDB,
 //!     config: ResolutionConfig,
 //! ) -> PredReturn {
 //!     // Custom predicate logic here
@@ -189,7 +190,7 @@ pub const BOUND_VARS_DEFAULT_SIZE: usize = 4;
 pub mod app;
 /// Substitutions, bindings and the registers that hold them.
 pub mod bindings;
-/// Heap memory management: cells, query heaps, and the symbol database.
+/// Heap memory management: cells, the program heap and query heaps.
 pub mod heap;
 /// The clauses a proof learns, and the forms a hypothesis is held in.
 pub mod hypothesis;

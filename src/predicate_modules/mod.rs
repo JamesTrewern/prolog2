@@ -41,6 +41,7 @@ pub use meta_predicates::META_PREDICATES;
 pub use sets::SETS;
 pub use strings::STRINGS;
 
+use crate::app::SymbolDB;
 use crate::bindings::{
     BoundVars,
     VarBind::{self, Addr},
@@ -140,6 +141,7 @@ pub type PredicateFunction = for<'a> fn(
     &ActiveHypothesis,
     usize,
     &PredicateTable,
+    &SymbolDB,
     ResolutionConfig,
 ) -> PredReturn;
 
@@ -166,7 +168,7 @@ pub type PredicateFunction = for<'a> fn(
 /// use prolog2::predicate_modules::{PredicateModule, PredReturn};
 ///
 /// static MY_MODULE: PredicateModule = (
-/// &[("always_true", 0, |_heap, _hyp, _goal, _pt, _cfg| PredReturn::True)],
+/// &[("always_true", 0, |_heap, _hyp, _goal, _pt, _symbols, _cfg| PredReturn::True)],
 /// &["always_false:-not(always_true)."]
 /// );
 /// ```

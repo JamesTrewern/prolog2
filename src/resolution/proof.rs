@@ -1,6 +1,7 @@
 //! Proof search via SLD resolution with backtracking and predicate invention.
 
 use super::env::Env;
+use crate::app::SymbolDB;
 use crate::{
     heap::{Heap, QueryHeap},
     hypothesis::{ActiveHypothesis, Hypothesis},
@@ -56,6 +57,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
         &mut self,
         heap: &mut QueryHeap,
         predicate_table: &'a PredicateTable,
+        symbols: &SymbolDB,
         config: ResolutionConfig,
     ) -> bool {
         loop {
@@ -69,11 +71,19 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                         self.hypothesis.len()
                     );
                     eprintln!("[RESTART_HYPOTHESIS]");
-                    eprintln!("{}", self.hypothesis.to_string(heap, predicate_table));
+                    eprintln!(
+                        "{}",
+                        self.hypothesis.to_string(heap, predicate_table, symbols)
+                    );
                 }
 
                 self.pointer -= 1;
-                self.stack[self.pointer].undo_try(&mut self.hypothesis, heap, config.debug);
+                self.stack[self.pointer].undo_try(
+                    &mut self.hypothesis,
+                    heap,
+                    symbols,
+                    config.debug,
+                );
             }
 
             while self.pointer < self.stack.len() {
@@ -81,7 +91,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                     if config.debug {
                         eprintln!(
                             "[RETRY] {} @{}",
-                            heap.term_string(self.stack[self.pointer].goal),
+                            heap.term_string(self.stack[self.pointer].goal, symbols),
                             self.stack[self.pointer].goal
                         );
                     }
@@ -95,7 +105,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                     if config.debug {
                         eprintln!(
                             "[TRY] {} @{}",
-                            heap.term_string(self.stack[self.pointer].goal),
+                            heap.term_string(self.stack[self.pointer].goal, symbols),
                             self.stack[self.pointer].goal
                         );
                     }
@@ -104,6 +114,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                     heap,
                     &mut self.hypothesis,
                     predicate_table,
+                    symbols,
                     config,
                 ) {
                     Some(new_goals) => {
@@ -123,6 +134,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                         let children = self.stack[self.pointer].undo_try(
                             &mut self.hypothesis,
                             heap,
+                            symbols,
                             config.debug,
                         );
                         self.stack

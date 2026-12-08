@@ -1,11 +1,12 @@
 mod branch_tests {
     use super::super::super::{test_prog, Heap, QueryHeap, Tag::*};
     use crate::bindings::VarBind::{Addr, VarId};
+    use crate::test_helpers::test_symbols;
 
     /// A heap with one named, bound variable and one named, unbound one.
-    fn parent(prog: &super::super::ProgramHeap) -> QueryHeap<'_> {
+    fn parent(prog: &crate::heap::ProgramHeap) -> QueryHeap<'_> {
         let mut heap = QueryHeap::new(prog, None);
-        let a = heap.symbols().set_const("a");
+        let a = test_symbols().set_const("a");
         let bound = heap.set_var(None); // var 0, cell 0
         let unbound = heap.set_var(None); // var 1, cell 1
         heap.set_var_name(bound, "X".into());
@@ -106,6 +107,7 @@ mod branch_tests {
 
 mod dup_term_tests {
     use super::super::super::{test_prog, Heap, QueryHeap, Tag::*};
+    use crate::test_helpers::test_symbols;
     use std::collections::HashMap;
 
     /// The same source variable must map to one fresh variable.
@@ -117,8 +119,9 @@ mod dup_term_tests {
     #[test]
     fn repeated_variables_stay_shared() {
         let prog = test_prog();
+        let symbols = test_symbols();
         let mut heap = QueryHeap::new(prog, None);
-        let f = heap.symbols().set_const("f");
+        let f = symbols.set_const("f");
 
         // Deliberately make the variable's id differ from the term's
         // address. With them equal -- the natural first thing to write, `X`
@@ -154,9 +157,10 @@ mod dup_term_tests {
     #[test]
     fn a_shared_ref_map_links_separate_terms() {
         let prog = test_prog();
+        let symbols = test_symbols();
         let mut heap = QueryHeap::new(prog, None);
-        let p = heap.symbols().set_const("p");
-        let q = heap.symbols().set_const("q");
+        let p = symbols.set_const("p");
+        let q = symbols.set_const("q");
 
         let x = heap.new_var(crate::bindings::VarReg::UNBOUND);
         heap.cells.extend([(Comp, 2), (Con, p), (Var, x)]); // p(X) at 0
@@ -182,6 +186,7 @@ mod check_constraints_tests {
         VarBind::{Addr, VarId},
         VarReg,
     };
+    use crate::test_helpers::test_symbols;
 
     /// A heap with `n` unbound variable registers and nothing else.
     fn heap_with_vars(n: usize) -> QueryHeap<'static> {
@@ -227,8 +232,8 @@ mod check_constraints_tests {
     #[test]
     fn members_bound_to_distinct_constants_pass() {
         let mut heap = heap_with_vars(2);
-        let a = heap.symbols().set_const("a");
-        let b = heap.symbols().set_const("b");
+        let a = test_symbols().set_const("a");
+        let b = test_symbols().set_const("b");
         let addr_a = heap.heap_push((Con, a));
         let addr_b = heap.heap_push((Con, b));
         heap.bind(0, Addr(addr_a));
@@ -241,8 +246,8 @@ mod check_constraints_tests {
     #[test]
     fn structurally_equal_terms_at_different_addresses_fail() {
         let mut heap = heap_with_vars(2);
-        let p = heap.symbols().set_const("p");
-        let a = heap.symbols().set_const("a");
+        let p = test_symbols().set_const("p");
+        let a = test_symbols().set_const("a");
         let first = heap.heap_push((Comp, 2));
         heap.heap_push((Con, p));
         heap.heap_push((Con, a));
@@ -264,7 +269,7 @@ mod check_constraints_tests {
     #[test]
     fn a_bound_and_an_unbound_member_pass() {
         let mut heap = heap_with_vars(2);
-        let a = heap.symbols().set_const("a");
+        let a = test_symbols().set_const("a");
         let addr = heap.heap_push((Con, a));
         heap.bind(0, Addr(addr));
         assert!(heap.check_constraints(&[0, 1]));

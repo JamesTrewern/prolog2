@@ -1,5 +1,6 @@
 //! Running an [`App`]: queries, the interactive loop and parallel learning.
 
+use super::SymbolDB;
 use std::{process::ExitCode, sync::Arc};
 
 use console::Term;
@@ -78,7 +79,7 @@ impl App {
         let literals = TokenStream::new(tokenise(query)?).parse_goals()?;
 
         let mut query_heap = QueryHeap::new(&self.prog_heap, None);
-        let goals = build_clause(literals, None, &mut query_heap, true);
+        let goals = build_clause(literals, None, &mut query_heap, true, &self.symbols);
         let mut vars = Vec::new();
         for literal in goals.iter() {
             vars.extend(
@@ -103,6 +104,7 @@ impl App {
             proof,
             vars,
             predicate_table: &self.predicate_table,
+            symbols: &self.symbols,
             config: self.resolution,
         })
     }
@@ -171,6 +173,7 @@ impl App {
         learn::<ParallelGeneraliser>(
             examples,
             &self.predicate_table,
+            &self.symbols,
             &mut self.prog_heap,
             self.resolution,
             self.parallel.unwrap_or_default(),
@@ -267,6 +270,7 @@ pub struct QuerySession<'a> {
     proof: Proof<'a>,
     vars: Vec<(Arc<str>, usize)>, // (variable_name, heap_address)
     predicate_table: &'a PredicateTable,
+    symbols: &'a SymbolDB,
     config: ResolutionConfig,
 }
 
@@ -285,10 +289,12 @@ impl<'a> Iterator for QuerySession<'a> {
     type Item = Solution;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self
-            .proof
-            .prove(&mut self.heap, self.predicate_table, self.config)
-        {
+        if self.proof.prove(
+            &mut self.heap,
+            self.predicate_table,
+            self.symbols,
+            self.config,
+        ) {
             let bindings = self
                 .vars
                 .iter()
@@ -297,16 +303,17 @@ impl<'a> Iterator for QuerySession<'a> {
                         name.clone(),
                         match self.heap.var_deref(*var_id) {
                             VarId(var_id) => self.heap.var_string(var_id),
-                            Addr(addr) => self.heap.term_string(addr),
+                            Addr(addr) => self.heap.term_string(addr, self.symbols),
                         },
                     )
                 })
                 .collect();
             let hypothesis = if !self.proof.hypothesis.is_empty() {
-                let clause_strings = self
-                    .proof
-                    .hypothesis
-                    .clause_strings(&mut self.heap, self.predicate_table);
+                let clause_strings = self.proof.hypothesis.clause_strings(
+                    &mut self.heap,
+                    self.predicate_table,
+                    self.symbols,
+                );
                 crate::normalise_hypothesis(&clause_strings).join("\n") + "\n"
             } else {
                 String::new()

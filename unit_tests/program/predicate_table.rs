@@ -1,8 +1,10 @@
+use crate::app::SymbolDB;
+use crate::test_helpers::test_symbols;
 use std::collections::HashMap;
 
 use super::{super::Clause, Predicate, PredicateRef, PredicateTable};
 use crate::{
-    heap::{test_prog, Heap, ProgramHeap, QueryHeap},
+    heap::{test_prog, ProgramHeap, QueryHeap},
     hypothesis::ActiveHypothesis,
     predicate_modules::PredReturn,
     ResolutionConfig,
@@ -13,6 +15,7 @@ fn pred_fn_placeholder(
     _hypothesis: &ActiveHypothesis,
     _goal: usize,
     _predicate_table: &PredicateTable,
+    _symbols: &SymbolDB,
     _config: ResolutionConfig,
 ) -> PredReturn {
     PredReturn::True
@@ -29,10 +32,11 @@ fn clause(literals: Vec<usize>) -> Clause {
 /// predicates have arity 2, so they share one arity block -- which is
 /// what makes the body-packing rotation observable.
 fn setup() -> (PredicateTable, usize, usize, usize) {
-    let prog = test_prog();
-    let p = prog.symbols().set_const("p");
-    let q = prog.symbols().set_const("q");
-    let pred_func = prog.symbols().set_const("func");
+    let _prog = test_prog();
+    let symbols = test_symbols();
+    let p = symbols.set_const("p");
+    let q = symbols.set_const("q");
+    let pred_func = symbols.set_const("func");
 
     let mut table = PredicateTable::new();
     for (sa, literals) in [
@@ -189,10 +193,11 @@ fn index_of_finds_each_arena_clause_and_nothing_else() {
 
 #[test]
 fn find_predicate() {
-    let prog = test_prog();
+    let _prog = test_prog();
+    let symbols = test_symbols();
     let (pred_table, p, _q, _pred_func) = setup();
 
-    let symbol = prog.symbols().set_const("find_predicate_test_symbol");
+    let symbol = symbols.set_const("find_predicate_test_symbol");
     let p_idx = pred_table
         .iter()
         .position(|e| e.symbol_arity == (p, 2))
@@ -266,9 +271,10 @@ fn insert_predicate_function() {
 
 #[test]
 fn add_clause_to_predicate() {
-    let prog = test_prog();
+    let _prog = test_prog();
+    let symbols = test_symbols();
     let (mut pred_table, p, _q, pred_func) = setup();
-    let r = prog.symbols().set_const("r");
+    let r = symbols.set_const("r");
 
     let dummy_meta = Clause::new(vec![99], Some((vec![], vec![])), 0);
     let meta_id = dummy_meta.meta_data.as_ref().unwrap().id;
@@ -432,8 +438,9 @@ fn get_body_clauses() {
 /// return a single slice.
 #[test]
 fn body_runs_stay_contiguous_across_arities() {
-    let prog = test_prog();
-    let [a, b] = ["arity_mix_a", "arity_mix_b"].map(|s| prog.symbols().set_const(s));
+    let _prog = test_prog();
+    let symbols = test_symbols();
+    let [a, b] = ["arity_mix_a", "arity_mix_b"].map(|s| symbols.set_const(s));
 
     let mut table = PredicateTable::new();
     // Interleave the arities on insertion so the blocks cannot be
@@ -479,9 +486,10 @@ fn body_runs_stay_contiguous_across_arities() {
 /// before the body predicate.
 #[test]
 fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
-    let prog = ProgramHeap::new();
-    let early = prog.symbols().set_const("early");
-    let body = prog.symbols().set_const("body_pred");
+    let _prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
+    let early = symbols.set_const("early");
+    let body = symbols.set_const("body_pred");
     assert!(early < body, "interning order should order the symbol ids");
 
     let mut table = PredicateTable::new();
@@ -515,9 +523,10 @@ fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
 
 #[test]
 fn meta_clause_index_survives_arena_shifts() {
-    let prog = test_prog();
+    let _prog = test_prog();
+    let symbols = test_symbols();
     let mut table = PredicateTable::new();
-    let z = prog.symbols().set_const("meta_idx_z");
+    let z = symbols.set_const("meta_idx_z");
 
     // Arity 1, because arg 0 is declared a meta variable: a clause that
     // claims zero variables cannot have one. This test only cares that the
