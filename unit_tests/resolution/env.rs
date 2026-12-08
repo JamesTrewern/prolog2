@@ -1,13 +1,15 @@
 use super::head_is_invented;
+use crate::substitution::{
+    Substitution,
+    VarBind::{Addr, VarId},
+    VarReg,
+};
 use crate::{
     heap::{
         test_prog, Heap, QueryHeap,
         Tag::{Arg, Comp, Con},
-        VarBind::{Addr, VarId},
-        VarReg,
     },
     hypothesis::ActiveHypothesis,
-    resolution::Substitution,
 };
 
 /// A template head `P(X)` with `P` at arg 1, and two query variables.

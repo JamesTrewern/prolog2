@@ -2,8 +2,9 @@
 
 /// A small program with sub hypotheses of one meta rule.
 pub(super) mod fixture {
+    use crate::substitution::VarReg;
     use crate::{
-        heap::{Heap, ProgramHeap, Tag::Con, VarReg},
+        heap::{Heap, ProgramHeap, Tag::Con},
         hypothesis::{MetaSub, PackedMetaSubGroups},
         parser::_build_clause,
         program::PredicateTable,

@@ -1,10 +1,5 @@
-use super::{
-    HeapPoint, SymbolDB,
-    Tag::*,
-    TermWalk,
-    VarBind::{self, *},
-    Walk,
-};
+use super::{HeapPoint, SymbolDB, Tag::*, TermWalk, Walk};
+use crate::substitution::VarBind::{self, *};
 use std::{
     collections::HashMap,
     fmt::Write,

@@ -13,8 +13,9 @@
 use std::sync::Arc;
 
 use super::{utils::*, PredReturn, PredicateModule};
+use crate::substitution::VarBind::Addr;
 use crate::{
-    heap::{Cell, Heap, QueryHeap, Tag::*, VarBind::Addr},
+    heap::{Cell, Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,
     program::PredicateTable,
     ResolutionConfig,

@@ -1,9 +1,10 @@
+use crate::substitution::Substitution;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
     hypothesis::{ClauseH, Hypothesis},
     parser::_build_clause,
     program::{Clause, PredicateTable},
-    resolution::{build, Substitution},
+    resolution::build,
 };
 
 /// `source` inlined with `t/2` kept, a clause to a string.

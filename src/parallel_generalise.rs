@@ -15,12 +15,12 @@ use std::{
 
 use lazy_static::lazy_static;
 
+use crate::substitution::{
+    VarBind::{Addr, VarId},
+    VarReg,
+};
 use crate::{
-    heap::{
-        Heap, ProgramHeap, QueryHeap,
-        VarBind::{Addr, VarId},
-        VarReg,
-    },
+    heap::{Heap, ProgramHeap, QueryHeap},
     hypothesis::MetaSub,
     program::PredicateTable,
     resolution::Proof,

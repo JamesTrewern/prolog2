@@ -5,11 +5,12 @@
 //! keeping the two execution paths explicit at the type level.
 use smallvec::SmallVec;
 
+use crate::substitution::{
+    ArgRegs, BoundVars, Substitution,
+    VarBind::{self, Addr, VarId},
+};
 use crate::{
-    heap::{
-        ArgRegs, Heap, HeapPoint, QueryHeap, SymbolDB, Tag,
-        VarBind::{self, Addr, VarId},
-    },
+    heap::{Heap, HeapPoint, QueryHeap, SymbolDB, Tag},
     hypothesis::{Constraints, Hypothesis},
     predicate_modules::{FnChoice, PredReturn, PredicateFunction},
     program::{BitFlag64, Clause, PredicateRef, PredicateTable, MAX_ARG},
@@ -18,9 +19,8 @@ use crate::{
         choices::Choices,
         constraints::pre_pass_constraint,
         unification::{unify, unify_from},
-        Substitution,
     },
-    BoundVars, ResolutionConfig,
+    ResolutionConfig,
 };
 /// How a goal is resolved: either by unifying with clauses or by calling a
 /// predicate function.

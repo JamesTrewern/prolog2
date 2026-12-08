@@ -1,6 +1,6 @@
 mod packed_tests {
     use super::super::{MetaSub, MetaSubTrait, PackedMetaSubGroups};
-    use crate::heap::VarReg;
+    use crate::substitution::VarReg;
 
     fn meta_sub(clause_idx: usize, bindings: &[usize]) -> MetaSub {
         MetaSub {
@@ -67,8 +67,9 @@ mod packed_tests {
 
 mod template_tests {
     use super::super::{MetaSub, MetaSubTrait};
+    use crate::substitution::VarReg;
     use crate::{
-        heap::{Heap, ProgramHeap, Tag::*, VarReg},
+        heap::{Heap, ProgramHeap, Tag::*},
         parser::_build_clause,
         program::{Clause, PredicateTable},
     };

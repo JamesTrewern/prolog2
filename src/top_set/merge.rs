@@ -16,13 +16,15 @@ use hashbrown::HashTable;
 use smallvec::SmallVec;
 
 use super::predicate_unification::{least_reordering, PredDef, PredDefTable};
+use crate::substitution::{
+    VarBind::{Addr, VarId},
+    VarReg,
+};
 use crate::{
     heap::{
         Cell, Heap, ProgramHeap, QueryHeap,
         Tag::{Con, ELis, Flt, Int, Stri, Var},
-        TermWalk,
-        VarBind::{Addr, VarId},
-        VarReg, Walk,
+        TermWalk, Walk,
     },
     hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubGroups},
     program::PredicateTable,

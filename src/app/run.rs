@@ -6,8 +6,9 @@ use console::Term;
 use rustyline::error::ReadlineError;
 
 use super::{app::App, config::ResolutionConfig};
+use crate::substitution::VarBind::*;
 use crate::{
-    heap::{Heap, QueryHeap, VarBind::*},
+    heap::{Heap, QueryHeap},
     parallel_generalise::ParallelGeneraliser,
     parser::{build_clause, tokenise, TokenStream},
     program::PredicateTable,

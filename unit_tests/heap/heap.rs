@@ -1,9 +1,8 @@
 use crate::heap::test_prog;
 use std::collections::HashMap;
 
-use crate::heap::{
-    query_heap::QueryHeap,
-    Heap,
+use crate::heap::{query_heap::QueryHeap, Heap};
+use crate::substitution::{
     VarBind::{Addr, VarId},
     VarReg,
 };
@@ -242,7 +241,8 @@ fn str_symbol_arity() {
 mod term_equal_tests {
     use crate::heap::test_prog;
 
-    use crate::heap::{Cell, Heap, QueryHeap, Tag::*, VarBind, VarReg, EMPTY_LIS, LIS};
+    use crate::heap::{Cell, Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS};
+    use crate::substitution::{VarBind, VarReg};
 
     fn con(name: &str) -> Cell {
         let prog = test_prog();

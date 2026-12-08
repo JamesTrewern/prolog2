@@ -1,5 +1,6 @@
+use crate::substitution::VarBind::Addr;
 use crate::{
-    heap::{Heap, QueryHeap, Tag::*, VarBind::Addr},
+    heap::{Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,
     program::{PredicateTable, MAX_ARG},
     resolution::unify,

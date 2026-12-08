@@ -4,10 +4,11 @@
 use smallvec::SmallVec;
 
 use super::{active_hypothesis::EMPTY, inline, ActiveHypothesis, ClauseH, MetaSubTrait, PackedH};
+use crate::substitution::{ArgRegs, Substitution, VarReg};
 use crate::{
-    heap::{ArgRegs, Heap, VarReg},
+    heap::Heap,
     program::{Clause, PredicateTable, SymbolArity},
-    resolution::{build, Substitution},
+    resolution::build,
     CONSTRAINTS_DEFAULT_SIZE,
 };
 

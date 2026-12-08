@@ -37,10 +37,11 @@ use rayon::prelude::*;
 use smallvec::SmallVec;
 
 use super::tolerance::{covered_by, NoisyPositive, Profiled};
+use crate::substitution::Substitution;
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
     hypothesis::{Hypothesis, OwnedPackedH},
-    resolution::{build, Substitution},
+    resolution::build,
     top_set::{
         coverage::{ExampleSet, HProfile},
         SearchCtx,

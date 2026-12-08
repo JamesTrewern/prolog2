@@ -1,8 +1,9 @@
 use super::{build, re_build_bound_arg_terms};
+use crate::substitution::{Substitution, VarBind::*, VarReg};
 use crate::{
-    heap::{Cell, Heap, ProgramHeap, QueryHeap, Tag::*, VarBind::*, VarReg, EMPTY_LIS, LIS},
+    heap::{Cell, Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     program::MAX_ARG,
-    resolution::{unify, Substitution},
+    resolution::unify,
 };
 
 //---------------------------------------------------------------------

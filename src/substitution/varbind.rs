@@ -106,5 +106,5 @@ impl TryInto<VarBind> for VarReg {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/heap/varbind.rs"]
+#[path = "../../unit_tests/substitution/varbind.rs"]
 mod tests;

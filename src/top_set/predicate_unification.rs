@@ -6,13 +6,12 @@ use std::{
 
 use smallvec::SmallVec;
 
+use crate::substitution::{
+    VarBind::{self, Addr, VarId},
+    VarReg,
+};
 use crate::{
-    heap::{
-        Heap, QueryHeap,
-        Tag::*,
-        VarBind::{self, Addr, VarId},
-        VarReg,
-    },
+    heap::{Heap, QueryHeap, Tag::*},
     hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSub, PackedMetaSubGroups},
     program::PredicateTable,
     utils::{BitFlag, BitTable, DirGraph},

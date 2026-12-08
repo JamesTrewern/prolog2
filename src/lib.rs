@@ -185,13 +185,6 @@ pub const CONSTRAINTS_DEFAULT_SIZE: usize = 4;
 /// above comes from the data.
 pub const BOUND_VARS_DEFAULT_SIZE: usize = 4;
 
-/// The variables one unification bound, in the order they were bound.
-///
-/// Held inline because unification runs tens of millions of times and almost
-/// always binds nothing: a `Box<[usize]>` here cost an allocation per call
-/// even when empty.
-pub type BoundVars = smallvec::SmallVec<[usize; BOUND_VARS_DEFAULT_SIZE]>;
-
 /// Application builder and configuration types.
 pub mod app;
 /// Heap memory management: cells, query heaps, and the symbol database.
@@ -212,6 +205,8 @@ pub mod predicate_modules;
 pub mod program;
 /// Resolution engine: proof search, unification, and term building.
 pub mod resolution;
+/// Substitutions, bindings and the registers that hold them.
+pub mod substitution;
 /// The top set of sub hypotheses: its construction, with a generaliser, and
 /// its reduction to the hypotheses returned.
 mod top_set;

@@ -1,9 +1,7 @@
-use super::{
-    Cell, Heap, ProgramHeap, SymbolDB,
-    Tag::*,
-    TermWalk,
+use super::{Cell, Heap, ProgramHeap, SymbolDB, Tag::*, TermWalk, Walk};
+use crate::substitution::{
     VarBind::{self, *},
-    VarReg, Walk,
+    VarReg,
 };
 use smallvec::SmallVec;
 use std::{

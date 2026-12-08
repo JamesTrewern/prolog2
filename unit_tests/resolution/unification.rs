@@ -1,6 +1,6 @@
-use super::Substitution;
+use crate::substitution::{Substitution, VarBind::*, VarReg};
 use crate::{
-    heap::{Heap, ProgramHeap, QueryHeap, Tag::*, VarBind::*, VarReg, EMPTY_LIS, LIS},
+    heap::{Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     resolution::unification::unify,
 };
 

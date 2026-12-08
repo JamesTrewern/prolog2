@@ -1,6 +1,9 @@
-use crate::{heap::VarBind, resolution::Substitution};
+use crate::substitution::{
+    Substitution,
+    VarBind::{self, *},
+};
 
-use super::{Cell, Heap, Tag::*, VarBind::*, LIS};
+use super::{Cell, Heap, Tag::*, LIS};
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut};
 

@@ -1,8 +1,5 @@
-use crate::{
-    heap::{QueryHeap, VarReg},
-    program::BitFlag64,
-    utils::BitFlag,
-};
+use crate::substitution::VarReg;
+use crate::{heap::QueryHeap, program::BitFlag64, utils::BitFlag};
 
 pub(super) fn pre_pass_constraint(
     arg_regs: &mut [VarReg],

@@ -12,7 +12,6 @@ mod constraints;
 #[allow(unused)]
 mod env;
 mod proof;
-mod substitution;
 mod unification;
 
 // Public: what a predicate function needs to run a nested proof or to unify
@@ -22,4 +21,3 @@ pub use unification::unify;
 
 // Internal: term construction and the substitution it threads through.
 pub(crate) use build::build;
-pub(crate) use substitution::Substitution;

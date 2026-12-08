@@ -5,7 +5,8 @@ use std::{
     sync::Arc,
 };
 
-use super::{Cell, Heap, HeapPoint, SymbolDB, VarBind};
+use super::{Cell, Heap, HeapPoint, SymbolDB};
+use crate::substitution::VarBind;
 
 /// Cells for the loaded program, and the [`SymbolDB`] they are interpreted
 /// against.

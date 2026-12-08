@@ -1,9 +1,6 @@
 mod branch_tests {
-    use super::super::super::{
-        test_prog, Heap, QueryHeap,
-        Tag::*,
-        VarBind::{Addr, VarId},
-    };
+    use super::super::super::{test_prog, Heap, QueryHeap, Tag::*};
+    use crate::substitution::VarBind::{Addr, VarId};
 
     /// A heap with one named, bound variable and one named, unbound one.
     fn parent(prog: &super::super::ProgramHeap) -> QueryHeap<'_> {
@@ -129,9 +126,9 @@ mod dup_term_tests {
         // instead of the id coincides with the right answer, and the test
         // passes while sharing is broken.
         for _ in 0..3 {
-            heap.new_var(super::super::VarReg::UNBOUND);
+            heap.new_var(crate::substitution::VarReg::UNBOUND);
         }
-        let x = heap.new_var(super::super::VarReg::UNBOUND);
+        let x = heap.new_var(crate::substitution::VarReg::UNBOUND);
         assert_ne!(x, 0, "the point of the padding above");
 
         // f(X, X) with X unbound, laid out by hand.
@@ -161,7 +158,7 @@ mod dup_term_tests {
         let p = heap.symbols().set_const("p");
         let q = heap.symbols().set_const("q");
 
-        let x = heap.new_var(super::super::VarReg::UNBOUND);
+        let x = heap.new_var(crate::substitution::VarReg::UNBOUND);
         heap.cells.extend([(Comp, 2), (Con, p), (Var, x)]); // p(X) at 0
         heap.cells.extend([(Comp, 2), (Con, q), (Var, x)]); // q(X) at 3
 
@@ -180,9 +177,8 @@ mod dup_term_tests {
 }
 
 mod check_constraints_tests {
-    use super::super::super::{
-        test_prog, Heap, QueryHeap,
-        Tag::*,
+    use super::super::super::{test_prog, Heap, QueryHeap, Tag::*};
+    use crate::substitution::{
         VarBind::{Addr, VarId},
         VarReg,
     };

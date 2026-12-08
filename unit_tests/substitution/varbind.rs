@@ -1,11 +1,9 @@
 use std::assert_eq;
 
-use crate::heap::{
-    varbind::VAR_MASK,
+use super::{
     VarBind::{self, Addr, VarId},
+    VarReg, UNBOUND_VALUE, VAR_MASK,
 };
-
-use super::{VarReg, UNBOUND_VALUE};
 
 #[test]
 fn bound() {

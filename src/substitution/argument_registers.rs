@@ -1,6 +1,7 @@
 use std::ops::{Deref, DerefMut};
 
-use crate::{heap::VarReg, ARG_REGS_DEFAULT_SIZE};
+use super::VarReg;
+use crate::ARG_REGS_DEFAULT_SIZE;
 use multiversion::multiversion;
 
 #[derive(Debug, PartialEq, Eq, Clone)]

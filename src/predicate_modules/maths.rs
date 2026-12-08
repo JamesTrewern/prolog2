@@ -1,11 +1,11 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use super::{PredReturn, PredicateModule};
+use crate::substitution::VarBind::Addr;
 use crate::{
     heap::{
         Cell, Heap, QueryHeap,
         Tag::{self, *},
-        VarBind::Addr,
     },
     hypothesis::ActiveHypothesis,
     predicate_modules::utils::{goal_arg, resolve_to_cell_and_addr},

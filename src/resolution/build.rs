@@ -1,9 +1,7 @@
 //! Term building: construct new heap terms from clause templates and substitutions.
 
-use crate::{
-    heap::{Heap, QueryHeap, Tag::*, TermWalk, VarBind::*, Walk},
-    resolution::Substitution,
-};
+use crate::heap::{Heap, QueryHeap, Tag::*, TermWalk, Walk};
+use crate::substitution::{Substitution, VarBind::*};
 
 /// If a ref if bound to some complex term which contains args we want
 /// to rebuild this term in the query space replacing args with refs or arg reg values

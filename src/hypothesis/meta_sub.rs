@@ -1,7 +1,7 @@
 use smallvec::SmallVec;
 
+use crate::substitution::{ArgRegs, VarReg};
 use crate::{
-    heap::{ArgRegs, VarReg},
     program::{Clause, PredicateTable},
     META_SUB_DEFAULT_SIZE,
 };

@@ -1,14 +1,14 @@
+use crate::substitution::{
+    ArgRegs, Substitution,
+    VarBind::{self, *},
+    VarReg,
+};
 use crate::{
-    heap::{
-        ArgRegs, Heap, ProgramHeap, QueryHeap,
-        Tag::*,
-        VarBind::{self, *},
-        VarReg,
-    },
+    heap::{Heap, ProgramHeap, QueryHeap, Tag::*},
     hypothesis::{ActiveHypothesis, Constraints, MetaSubTrait, PackedMetaSubGroups},
     parser::_build_clause,
     program::{Clause, PredicateTable},
-    resolution::{build, Proof, Substitution},
+    resolution::{build, Proof},
     top_set::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };

@@ -41,14 +41,15 @@ pub use meta_predicates::META_PREDICATES;
 pub use sets::SETS;
 pub use strings::STRINGS;
 
+use crate::substitution::{
+    BoundVars,
+    VarBind::{self, Addr},
+};
 use crate::{
-    heap::{
-        Heap, QueryHeap,
-        VarBind::{self, Addr},
-    },
+    heap::{Heap, QueryHeap},
     hypothesis::ActiveHypothesis,
     program::PredicateTable,
-    BoundVars, ResolutionConfig,
+    ResolutionConfig,
 };
 use smallvec::SmallVec;
 
