@@ -26,7 +26,7 @@
 
 use std::sync::Arc;
 
-use crate::substitution::VarBind;
+use crate::bindings::VarBind;
 use crate::{
     heap::{Cell, Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     predicate_modules::PredReturn,

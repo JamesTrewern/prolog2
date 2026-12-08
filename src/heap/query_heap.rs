@@ -1,5 +1,5 @@
 use super::{Cell, Heap, ProgramHeap, SymbolDB, Tag::*, TermWalk, Walk};
-use crate::substitution::{
+use crate::bindings::{
     VarBind::{self, *},
     VarReg,
 };

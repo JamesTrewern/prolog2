@@ -1,4 +1,4 @@
-use crate::substitution::VarReg;
+use crate::bindings::VarReg;
 use crate::{heap::QueryHeap, program::BitFlag64, utils::BitFlag};
 
 pub(super) fn pre_pass_constraint(

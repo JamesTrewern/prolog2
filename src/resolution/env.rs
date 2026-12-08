@@ -5,7 +5,7 @@
 //! keeping the two execution paths explicit at the type level.
 use smallvec::SmallVec;
 
-use crate::substitution::{
+use crate::bindings::{
     ArgRegs, BoundVars, Substitution,
     VarBind::{self, Addr, VarId},
 };

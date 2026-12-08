@@ -1,5 +1,5 @@
 use super::head_is_invented;
-use crate::substitution::{
+use crate::bindings::{
     Substitution,
     VarBind::{Addr, VarId},
     VarReg,

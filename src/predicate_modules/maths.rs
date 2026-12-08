@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use super::{PredReturn, PredicateModule};
-use crate::substitution::VarBind::Addr;
+use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{
         Cell, Heap, QueryHeap,

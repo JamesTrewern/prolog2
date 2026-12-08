@@ -16,7 +16,7 @@ use hashbrown::HashTable;
 use smallvec::SmallVec;
 
 use super::predicate_unification::{least_reordering, PredDef, PredDefTable};
-use crate::substitution::{
+use crate::bindings::{
     VarBind::{Addr, VarId},
     VarReg,
 };

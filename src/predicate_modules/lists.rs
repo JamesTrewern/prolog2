@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use super::{maths::Number, utils::*, PredReturn, PredicateModule};
-use crate::substitution::VarBind::Addr;
+use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     hypothesis::ActiveHypothesis,

@@ -6,7 +6,7 @@ use std::{
 
 use smallvec::SmallVec;
 
-use crate::substitution::{
+use crate::bindings::{
     VarBind::{self, Addr, VarId},
     VarReg,
 };

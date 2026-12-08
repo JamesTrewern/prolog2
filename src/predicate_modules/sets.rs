@@ -10,7 +10,7 @@
 //! `PredReturn::Choices` to create backtrackable alternatives.
 
 use super::{utils::*, PredReturn, PredicateModule};
-use crate::substitution::VarBind::Addr;
+use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag},
     hypothesis::ActiveHypothesis,

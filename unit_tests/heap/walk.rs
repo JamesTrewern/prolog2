@@ -1,8 +1,8 @@
 use core::panic;
 use std::{assert_eq, vec};
 
+use crate::bindings::{Substitution, VarReg};
 use crate::heap::{Heap, ProgramHeap, QueryHeap, SymbolDB, EMPTY_LIS};
-use crate::substitution::{Substitution, VarReg};
 
 use super::*;
 

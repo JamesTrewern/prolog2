@@ -187,6 +187,8 @@ pub const BOUND_VARS_DEFAULT_SIZE: usize = 4;
 
 /// Application builder and configuration types.
 pub mod app;
+/// Substitutions, bindings and the registers that hold them.
+pub mod bindings;
 /// Heap memory management: cells, query heaps, and the symbol database.
 pub mod heap;
 /// The clauses a proof learns, and the forms a hypothesis is held in.
@@ -205,8 +207,6 @@ pub mod predicate_modules;
 pub mod program;
 /// Resolution engine: proof search, unification, and term building.
 pub mod resolution;
-/// Substitutions, bindings and the registers that hold them.
-pub mod substitution;
 /// The top set of sub hypotheses: its construction, with a generaliser, and
 /// its reduction to the hypotheses returned.
 mod top_set;

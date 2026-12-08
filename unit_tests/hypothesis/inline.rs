@@ -1,4 +1,4 @@
-use crate::substitution::Substitution;
+use crate::bindings::Substitution;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
     hypothesis::{ClauseH, Hypothesis},

@@ -4,7 +4,7 @@
 use smallvec::SmallVec;
 
 use super::{active_hypothesis::EMPTY, inline, ActiveHypothesis, ClauseH, MetaSubTrait, PackedH};
-use crate::substitution::{ArgRegs, Substitution, VarReg};
+use crate::bindings::{ArgRegs, Substitution, VarReg};
 use crate::{
     heap::Heap,
     program::{Clause, PredicateTable, SymbolArity},

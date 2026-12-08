@@ -6,7 +6,7 @@ use std::{
 };
 
 use super::{Cell, Heap, HeapPoint, SymbolDB};
-use crate::substitution::VarBind;
+use crate::bindings::VarBind;
 
 /// Cells for the loaded program, and the [`SymbolDB`] they are interpreted
 /// against.

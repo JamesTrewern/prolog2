@@ -1,4 +1,4 @@
-use crate::substitution::{Substitution, VarBind::*, VarReg};
+use crate::bindings::{Substitution, VarBind::*, VarReg};
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     resolution::unification::unify,

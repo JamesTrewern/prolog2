@@ -41,7 +41,7 @@ pub use meta_predicates::META_PREDICATES;
 pub use sets::SETS;
 pub use strings::STRINGS;
 
-use crate::substitution::{
+use crate::bindings::{
     BoundVars,
     VarBind::{self, Addr},
 };

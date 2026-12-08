@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use super::{utils::*, PredReturn, PredicateModule};
-use crate::substitution::VarBind::Addr;
+use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Cell, Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,

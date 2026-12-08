@@ -1,6 +1,6 @@
 use super::*;
+use crate::bindings::{VarBind::VarId, VarReg};
 use crate::heap::{test_prog, QueryHeap};
-use crate::substitution::{VarBind::VarId, VarReg};
 
 #[test]
 fn invented_predicates_are_compared_through_aliases() {

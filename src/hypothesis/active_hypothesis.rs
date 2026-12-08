@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use super::{Constraints, Hypothesis, MetaSub, MetaSubTrait};
-use crate::substitution::{ArgRegs, VarBind::*, VarReg};
+use crate::bindings::{ArgRegs, VarBind::*, VarReg};
 use crate::{
     heap::Heap,
     program::{Clause, PredicateTable},

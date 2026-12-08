@@ -7,7 +7,6 @@
 //!   registers and the `BoundVars` to undo on backtracking.
 
 mod argument_registers;
-#[allow(clippy::module_inception)]
 mod substitution;
 mod variable_register;
 

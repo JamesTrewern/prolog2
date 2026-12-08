@@ -15,7 +15,7 @@ use std::{
 
 use lazy_static::lazy_static;
 
-use crate::substitution::{
+use crate::bindings::{
     VarBind::{Addr, VarId},
     VarReg,
 };

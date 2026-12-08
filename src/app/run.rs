@@ -6,7 +6,7 @@ use console::Term;
 use rustyline::error::ReadlineError;
 
 use super::{app::App, config::ResolutionConfig};
-use crate::substitution::VarBind::*;
+use crate::bindings::VarBind::*;
 use crate::{
     heap::{Heap, QueryHeap},
     parallel_generalise::ParallelGeneraliser,

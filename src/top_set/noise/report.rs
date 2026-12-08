@@ -37,7 +37,7 @@ use rayon::prelude::*;
 use smallvec::SmallVec;
 
 use super::tolerance::{covered_by, NoisyPositive, Profiled};
-use crate::substitution::Substitution;
+use crate::bindings::Substitution;
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
     hypothesis::{Hypothesis, OwnedPackedH},

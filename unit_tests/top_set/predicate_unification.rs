@@ -1,4 +1,4 @@
-use crate::substitution::{
+use crate::bindings::{
     ArgRegs, Substitution,
     VarBind::{self, *},
     VarReg,
