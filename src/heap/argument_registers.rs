@@ -6,7 +6,7 @@ use multiversion::multiversion;
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ArgRegs {
     /// Inline, and the only variant any clause in practice needs: every
-    /// clause measured has `max_arg_id < 8`.
+    /// clause measured has `max_arg < 8`.
     A8([VarReg; ARG_REGS_DEFAULT_SIZE]),
     /// Boxed fallback at the maximum width, so the enum stays 72 bytes.
     A64(Box<[VarReg; 64]>),
@@ -14,8 +14,8 @@ pub enum ArgRegs {
 
 impl ArgRegs {
     /// Given the highest argument id, return new arg regs of appropriate size
-    pub fn new_from_max_arg(max_arg_id: usize) -> Self {
-        if max_arg_id < ARG_REGS_DEFAULT_SIZE {
+    pub fn new_from_max_arg(max_arg: usize) -> Self {
+        if max_arg < ARG_REGS_DEFAULT_SIZE {
             Self::new_8()
         } else {
             Self::new_64()

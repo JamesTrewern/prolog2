@@ -72,7 +72,7 @@ impl<'a> QueryHeap<'a> {
             prog,
             prog_cells: prog.cells(),
             root,
-            var_regs: vec![VarReg::UNBOUND; prog.max_arg()],
+            var_regs: Vec::new(),
             var_names: VarNames::new(),
             root_var_names: None,
         }
@@ -90,7 +90,7 @@ impl<'a> QueryHeap<'a> {
             prog,
             prog_cells: &[],
             root: None,
-            var_regs: vec![VarReg::UNBOUND; prog.max_arg()],
+            var_regs: Vec::new(),
             var_names: VarNames::new(),
             root_var_names: None,
         }
@@ -170,10 +170,7 @@ impl<'a> QueryHeap<'a> {
                 var_regs: if inherit {
                     self.var_regs.clone()
                 } else {
-                    // Not empty, unlike the cells: a branch proves goals
-                    // against clause templates, so it needs the argument
-                    // window even though it inherits no variables.
-                    vec![VarReg::UNBOUND; self.prog.max_arg()]
+                    Vec::new()
                 },
                 var_names: VarNames::new(),
                 root_var_names: inherit.then_some(&self.var_names),
@@ -230,14 +227,6 @@ impl<'a> QueryHeap<'a> {
         self.var_regs.truncate(var_regs_len);
     }
 
-    /// The argument registers reserved at the front of [`Self::var_regs`].
-    ///
-    /// Sized from the program, so it covers the widest clause that can be
-    /// resolved against. Variables created during a proof land above it.
-    pub(crate) fn _arg_window(&self) -> usize {
-        self.prog.max_arg()
-    }
-
     /// Create new variable register and return ID without creating cell
     pub fn new_var(&mut self, value: VarReg) -> usize {
         let var_id = self.var_regs.len();
@@ -282,9 +271,9 @@ impl Heap for QueryHeap<'_> {
     /// program, so its parsed name comes from there. One in query space was
     /// built during a proof and has no parsed name; printing falls back to a
     /// positional one.
-    fn arg_name(&self, addr: usize) -> Option<Arc<str>> {
+    fn arg_symbol(&self, addr: usize) -> Option<Arc<str>> {
         (addr < self.prog_cells.len())
-            .then(|| self.prog.arg_name(addr))
+            .then(|| self.prog.arg_symbol(addr))
             .flatten()
     }
 

@@ -484,7 +484,7 @@ impl<'a> Env<'a> {
                 continue;
             }
 
-            let Some(mut substitution) = unify(heap, head, self.goal, clause.max_arg_id) else {
+            let Some(mut substitution) = unify(heap, head, self.goal, clause.max_arg) else {
                 continue;
             };
 
@@ -514,7 +514,7 @@ impl<'a> Env<'a> {
             let pending_clause = clause.meta_threshold().map(|threshold| {
                 // The clause is recorded as these registers, so each needs a
                 // binding: one the head and body left unbound gets a variable.
-                for arg_id in threshold..clause.max_arg_id {
+                for arg_id in threshold..clause.max_arg {
                     if substitution.get_arg(arg_id).is_none() {
                         let var_id = heap.set_var(None);
                         substitution.set_arg(arg_id, VarId(var_id));
@@ -647,13 +647,13 @@ impl<'a> Env<'a> {
                 eprintln!("[CALL|H{index}] {}", template.to_string(heap));
             }
 
-            let mut substitution = Substitution::new(template.max_arg_id);
+            let mut substitution = Substitution::new(template.max_arg);
             let threshold = template
                 .meta_threshold()
                 .expect("a hypothesis clause instantiates a meta clause");
             // Loaded as recorded: a variable may have been bound since, so
             // readers of these registers dereference.
-            let meta_regs = &mut substitution.arg_regs[threshold..template.max_arg_id];
+            let meta_regs = &mut substitution.arg_regs[threshold..template.max_arg];
             hypothesis.load_sub(index, meta_regs);
 
             let head = template.head();

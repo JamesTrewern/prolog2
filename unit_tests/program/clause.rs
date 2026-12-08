@@ -31,13 +31,13 @@ mod program_symbol_isolation {
 mod meta_var_threshold {
     use crate::{heap::ProgramHeap, parser::_build_clause};
 
-    /// Compile `src` and return `(threshold, max_arg_id)`.
+    /// Compile `src` and return `(threshold, max_arg)`.
     fn compile(src: &str) -> (usize, usize) {
         let mut prog = ProgramHeap::new();
         let clause = _build_clause(&mut prog, src);
         (
             clause.meta_threshold().expect("a meta clause"),
-            clause.max_arg_id,
+            clause.max_arg,
         )
     }
 
@@ -67,7 +67,7 @@ mod meta_var_threshold {
         let clause = _build_clause(&mut prog, "P(X,Y):-Q(X),R(Y),{P,Q,R}.");
         let threshold = clause.meta_threshold().unwrap();
 
-        for arg_id in 0..clause.max_arg_id {
+        for arg_id in 0..clause.max_arg {
             assert_eq!(
                 clause.meta_var(arg_id).unwrap(),
                 arg_id >= threshold,
@@ -79,7 +79,7 @@ mod meta_var_threshold {
     /// An ordinary clause has no metadata at all, so it has no threshold and
     /// `meta_var` refuses rather than answering against a default.
     ///
-    /// The `unwrap_or(max_arg_id)` fallback in `Clause::new` -- a meta clause
+    /// The `unwrap_or(max_arg)` fallback in `Clause::new` -- a meta clause
     /// whose variable set is empty -- is not reachable through the parser,
     /// since `{}` does not parse. It stays as a total definition of the
     /// threshold rather than as behaviour under test here.

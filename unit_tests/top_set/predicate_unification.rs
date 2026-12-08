@@ -56,7 +56,7 @@ fn instantiate_meta_rule(
         .collect();
 
     (
-        Clause::new(new_clause_literals, None, meta.max_arg_id),
+        Clause::new(new_clause_literals, None, meta.max_arg),
         sub.arg_regs,
     )
 }

@@ -24,19 +24,12 @@ fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String
     let clauses: ClauseH = parsed
         .iter()
         .map(|clause| {
-            let mut substitution = Substitution::new(clause.max_arg_id);
+            let mut substitution = Substitution::new(clause.max_arg);
             let literals = clause
                 .iter()
-                .map(|&literal| {
-                    build(
-                        &mut heap,
-                        &mut substitution,
-                        Some(clause.max_arg_id),
-                        literal,
-                    )
-                })
+                .map(|&literal| build(&mut heap, &mut substitution, Some(clause.max_arg), literal))
                 .collect();
-            Clause::new(literals, None, clause.max_arg_id)
+            Clause::new(literals, None, clause.max_arg)
         })
         .collect();
     clauses

@@ -4,10 +4,10 @@
 //! IDs rather than strings; this module provides the mapping in both
 //! directions.
 //!
-//! Variable names are *not* here. A variable is identified by a register id
-//! that means nothing outside the heap that created it, so each heap keeps
-//! its own names -- see [`QueryHeap`](super::QueryHeap) for query variables
-//! and [`ProgramHeap`](super::ProgramHeap) for clause `Arg`s.
+//! Clause `Arg`s are named here too, by the program address of the cell.
+//! Query variable names are *not* here: a variable is identified by a
+//! register id that means nothing outside the heap that created it, so each
+//! [`QueryHeap`](super::QueryHeap) keeps its own.
 //!
 //! A [`SymbolDB`] is owned by a [`ProgramHeap`](super::ProgramHeap) rather
 //! than living in a global static, so two engines in one process keep
@@ -79,6 +79,10 @@ pub struct SymbolDB {
     /// Invented ids start at the number of interned constants, so no
     /// constant may be interned after the first invention.
     next_inv: AtomicUsize,
+    /// Source names of clause variables, keyed by the address of the `Arg`
+    /// cell: `Arg` ids are clause-local, so only the cell's position
+    /// identifies a variable within the program.
+    arg_symbols: RwLock<HashMap<usize, Arc<str>>>,
 }
 
 impl Default for SymbolDB {
@@ -103,6 +107,7 @@ impl SymbolDB {
             consts: RwLock::new(Consts { symbols, indexes }),
             strings: RwLock::new(Vec::new()),
             next_inv: AtomicUsize::new(0),
+            arg_symbols: RwLock::new(HashMap::new()),
         }
     }
 
@@ -154,6 +159,19 @@ impl SymbolDB {
             Some(symbol) => symbol.clone(),
             None => format!("{INVENTED_PREFIX}{}", id - symbols.len()).into(),
         }
+    }
+
+    /// The source name of the `Arg` cell at program address `addr`.
+    pub fn arg_symbol(&self, addr: usize) -> Option<Arc<str>> {
+        self.arg_symbols.read().unwrap().get(&addr).cloned()
+    }
+
+    /// Record the source name of the `Arg` cell at program address `addr`.
+    pub fn set_arg_symbol(&self, addr: usize, symbol: impl Into<Arc<str>>) {
+        self.arg_symbols
+            .write()
+            .unwrap()
+            .insert(addr, symbol.into());
     }
 
     pub fn get_string(&self, index: usize) -> Arc<str> {

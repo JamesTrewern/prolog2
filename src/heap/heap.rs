@@ -106,9 +106,9 @@ pub trait Heap:
     ///
     /// `Arg` ids are clause-local, so a name belongs to an address rather
     /// than to an id: the same id in two clauses is two different variables.
-    /// Only the program heap records these, from parsing; an `Arg` in query
+    /// Only the program's symbol table records these, from parsing; an `Arg` in query
     /// space gets a positional name instead: `A`, `B`, ... `Z`, `A2`.
-    fn arg_name(&self, _addr: usize) -> Option<Arc<str>> {
+    fn arg_symbol(&self, _addr: usize) -> Option<Arc<str>> {
         None
     }
 
@@ -118,19 +118,10 @@ pub trait Heap:
     }
 
     /// Record the source name of the `Arg` cell at `addr`.
-    fn set_arg_name(&mut self, _addr: usize, _symbol: Arc<str>) {}
+    fn set_arg_symbol(&mut self, _addr: usize, _symbol: Arc<str>) {}
 
     /// Record the source name of variable register `var_id`.
     fn set_var_name(&mut self, _var_id: usize, _symbol: Arc<str>) {}
-
-    /// Report that a clause needing `count` argument registers has just been
-    /// compiled into this heap.
-    ///
-    /// Only [`ProgramHeap`](super::ProgramHeap) keeps the figure; a query
-    /// heap has no clause templates of its own, so it ignores this. See
-    /// [`ProgramHeap::max_arg`](super::ProgramHeap::max_arg) for what the
-    /// running maximum is used for.
-    fn observe_arg_count(&mut self, _count: usize) {}
 
     /// Unbind each variable in `bound_vars`.
     fn unbind(&mut self, bound_vars: &[usize]);
@@ -564,7 +555,7 @@ pub trait Heap:
             Comp => self.comp_string(addr, buf),
             Lis => self.list_string(addr, buf),
             ELis => write!(buf, "[]"),
-            Arg => match self.arg_name(*addr) {
+            Arg => match self.arg_symbol(*addr) {
                 Some(symbol) => buf.write_str(&symbol),
                 None => buf.write_str(&arg_name(self[*addr].1)),
             },

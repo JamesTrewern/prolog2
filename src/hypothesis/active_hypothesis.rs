@@ -101,7 +101,7 @@ impl ActiveHypothesis {
             arg_regs,
             clause_idx,
             threshold,
-            template.max_arg_id,
+            template.max_arg,
         ));
     }
 

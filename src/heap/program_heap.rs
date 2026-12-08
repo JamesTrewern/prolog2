@@ -1,7 +1,6 @@
 //! The static program heap: clause cells plus the program's symbol table.
 
 use std::{
-    collections::HashMap,
     ops::{Deref, Index, IndexMut, Range, RangeFrom},
     sync::Arc,
 };
@@ -24,36 +23,14 @@ use super::{Cell, Heap, HeapPoint, SymbolDB, VarBind};
 /// query heap must be able to intern constants with only a shared reference
 /// to the program.
 ///
-/// Variable names are split between the two. Clause `Arg`s live here, named
-/// by cell address at parse time. Query variables are named by their owning
+/// Variable names are split between the two. Clause `Arg`s are named in the
+/// symbol table, by cell address at parse time. Query variables are named by their owning
 /// query heap, because a register id means nothing outside the heap that
 /// issued it -- which is why neither needs a heap identifier to disambiguate
 /// it.
 pub struct ProgramHeap {
     cells: Vec<Cell>,
-    /// Argument registers needed by the widest clause compiled into this
-    /// heap -- the number of distinct variables in it, matching
-    /// [`Clause::max_arg_id`](crate::program::Clause).
-    ///
-    /// This bounds the argument registers any proof over this program can
-    /// touch, so a [`QueryHeap`](super::QueryHeap) sizes its argument window
-    /// from it rather than reserving a fixed maximum.
-    ///
-    /// It only grows when source is compiled. Instantiating a meta clause can
-    /// drop arguments but never add them -- `build_arg` re-pushes `(Arg, id)`
-    /// with the id unchanged, substitutes a bound value, or mints a
-    /// *variable* -- so the clauses the learner installs at run time cannot
-    /// raise it. That is what makes the window safe to fix at query time, and
-    /// what the assertion in [`Self::heap_push`] checks.
-    max_arg: usize,
     symbols: SymbolDB,
-    /// Source names of clause variables, keyed by the address of the `Arg`
-    /// cell.
-    ///
-    /// Keyed by address rather than by `Arg` id because those ids are
-    /// clause-local: `Arg 0` means a different variable in every clause, so
-    /// only the cell's position identifies it within the program.
-    arg_names: HashMap<usize, Arc<str>>,
 }
 
 impl Default for ProgramHeap {
@@ -67,9 +44,7 @@ impl ProgramHeap {
     pub fn new() -> Self {
         ProgramHeap {
             cells: Vec::new(),
-            max_arg: 0,
             symbols: SymbolDB::new(),
-            arg_names: HashMap::new(),
         }
     }
 
@@ -83,11 +58,6 @@ impl ProgramHeap {
 
     pub(crate) fn cells(&self) -> &[Cell] {
         &self.cells
-    }
-
-    /// Argument registers needed by the widest clause in this program.
-    pub fn max_arg(&self) -> usize {
-        self.max_arg
     }
 
     /// Append cells wholesale. Callers relocating addresses must account for
@@ -121,29 +91,17 @@ impl Heap for ProgramHeap {
         &self.symbols
     }
 
-    fn arg_name(&self, addr: usize) -> Option<Arc<str>> {
-        self.arg_names.get(&addr).cloned()
+    fn arg_symbol(&self, addr: usize) -> Option<Arc<str>> {
+        self.symbols.arg_symbol(addr)
     }
 
-    fn set_arg_name(&mut self, addr: usize, symbol: Arc<str>) {
-        self.arg_names.insert(addr, symbol);
+    fn set_arg_symbol(&mut self, addr: usize, symbol: Arc<str>) {
+        self.symbols.set_arg_symbol(addr, symbol);
     }
 
     fn heap_push(&mut self, cell: Cell) -> usize {
-        debug_assert!(
-            cell.0 != crate::heap::Tag::Arg || cell.1 < self.max_arg,
-            "Arg {} pushed into program space but the program's widest clause needs only \
-             {} argument registers. A query heap's argument window is sized from that \
-             figure, so raising it here would leave live heaps undersized.",
-            cell.1,
-            self.max_arg,
-        );
         self.cells.push(cell);
         self.cells.len() - 1
-    }
-
-    fn observe_arg_count(&mut self, count: usize) {
-        self.max_arg = self.max_arg.max(count);
     }
 
     fn heap_len(&self) -> usize {
