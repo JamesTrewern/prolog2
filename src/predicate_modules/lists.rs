@@ -5,7 +5,7 @@
 //!   `(Lis, ptr) → head | (Lis, ptr) → head | … | (ELis, 0)`
 //! Partial lists like `[a | T]` have a `Ref` cell as the tail.
 
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use std::sync::Arc;
 
 use super::{maths::Number, utils::*, PredReturn, PredicateModule};
@@ -13,8 +13,6 @@ use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     hypothesis::ActiveHypothesis,
-    program::PredicateTable,
-    ResolutionConfig,
 };
 
 // ── Predicates ────────────────────────────────────────────────────────────────
@@ -26,14 +24,7 @@ use crate::{
 /// - `length(+List, +N)` — check that the list has exactly N elements.
 ///
 /// Fails for partial or improper lists.
-pub fn length(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn length(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     let len_arg = resolve_to_cell(heap, goal_arg(heap, goal, 1));
 
     let len = match resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0)) {
@@ -68,10 +59,9 @@ pub fn sort(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let (Var, var_id) = resolve_to_cell(heap, goal_arg(heap, goal, 1)) else {
         return false.into();
     };

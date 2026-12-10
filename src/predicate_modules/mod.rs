@@ -41,7 +41,7 @@ pub use meta_predicates::META_PREDICATES;
 pub use sets::SETS;
 pub use strings::STRINGS;
 
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use crate::bindings::{
     BoundVars,
     VarBind::{self, Addr},
@@ -49,8 +49,6 @@ use crate::bindings::{
 use crate::{
     heap::{Heap, QueryHeap},
     hypothesis::ActiveHypothesis,
-    program::PredicateTable,
-    ResolutionConfig,
 };
 use smallvec::SmallVec;
 
@@ -136,14 +134,8 @@ impl PredReturn {
 /// - `usize` — heap address of the goal term being resolved
 /// - `&PredicateTable` — the program's predicate table
 /// - `ResolutionConfig` — engine configuration
-pub type PredicateFunction = for<'a> fn(
-    &mut QueryHeap<'a>,
-    &ActiveHypothesis,
-    usize,
-    &PredicateTable,
-    &SymbolDB,
-    ResolutionConfig,
-) -> PredReturn;
+pub type PredicateFunction =
+    for<'a> fn(&mut QueryHeap<'a>, &ActiveHypothesis, usize, AppState) -> PredReturn;
 
 /// A predicate module: a tuple of predicate function entries and built-in Prolog source code.
 ///
@@ -168,7 +160,7 @@ pub type PredicateFunction = for<'a> fn(
 /// use prolog2::predicate_modules::{PredicateModule, PredReturn};
 ///
 /// static MY_MODULE: PredicateModule = (
-/// &[("always_true", 0, |_heap, _hyp, _goal, _pt, _symbols, _cfg| PredReturn::True)],
+/// &[("always_true", 0, |_heap, _hyp, _goal, _state| PredReturn::True)],
 /// &["always_false:-not(always_true)."]
 /// );
 /// ```

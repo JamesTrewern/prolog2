@@ -3,7 +3,7 @@
 //! Each [`Env`] represents a single goal on the proof stack. The [`Strategy`]
 //! enum separates clause-based resolution from predicate function evaluation,
 //! keeping the two execution paths explicit at the type level.
-use crate::app::SymbolDB;
+use crate::app::{AppState, SymbolDB};
 use smallvec::SmallVec;
 
 use crate::bindings::{
@@ -335,10 +335,13 @@ impl<'a> Env<'a> {
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
-        predicate_table: &'a PredicateTable,
-        symbols: &SymbolDB,
-        config: ResolutionConfig,
+        state: AppState<'a>,
     ) -> Option<Vec<Env<'a>>> {
+        let AppState {
+            predicate_table,
+            symbols,
+            config,
+        } = state;
         if self.depth > config.max_depth {
             if config.debug {
                 eprintln!(
@@ -351,9 +354,7 @@ impl<'a> Env<'a> {
         }
 
         match &self.strategy {
-            Strategy::PredFn { .. } => {
-                self.try_pred_fn(heap, hypothesis, predicate_table, symbols, config)
-            }
+            Strategy::PredFn { .. } => self.try_pred_fn(heap, hypothesis, state),
             Strategy::Clause { .. } => self.try_clause(
                 heap,
                 hypothesis,
@@ -373,10 +374,11 @@ impl<'a> Env<'a> {
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
-        predicate_table: &PredicateTable,
-        symbols: &SymbolDB,
-        config: ResolutionConfig,
+        state: AppState,
     ) -> Option<Vec<Env<'a>>> {
+        let AppState {
+            symbols, config, ..
+        } = state;
         let Strategy::PredFn {
             function,
             alternatives,
@@ -389,14 +391,7 @@ impl<'a> Env<'a> {
         // First call: invoke the predicate function.
         if !*called {
             *called = true;
-            match function(
-                heap,
-                hypothesis.learned(),
-                self.goal,
-                predicate_table,
-                symbols,
-                config,
-            ) {
+            match function(heap, hypothesis.learned(), self.goal, state) {
                 PredReturn::True => return Some(Vec::new()),
                 PredReturn::False => {
                     if config.debug {

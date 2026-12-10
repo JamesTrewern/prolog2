@@ -7,6 +7,7 @@
 //! What follows works on the profiles: [`specialise`] splits them by how
 //! many negatives they entail.
 
+use crate::app::AppState;
 use std::{
     fmt::Debug,
     hash::Hash,
@@ -91,7 +92,7 @@ impl<B: BitFlag> HProfile<B> {
 
         let n_literals: usize = meta_subs
             .iter()
-            .map(|meta_sub| meta_sub.template(ctx.predicate_table).body().len())
+            .map(|meta_sub| meta_sub.template(ctx.state.predicate_table).body().len())
             .sum();
         Self {
             h,
@@ -117,12 +118,15 @@ fn test_config(config: ResolutionConfig) -> ResolutionConfig {
 /// `goals` are addresses of goals compiled onto the program heap by
 /// [`compile_examples`](super::pipeline::compile_examples).
 fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) -> B {
-    let config = test_config(ctx.config);
+    let state = AppState {
+        config: test_config(ctx.state.config),
+        ..ctx.state
+    };
     let mut coverage = B::empty();
     for (i, &goal) in goals.iter().enumerate() {
         let mut query_heap = QueryHeap::new(ctx.heap, None);
         let mut proof = Proof::with_hypothesis(&query_heap, &[goal], meta_subs);
-        if proof.prove(&mut query_heap, ctx.predicate_table, ctx.symbols, config) {
+        if proof.prove(&mut query_heap, state) {
             coverage.set(i);
         }
     }

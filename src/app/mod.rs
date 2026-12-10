@@ -3,11 +3,13 @@
 // `app::app` keeps `App` in a file of its own name.
 #[allow(clippy::module_inception)]
 mod app;
+mod app_state;
 mod config;
 mod run;
 mod symbol_db;
 
 pub use app::App;
+pub use app_state::AppState;
 pub use config::{
     BodyPred, Config, ExampleSource, Examples, ParallelConfig, ResolutionConfig, TryIntoBodyPred,
 };

@@ -12,7 +12,7 @@
 //!    groups covering the positives. The best hypotheses of those groups
 //!    are returned.
 
-use crate::app::SymbolDB;
+use crate::app::{AppState, SymbolDB};
 use std::{
     fmt::Display,
     thread::{self, Scope},
@@ -27,8 +27,6 @@ use crate::{
     app::{Examples, ParallelConfig},
     heap::ProgramHeap,
     parser::{build_clause, tokenise, TokenStream},
-    program::PredicateTable,
-    ResolutionConfig,
 };
 
 /// A search for the sub hypotheses that prove the positive examples.
@@ -52,10 +50,8 @@ pub(crate) trait Generaliser {
     fn start<'scope, 'env>(
         scope: &'scope Scope<'scope, 'env>,
         pos_goals: &'env [usize],
-        predicate_table: &'env PredicateTable,
-        symbols: &'env SymbolDB,
+        state: AppState<'env>,
         heap: &'env ProgramHeap,
-        config: ResolutionConfig,
     ) -> (Self::Msgs, Self::Progress);
 }
 
@@ -66,18 +62,16 @@ pub(crate) trait Generaliser {
 /// hypotheses found.
 pub(crate) fn learn<G: Generaliser>(
     examples: Examples,
-    predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
+    state: AppState,
     prog_heap: &mut ProgramHeap,
-    resolution: ResolutionConfig,
     parallel: ParallelConfig,
 ) -> Option<Vec<String>> {
     assert!(
-        resolution.max_clause <= MAX_PRED_DEFS,
+        state.config.max_clause <= MAX_PRED_DEFS,
         "max_clause is {}, but top set construction supports at most {MAX_PRED_DEFS}: \
          a sub hypothesis of that size could invent more predicates than the dependency \
          graph used to order their definitions can hold",
-        resolution.max_clause,
+        state.config.max_clause,
     );
     println!("=== Top Set Construction ===");
     println!(
@@ -87,23 +81,22 @@ pub(crate) fn learn<G: Generaliser>(
     );
 
     // Compiled once onto program heap so all threads can use heap index to same data
-    let pos_goals = compile_examples(&examples.pos, prog_heap, symbols);
-    let neg_goals = compile_examples(&examples.neg, prog_heap, symbols);
+    let pos_goals = compile_examples(&examples.pos, prog_heap, state.symbols);
+    let neg_goals = compile_examples(&examples.neg, prog_heap, state.symbols);
 
     // The generaliser's threads run in the background while the calling
     // thread merges each hypothesis as it arrives. They are done with the
     // program heap by the end of the scope, when it is next written to.
     let heap: &ProgramHeap = prog_heap;
     let (cells, hypotheses, pdt) = thread::scope(|scope| {
-        let (messages, progress) = G::start(
-            scope,
-            &pos_goals,
-            predicate_table,
-            symbols,
+        let (messages, progress) = G::start(scope, &pos_goals, state, heap);
+        merge_messages(
+            messages,
+            state.predicate_table,
+            state.symbols,
             heap,
-            resolution,
-        );
-        merge_messages(messages, predicate_table, symbols, heap, &progress)
+            &progress,
+        )
     });
     eprintln!();
 
@@ -123,15 +116,7 @@ pub(crate) fn learn<G: Generaliser>(
         hypotheses.len(),
     );
 
-    let ctx = SearchCtx::new(
-        prog_heap,
-        predicate_table,
-        symbols,
-        &hypotheses,
-        &pdt,
-        resolution,
-        parallel,
-    );
+    let ctx = SearchCtx::new(prog_heap, state, &hypotheses, &pdt, parallel);
 
     specialise_and_reduce(&pos_goals, &neg_goals, ctx)
 }

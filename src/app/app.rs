@@ -1,6 +1,6 @@
 //! The [`App`] struct, its builder methods and its loading functions.
 
-use super::SymbolDB;
+use super::{AppState, SymbolDB};
 use std::{fs, path::Path};
 
 use super::config::{
@@ -70,6 +70,11 @@ impl Default for App {
 }
 
 impl App {
+    /// The state a proof over this app reads.
+    pub fn state(&self) -> AppState<'_> {
+        AppState::new(&self.predicate_table, &self.symbols, self.resolution)
+    }
+
     /// Creates a bare engine with no predicates loaded.
     ///
     /// Use [`App::default`] instead if you want the standard built-in modules

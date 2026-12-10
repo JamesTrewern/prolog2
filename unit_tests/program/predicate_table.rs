@@ -1,3 +1,4 @@
+use crate::app::AppState;
 use crate::app::SymbolDB;
 use crate::test_helpers::test_symbols;
 use std::collections::HashMap;
@@ -7,16 +8,13 @@ use crate::{
     heap::{test_prog, ProgramHeap, QueryHeap},
     hypothesis::ActiveHypothesis,
     predicate_modules::PredReturn,
-    ResolutionConfig,
 };
 
 fn pred_fn_placeholder(
     _heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     _goal: usize,
-    _predicate_table: &PredicateTable,
-    _symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    _state: AppState,
 ) -> PredReturn {
     PredReturn::True
 }

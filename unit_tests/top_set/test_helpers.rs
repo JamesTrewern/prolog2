@@ -2,7 +2,7 @@
 
 /// A small program with sub hypotheses of one meta rule.
 pub(super) mod fixture {
-    use crate::app::SymbolDB;
+    use crate::app::{AppState, SymbolDB};
     use crate::bindings::VarReg;
     use crate::{
         heap::{Heap, ProgramHeap, Tag::Con},
@@ -98,11 +98,9 @@ pub(super) mod fixture {
         pub(in crate::top_set) fn ctx(&self, parallel: ParallelConfig) -> SearchCtx<'_> {
             SearchCtx::new(
                 &self.prog_heap,
-                &self.predicate_table,
-                &self.symbols,
+                AppState::new(&self.predicate_table, &self.symbols, config()),
                 &self.hypotheses,
                 &self.pdt,
-                config(),
                 parallel,
             )
         }

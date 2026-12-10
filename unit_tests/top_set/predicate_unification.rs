@@ -1,3 +1,4 @@
+use crate::app::AppState;
 use crate::app::SymbolDB;
 use crate::bindings::{
     ArgRegs, Substitution,
@@ -742,7 +743,10 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
         assert_eq!(meta_subs.len(), clauses);
         for (goal, expected) in [p_a_b, p_b_a].into_iter().zip(proves) {
             let mut proof = Proof::with_hypothesis(&heap, &[goal], meta_subs.as_slice());
-            assert_eq!(proof.prove(&mut heap, &table, symbols, config), expected);
+            assert_eq!(
+                proof.prove(&mut heap, AppState::new(&table, symbols, config)),
+                expected
+            );
             proof.undo_all(&mut heap);
         }
     }

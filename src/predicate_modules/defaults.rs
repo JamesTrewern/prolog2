@@ -1,11 +1,10 @@
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,
-    program::{PredicateTable, MAX_ARG},
+    program::MAX_ARG,
     resolution::unify,
-    ResolutionConfig,
 };
 
 use super::{utils::*, PredReturn, PredicateModule};
@@ -15,14 +14,7 @@ use super::{utils::*, PredReturn, PredicateModule};
 // ---------------------------------------------------------------------------
 
 /// `==/2`: structural equality without unification.
-pub fn equal(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn equal(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     heap.term_equal(goal + 2, goal + 3).into()
 }
 
@@ -31,9 +23,7 @@ pub fn not_equal(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     (!heap.term_equal(goal + 2, goal + 3)).into()
 }
@@ -43,9 +33,7 @@ pub fn not_unify(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     unify(heap, goal + 2, goal + 3, 63).is_none().into()
 }
@@ -59,10 +47,9 @@ pub fn univ(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let ((comp_tag, comp_value), comp_addr) =
         resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
     let ((lis_tag, lis_value), lis_addr) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
@@ -101,25 +88,11 @@ pub fn univ(
 // ---------------------------------------------------------------------------
 
 /// `is_var/1`: succeeds if the argument is an unbound variable.
-pub fn is_var(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn is_var(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Var).into()
 }
 
-pub fn non_var(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn non_var(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     // goal_arg already derefs, so a Ref cell at this point is always unbound.
     (heap[goal_arg(heap, goal, 0)].0 != Var).into()
 }
@@ -129,9 +102,7 @@ pub fn is_const(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Con).into()
 }
@@ -141,23 +112,14 @@ pub fn valid_functor(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     let tag = heap[goal_arg(heap, goal, 0)].0;
     (tag == Con || tag == Var).into()
 }
 
 /// `is_int/1`: succeeds if the argument is an integer.
-pub fn is_int(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn is_int(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Int).into()
 }
 
@@ -166,9 +128,7 @@ pub fn is_float(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Flt).into()
 }
@@ -178,9 +138,7 @@ pub fn is_number(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     matches!(heap[goal_arg(heap, goal, 0)], (Int, _) | (Flt, _)).into()
 }
@@ -190,9 +148,7 @@ pub fn is_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     (heap[goal_arg(heap, goal, 0)].0 == Stri).into()
 }
@@ -202,9 +158,7 @@ pub fn is_atomic(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     (![Comp, Tup, Set, Lis].contains(&resolve_to_cell(heap, goal_arg(heap, goal, 0)).0)).into()
 }
@@ -214,46 +168,23 @@ pub fn is_compound(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Comp).into()
 }
 
 /// `is_tup/1`: succeeds if the argument is a tuple.
-pub fn is_tup(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn is_tup(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Tup).into()
 }
 
 /// `is_set/1`: succeeds if the argument is a set.
-pub fn is_set(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn is_set(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Set).into()
 }
 
 /// `is_list/1`: succeeds if the argument is a proper list (including `[]`).
-pub fn is_list(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn is_list(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     let addr = goal_arg(heap, goal, 0);
     match heap[addr] {
         (ELis, _) => PredReturn::True,

@@ -1,12 +1,10 @@
 //! Proof search via SLD resolution with backtracking and predicate invention.
 
 use super::env::Env;
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use crate::{
     heap::{Heap, QueryHeap},
     hypothesis::{ActiveHypothesis, Hypothesis},
-    program::PredicateTable,
-    ResolutionConfig,
 };
 
 /// The proof search engine.
@@ -49,17 +47,16 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
         }
     }
 
-    /// `predicate_table` is borrowed for the proof's whole life, not just
+    /// `state.predicate_table` is borrowed for the proof's whole life, not just
     /// this call: a goal's [`Choices`](super::choices::Choices) point into
     /// the table's clause arena rather than copying out of it, and those
     /// cursors live on the goal stack until the goal is exhausted.
-    pub fn prove(
-        &mut self,
-        heap: &mut QueryHeap,
-        predicate_table: &'a PredicateTable,
-        symbols: &SymbolDB,
-        config: ResolutionConfig,
-    ) -> bool {
+    pub fn prove(&mut self, heap: &mut QueryHeap, state: AppState<'a>) -> bool {
+        let AppState {
+            predicate_table,
+            symbols,
+            config,
+        } = state;
         loop {
             // Handle restart after previous success
             if self.pointer == self.stack.len() {
@@ -110,13 +107,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                         );
                     }
                 }
-                match self.stack[self.pointer].try_choices(
-                    heap,
-                    &mut self.hypothesis,
-                    predicate_table,
-                    symbols,
-                    config,
-                ) {
+                match self.stack[self.pointer].try_choices(heap, &mut self.hypothesis, state) {
                     Some(new_goals) => {
                         self.pointer += 1;
                         self.stack.splice(self.pointer..self.pointer, new_goals);

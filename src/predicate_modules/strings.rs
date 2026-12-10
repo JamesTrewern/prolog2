@@ -10,7 +10,7 @@
 //! predicate (e.g. `atom_concat` always produces a constant, `string_concat`
 //! always produces a string).
 
-use crate::app::SymbolDB;
+use crate::app::{AppState, SymbolDB};
 use std::sync::Arc;
 
 use super::{utils::*, PredReturn, PredicateModule};
@@ -18,8 +18,6 @@ use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Cell, Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,
-    program::PredicateTable,
-    ResolutionConfig,
 };
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -57,10 +55,9 @@ pub fn atom_string_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let (con_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
     let (stri_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
     match (con_cell, stri_cell) {
@@ -89,10 +86,9 @@ pub fn atom_number_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let const_a = goal_arg(heap, goal, 0);
     let num_a = goal_arg(heap, goal, 1);
     match (heap[const_a], heap[num_a]) {
@@ -136,10 +132,9 @@ pub fn number_string_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let num_a = goal_arg(heap, goal, 0);
     let str_a = goal_arg(heap, goal, 1);
     match (heap[num_a], heap[str_a]) {
@@ -180,10 +175,9 @@ pub fn term_string_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let term_a = goal_arg(heap, goal, 0);
     let str_a = goal_arg(heap, goal, 1);
     let (Var, var_id) = heap[str_a] else {
@@ -206,10 +200,9 @@ pub fn char_code_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let char_a = goal_arg(heap, goal, 0);
     let code_a = goal_arg(heap, goal, 1);
 
@@ -257,10 +250,9 @@ pub fn atom_length_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     length_impl(heap, goal, |cell| matches!(cell, (Con, _)), symbols)
 }
 
@@ -269,10 +261,9 @@ pub fn string_length_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     length_impl(heap, goal, |cell| matches!(cell, (Stri, _)), symbols)
 }
 
@@ -360,10 +351,9 @@ pub fn atom_concat_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     concat_impl(heap, goal, push_const, symbols)
 }
 
@@ -372,10 +362,9 @@ pub fn string_concat_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     concat_impl(
         heap,
         goal,
@@ -447,10 +436,9 @@ pub fn upcase_atom_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     upcase_impl(heap, goal, false, symbols)
 }
 
@@ -459,10 +447,9 @@ pub fn downcase_atom_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     downcase_impl(heap, goal, false, symbols)
 }
 
@@ -471,10 +458,9 @@ pub fn upcase_string_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     upcase_impl(heap, goal, true, symbols)
 }
 
@@ -483,10 +469,9 @@ pub fn downcase_string_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     downcase_impl(heap, goal, true, symbols)
 }
 
@@ -570,10 +555,9 @@ pub fn atom_chars_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     chars_impl(heap, goal, push_const, symbols)
 }
 
@@ -582,10 +566,9 @@ pub fn string_chars_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     chars_impl(
         heap,
         goal,
@@ -664,10 +647,9 @@ pub fn atom_codes_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     codes_impl(heap, goal, push_const, symbols)
 }
 
@@ -676,10 +658,9 @@ pub fn string_codes_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    symbols: &SymbolDB,
-    _: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     codes_impl(
         heap,
         goal,

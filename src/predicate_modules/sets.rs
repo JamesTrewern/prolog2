@@ -10,14 +10,12 @@
 //! `PredReturn::Choices` to create backtrackable alternatives.
 
 use super::{utils::*, PredReturn, PredicateModule};
-use crate::app::SymbolDB;
+use crate::app::{AppState, SymbolDB};
 use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag},
     hypothesis::ActiveHypothesis,
     predicate_modules::maths::Number,
-    program::PredicateTable,
-    ResolutionConfig,
 };
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -114,9 +112,7 @@ pub fn set_member_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    _: &SymbolDB,
-    _config: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     let elem = goal_arg(heap, goal, 0);
     let Some(elements) = read_set(heap, goal_arg(heap, goal, 1)) else {
@@ -150,10 +146,9 @@ pub fn subset_sized(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let size_arg = resolve_to_cell(heap, goal_arg(heap, goal, 2));
     let Ok(Number::Int(size)) = Number::try_from(size_arg) else {
         return PredReturn::False;
@@ -211,10 +206,9 @@ pub fn set_union_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some((first, second)) = read_two_sets(heap, goal) else {
         return PredReturn::False;
     };
@@ -229,10 +223,9 @@ pub fn set_intersection_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some((first, second)) = read_two_sets(heap, goal) else {
         return PredReturn::False;
     };
@@ -249,10 +242,9 @@ pub fn set_difference_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some((first, second)) = read_two_sets(heap, goal) else {
         return PredReturn::False;
     };
@@ -269,10 +261,9 @@ pub fn set_symdiff_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some((first, second)) = read_two_sets(heap, goal) else {
         return PredReturn::False;
     };
@@ -295,9 +286,7 @@ pub fn set_size_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    _: &SymbolDB,
-    _config: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     let Some(elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
         return PredReturn::False;
@@ -311,10 +300,9 @@ pub fn set_add_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some(mut elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
         return PredReturn::False;
     };
@@ -333,10 +321,9 @@ pub fn set_del_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some(elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
         return PredReturn::False;
     };
@@ -353,10 +340,9 @@ pub fn set_to_list_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some(elements) = read_set(heap, goal_arg(heap, goal, 0)) else {
         return PredReturn::False;
     };
@@ -371,10 +357,9 @@ pub fn list_to_set_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    _config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let symbols = state.symbols;
     let Some(elements) = read_list_addrs(heap, goal_arg(heap, goal, 0)) else {
         return PredReturn::False;
     };

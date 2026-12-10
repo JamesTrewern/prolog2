@@ -1,11 +1,9 @@
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use crate::{
     heap::{Heap, QueryHeap},
     hypothesis::ActiveHypothesis,
     predicate_modules::utils::{goal_arg, resolve_to_cell_and_addr},
-    program::PredicateTable,
     resolution::Proof,
-    ResolutionConfig,
 };
 
 use super::{PredReturn, PredicateModule};
@@ -15,10 +13,13 @@ pub fn not(
     heap: &mut QueryHeap,
     hypothesis: &ActiveHypothesis,
     goal: usize,
-    predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    config: ResolutionConfig,
+    state: AppState,
 ) -> PredReturn {
+    let AppState {
+        predicate_table: _,
+        symbols,
+        config,
+    } = state;
     //Extract inner negated goal
     let (_, inner_goal) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
 
@@ -44,7 +45,7 @@ pub fn not(
     // Try to prove the inner goal with the current hypothesis
     // If it succeeds, not/1 fails (the hypothesis entails something it shouldn't)
     // If it fails, not/1 succeeds (the hypothesis correctly doesn't entail this)
-    let proved = inner_proof.prove(heap, predicate_table, symbols, config);
+    let proved = inner_proof.prove(heap, state);
 
     // Restore the shared heap to its pre-call state.
     inner_proof.undo_all(heap);
@@ -74,9 +75,7 @@ pub fn findall(
     _heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     _goal: usize,
-    _predicate_table: &PredicateTable,
-    _: &SymbolDB,
-    _config: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     todo!()
 }

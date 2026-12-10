@@ -95,12 +95,7 @@ mod learning_switch_tests {
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut learning = Proof::new(&heap, &[goal]);
         assert!(
-            learning.prove(
-                &mut heap,
-                &app.predicate_table,
-                &app.symbols,
-                app.resolution
-            ),
+            learning.prove(&mut heap, app.state()),
             "t(a) should be provable by inventing t(X):-q(X)"
         );
         assert_eq!(
@@ -114,12 +109,7 @@ mod learning_switch_tests {
         let empty = ActiveHypothesis::default();
         let mut testing = Proof::with_hypothesis(&heap, &[goal], &empty);
         assert!(
-            !testing.prove(
-                &mut heap,
-                &app.predicate_table,
-                &app.symbols,
-                app.resolution
-            ),
+            !testing.prove(&mut heap, app.state()),
             "with learning off there is no clause for t/1, so the goal must fail -- \
              this is what the six test-proof call sites rely on"
         );
@@ -175,12 +165,7 @@ mod hypothesis_resolution_tests {
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut proof = Proof::new(&heap, &goals);
 
-        assert!(proof.prove(
-            &mut heap,
-            &app.predicate_table,
-            &app.symbols,
-            app.resolution
-        ));
+        assert!(proof.prove(&mut heap, app.state()));
         assert_eq!(proof.hypothesis.len(), 1);
     }
 
@@ -194,12 +179,7 @@ mod hypothesis_resolution_tests {
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut proof = Proof::new(&heap, &goals);
 
-        assert!(!proof.prove(
-            &mut heap,
-            &app.predicate_table,
-            &app.symbols,
-            app.resolution
-        ));
+        assert!(!proof.prove(&mut heap, app.state()));
     }
 
     #[test]
@@ -213,12 +193,7 @@ mod hypothesis_resolution_tests {
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut proof = Proof::new(&heap, &goals);
 
-        assert!(proof.prove(
-            &mut heap,
-            &app.predicate_table,
-            &app.symbols,
-            app.resolution
-        ));
+        assert!(proof.prove(&mut heap, app.state()));
         assert_eq!(proof.hypothesis.len(), 2);
     }
 
@@ -234,25 +209,12 @@ mod hypothesis_resolution_tests {
 
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut learning = Proof::new(&heap, &[learn]);
-        assert!(learning.prove(
-            &mut heap,
-            &app.predicate_table,
-            &app.symbols,
-            app.resolution
-        ));
+        assert!(learning.prove(&mut heap, app.state()));
         let hypothesis = learning.hypothesis.clone();
 
         for (goal, expected) in cases {
             let mut proof = Proof::with_hypothesis(&heap, &[goal], &hypothesis);
-            assert_eq!(
-                proof.prove(
-                    &mut heap,
-                    &app.predicate_table,
-                    &app.symbols,
-                    app.resolution
-                ),
-                expected
-            );
+            assert_eq!(proof.prove(&mut heap, app.state()), expected);
             assert_eq!(
                 proof.hypothesis.len(),
                 1,
@@ -269,12 +231,7 @@ mod hypothesis_resolution_tests {
 
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut proof = Proof::new(&heap, &[learn]);
-        assert!(proof.prove(
-            &mut heap,
-            &app.predicate_table,
-            &app.symbols,
-            app.resolution
-        ));
+        assert!(proof.prove(&mut heap, app.state()));
 
         let before = (heap.cells.clone(), heap.var_regs.clone());
         let printed = proof
@@ -301,12 +258,7 @@ mod hypothesis_resolution_tests {
 
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut learning = Proof::new(&heap, &[learn]);
-        assert!(learning.prove(
-            &mut heap,
-            &app.predicate_table,
-            &app.symbols,
-            app.resolution
-        ));
+        assert!(learning.prove(&mut heap, app.state()));
 
         let mut packed = PackedMetaSubGroups::default();
         packed.push(learning.hypothesis.meta_subs.iter());
@@ -316,27 +268,14 @@ mod hypothesis_resolution_tests {
 
         for (goal, expected) in cases {
             let mut proof = Proof::with_hypothesis(&heap, &[goal], meta_subs.as_slice());
-            assert_eq!(
-                proof.prove(
-                    &mut heap,
-                    &app.predicate_table,
-                    &app.symbols,
-                    app.resolution
-                ),
-                expected
-            );
+            assert_eq!(proof.prove(&mut heap, app.state()), expected);
             proof.undo_all(&mut heap);
         }
 
         // Without them the goal has nothing to resolve against.
         let none: &PackedH<'_> = &[];
         let mut bare = Proof::with_hypothesis(&heap, &[cases[0].0], none);
-        assert!(!bare.prove(
-            &mut heap,
-            &app.predicate_table,
-            &app.symbols,
-            app.resolution
-        ));
+        assert!(!bare.prove(&mut heap, app.state()));
     }
 }
 
@@ -360,18 +299,11 @@ mod unbound_meta_constant_tests {
 
         let mut heap = QueryHeap::new(&app.prog_heap, None);
         let mut proof = Proof::new(&heap, &[goal]);
-        proof
-            .prove(
-                &mut heap,
-                &app.predicate_table,
-                &app.symbols,
-                app.resolution,
-            )
-            .then(|| {
-                proof
-                    .hypothesis
-                    .to_string(&mut heap, &app.predicate_table, &app.symbols)
-            })
+        proof.prove(&mut heap, app.state()).then(|| {
+            proof
+                .hypothesis
+                .to_string(&mut heap, &app.predicate_table, &app.symbols)
+        })
     }
 
     #[test]

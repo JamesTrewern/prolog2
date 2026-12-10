@@ -1,18 +1,17 @@
 //! Running an [`App`]: queries, the interactive loop and parallel learning.
 
-use super::SymbolDB;
+use super::AppState;
 use std::{process::ExitCode, sync::Arc};
 
 use console::Term;
 use rustyline::error::ReadlineError;
 
-use super::{app::App, config::ResolutionConfig};
+use super::app::App;
 use crate::bindings::VarBind::*;
 use crate::{
     heap::{Heap, QueryHeap},
     parallel_generalise::ParallelGeneraliser,
     parser::{build_clause, tokenise, TokenStream},
-    program::PredicateTable,
     resolution::Proof,
     top_set::learn,
     Error, Result,
@@ -103,9 +102,7 @@ impl App {
             heap: query_heap,
             proof,
             vars,
-            predicate_table: &self.predicate_table,
-            symbols: &self.symbols,
-            config: self.resolution,
+            state: self.state(),
         })
     }
 
@@ -172,10 +169,8 @@ impl App {
         };
         learn::<ParallelGeneraliser>(
             examples,
-            &self.predicate_table,
-            &self.symbols,
+            AppState::new(&self.predicate_table, &self.symbols, self.resolution),
             &mut self.prog_heap,
-            self.resolution,
             self.parallel.unwrap_or_default(),
         )
     }
@@ -269,9 +264,7 @@ pub struct QuerySession<'a> {
     heap: QueryHeap<'a>,
     proof: Proof<'a>,
     vars: Vec<(Arc<str>, usize)>, // (variable_name, heap_address)
-    predicate_table: &'a PredicateTable,
-    symbols: &'a SymbolDB,
-    config: ResolutionConfig,
+    state: AppState<'a>,
 }
 
 /// A single solution returned by [`QuerySession`].
@@ -289,12 +282,7 @@ impl<'a> Iterator for QuerySession<'a> {
     type Item = Solution;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.proof.prove(
-            &mut self.heap,
-            self.predicate_table,
-            self.symbols,
-            self.config,
-        ) {
+        if self.proof.prove(&mut self.heap, self.state) {
             let bindings = self
                 .vars
                 .iter()
@@ -303,7 +291,7 @@ impl<'a> Iterator for QuerySession<'a> {
                         name.clone(),
                         match self.heap.var_deref(*var_id) {
                             VarId(var_id) => self.heap.var_string(var_id),
-                            Addr(addr) => self.heap.term_string(addr, self.symbols),
+                            Addr(addr) => self.heap.term_string(addr, self.state.symbols),
                         },
                     )
                 })
@@ -311,8 +299,8 @@ impl<'a> Iterator for QuerySession<'a> {
             let hypothesis = if !self.proof.hypothesis.is_empty() {
                 let clause_strings = self.proof.hypothesis.clause_strings(
                     &mut self.heap,
-                    self.predicate_table,
-                    self.symbols,
+                    self.state.predicate_table,
+                    self.state.symbols,
                 );
                 crate::normalise_hypothesis(&clause_strings).join("\n") + "\n"
             } else {

@@ -40,7 +40,7 @@ mod search;
 #[path = "../../unit_tests/top_set/test_helpers.rs"]
 mod test_helpers;
 
-use crate::app::SymbolDB;
+use crate::app::{AppState, SymbolDB};
 use coverage::{build_profiles, specialise, ExampleSet, HProfile};
 use noise::within_tolerance;
 
@@ -54,7 +54,7 @@ use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
     hypothesis::{Hypothesis, OwnedPackedH, PackedH, PackedMetaSubGroups},
     program::{PredicateTable, SymbolArity},
-    ParallelConfig, ResolutionConfig,
+    ParallelConfig,
 };
 use predicate_unification::PredDefTable;
 
@@ -66,33 +66,27 @@ use predicate_unification::PredDefTable;
 #[derive(Clone, Copy)]
 struct SearchCtx<'a> {
     pub(super) heap: &'a ProgramHeap,
-    pub(super) predicate_table: &'a PredicateTable,
-    pub(super) symbols: &'a SymbolDB,
+    pub(super) state: AppState<'a>,
     /// The hypotheses, named by index.
     pub(super) hypotheses: &'a PackedMetaSubGroups,
     /// The definitions of the predicates they invent.
     pub(super) pdt: &'a PredDefTable,
-    pub(super) config: ResolutionConfig,
     pub(super) parallel: ParallelConfig,
 }
 
 impl<'a> SearchCtx<'a> {
     fn new(
         heap: &'a ProgramHeap,
-        predicate_table: &'a PredicateTable,
-        symbols: &'a SymbolDB,
+        state: AppState<'a>,
         hypotheses: &'a PackedMetaSubGroups,
         pdt: &'a PredDefTable,
-        config: ResolutionConfig,
         parallel: ParallelConfig,
     ) -> Self {
         Self {
             heap,
-            predicate_table,
-            symbols,
+            state,
             hypotheses,
             pdt,
-            config,
             parallel,
         }
     }
@@ -187,7 +181,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
             );
             let heap = QueryHeap::new(ctx.heap, None);
             for goal in noisy {
-                println!("\t{}", heap.term_string(goal, ctx.symbols));
+                println!("\t{}", heap.term_string(goal, ctx.state.symbols));
             }
         }
         Err(report) => {
@@ -242,8 +236,8 @@ fn specialise_and_reduce_as<B: ExampleSet>(
             &hypothesis,
             &targets,
             ctx.heap,
-            ctx.predicate_table,
-            ctx.symbols,
+            ctx.state.predicate_table,
+            ctx.state.symbols,
         ));
 
         if !profile.neg_coverage.is_empty() {
@@ -254,7 +248,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
             );
             let heap = QueryHeap::new(ctx.heap, None);
             for neg in profile.neg_coverage.iter() {
-                println!("\t{}", heap.term_string(neg_goals[neg], ctx.symbols));
+                println!("\t{}", heap.term_string(neg_goals[neg], ctx.state.symbols));
             }
         }
     }

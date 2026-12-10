@@ -1,4 +1,4 @@
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use super::{PredReturn, PredicateModule};
@@ -10,8 +10,6 @@ use crate::{
     },
     hypothesis::ActiveHypothesis,
     predicate_modules::utils::{goal_arg, resolve_to_cell_and_addr},
-    program::PredicateTable,
-    ResolutionConfig,
 };
 
 use fsize::fsize;
@@ -396,9 +394,7 @@ pub fn is_pred(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
-    _pred_table: &PredicateTable,
-    _: &SymbolDB,
-    _config: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     let ((Comp, 3), _) = resolve_to_cell_and_addr(heap, goal) else {
         return false.into();
@@ -432,14 +428,7 @@ pub fn is_pred(
 }
 
 /// `</2`: succeeds if LHS evaluates to a number strictly less than RHS.
-pub fn lt_pred(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn lt_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     match eval_comparison(heap, goal) {
         Some((lhs, rhs)) => (lhs < rhs).into(),
         None => PredReturn::False,
@@ -447,14 +436,7 @@ pub fn lt_pred(
 }
 
 /// `>/2`: succeeds if LHS evaluates to a number strictly greater than RHS.
-pub fn gt_pred(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn gt_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     match eval_comparison(heap, goal) {
         Some((lhs, rhs)) => (lhs > rhs).into(),
         None => PredReturn::False,
@@ -462,14 +444,7 @@ pub fn gt_pred(
 }
 
 /// `=</2`: succeeds if LHS evaluates to a number less than or equal to RHS.
-pub fn le_pred(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn le_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     match eval_comparison(heap, goal) {
         Some((lhs, rhs)) => (lhs <= rhs).into(),
         None => PredReturn::False,
@@ -477,14 +452,7 @@ pub fn le_pred(
 }
 
 /// `>=/2`: succeeds if LHS evaluates to a number greater than or equal to RHS.
-pub fn ge_pred(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
-) -> PredReturn {
+pub fn ge_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     match eval_comparison(heap, goal) {
         Some((lhs, rhs)) => (lhs >= rhs).into(),
         None => PredReturn::False,
@@ -499,9 +467,7 @@ pub fn arith_eq_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     match eval_comparison(heap, goal) {
         Some((lhs, rhs)) => (lhs == rhs).into(),
@@ -521,9 +487,7 @@ pub fn approx_eq_pred(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
-    _: &PredicateTable,
-    _: &SymbolDB,
-    _: ResolutionConfig,
+    _: AppState,
 ) -> PredReturn {
     let Some((lhs, rhs)) = eval_comparison(heap, goal) else {
         return false.into();

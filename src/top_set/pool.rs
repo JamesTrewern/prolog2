@@ -14,7 +14,7 @@
 //!    positive;
 //! 5. rank the rest and keep the best.
 
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use rayon::prelude::*;
 
 use super::{
@@ -24,7 +24,6 @@ use super::{
 use crate::{
     heap::{ProgramHeap, QueryHeap},
     hypothesis::{OwnedPackedH, PackedMetaSubGroups},
-    program::PredicateTable,
     resolution::Proof,
     top_set::{predicate_unification::PredDefTable, SearchCtx},
     utils::BitFlag,
@@ -69,14 +68,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
                 .map(|&i| ctx.hypotheses.get(profiles[i].h as usize));
             let hypothesis = ctx.pdt.union_meta_subs(members, ctx.heap).into_vec();
             let mut hypothesis = match ctx.parallel.reduce {
-                true => reduce(
-                    pos_goals,
-                    hypothesis,
-                    ctx.heap,
-                    ctx.predicate_table,
-                    ctx.symbols,
-                    ctx.config,
-                ),
+                true => reduce(pos_goals, hypothesis, ctx.heap, ctx.state),
                 false => hypothesis,
             };
             // Terms are interned, so equal clauses are equal word for word:
@@ -101,11 +93,9 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
     let no_definitions = PredDefTable::default();
     let finals = SearchCtx::new(
         ctx.heap,
-        ctx.predicate_table,
-        ctx.symbols,
+        ctx.state,
         &hypotheses,
         &no_definitions,
-        ctx.config,
         ctx.parallel,
     );
     let mut best: Vec<HProfile<B>> = build_profiles(pos_goals, neg_goals, finals, "hypotheses");
@@ -143,14 +133,15 @@ fn reduce<'m>(
     pos_goals: &[usize],
     mut hypothesis: OwnedPackedH<'m>,
     heap: &ProgramHeap,
-    predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
-    config: ResolutionConfig,
+    state: AppState,
 ) -> OwnedPackedH<'m> {
     // Learning is off on the proofs below, not here.
-    let config = ResolutionConfig {
-        debug: false,
-        ..config
+    let state = AppState {
+        config: ResolutionConfig {
+            debug: false,
+            ..state.config
+        },
+        ..state
     };
 
     let mut i = 0;
@@ -161,7 +152,7 @@ fn reduce<'m>(
         let redundant = pos_goals.iter().all(|&goal| {
             let mut query_heap = QueryHeap::new(heap, None);
             let mut proof = Proof::with_hypothesis(&query_heap, &[goal], hypothesis.as_slice());
-            proof.prove(&mut query_heap, predicate_table, symbols, config)
+            proof.prove(&mut query_heap, state)
         });
 
         // A redundant clause stays out, and the next slides into its place.

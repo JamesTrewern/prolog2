@@ -78,21 +78,18 @@
 //!
 //! ```
 //! use std::process::ExitCode;
-//! use prolog2::{app::{App, SymbolDB}, ResolutionConfig};
+//! use prolog2::app::{App, AppState};
 //! use prolog2::predicate_modules::{
 //!     MATHS, META_PREDICATES, PredReturn, PredicateFunction, PredicateModule,
 //! };
 //! use prolog2::heap::QueryHeap;
 //! use prolog2::hypothesis::ActiveHypothesis;
-//! use prolog2::program::PredicateTable;
 //!
 //! fn my_pred(
 //!     heap: &mut QueryHeap,
 //!     hypothesis: &ActiveHypothesis,
 //!     goal: usize,
-//!     pred_table: &PredicateTable,
-//!     symbols: &SymbolDB,
-//!     config: ResolutionConfig,
+//!     state: AppState,
 //! ) -> PredReturn {
 //!     // Custom predicate logic here
 //!     true.into()

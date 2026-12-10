@@ -3,7 +3,7 @@
 //!
 //! [`ParallelGeneraliser`] is the [`Generaliser`] it is done by.
 
-use crate::app::SymbolDB;
+use crate::app::AppState;
 use std::{
     collections::HashMap,
     fmt::{self, Display},
@@ -26,7 +26,6 @@ use crate::{
     program::PredicateTable,
     resolution::Proof,
     top_set::{Generaliser, HypothesisMsg, PredDef, SmallH},
-    ResolutionConfig,
 };
 
 lazy_static! {
@@ -64,10 +63,8 @@ impl Generaliser for ParallelGeneraliser {
     fn start<'scope, 'env>(
         scope: &'scope Scope<'scope, 'env>,
         pos_goals: &'env [usize],
-        predicate_table: &'env PredicateTable,
-        symbols: &'env SymbolDB,
+        state: AppState<'env>,
         heap: &'env ProgramHeap,
-        config: ResolutionConfig,
     ) -> (Self::Msgs, Searched) {
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(*CPU_COUNT - 1)
@@ -89,7 +86,7 @@ impl Generaliser for ParallelGeneraliser {
                     let tx = tx.clone();
                     let done = Arc::clone(&done);
                     s.spawn(move |_| {
-                        generalise_thread(goal, predicate_table, symbols, heap, config, &tx);
+                        generalise_thread(goal, state, heap, &tx);
                         done.fetch_add(1, Ordering::Relaxed);
                     });
                 }
@@ -116,19 +113,18 @@ impl Generaliser for ParallelGeneraliser {
 /// while producers hold senders, so the result is ignored.
 fn generalise_thread(
     goal: usize,
-    predicate_table: &PredicateTable,
-    symbols: &SymbolDB,
+    state: AppState,
     prog_heap: &ProgramHeap,
-    config: ResolutionConfig,
     tx: &mpsc::SyncSender<HypothesisMsg>,
 ) {
     let mut query_heap = QueryHeap::new(prog_heap, None);
 
     let mut proof = Proof::new(&query_heap, &[goal]);
 
-    while proof.prove(&mut query_heap, predicate_table, symbols, config) {
+    while proof.prove(&mut query_heap, state) {
         let mut dst = QueryHeap::detached();
-        let (hypothesis, defs) = extract_hypothesis(&proof, &query_heap, &mut dst, predicate_table);
+        let (hypothesis, defs) =
+            extract_hypothesis(&proof, &query_heap, &mut dst, state.predicate_table);
         let _ = tx.send((hypothesis, defs, (dst.cells, dst.var_regs)));
     }
 }
