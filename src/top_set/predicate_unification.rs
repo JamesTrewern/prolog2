@@ -1063,7 +1063,7 @@ impl PredDefTable {
     #[cfg(test)]
     pub(super) fn extract_pred_defs_from_h(
         &mut self,
-        meta_subs: &mut Vec<MetaSub>,
+        meta_subs: &mut SmallVec<[MetaSub; crate::HYPOTHESIS_DEFAULT_SIZE]>,
         predicate_table: &PredicateTable,
         symbols: &SymbolDB,
         heap: &mut QueryHeap,
@@ -1082,7 +1082,7 @@ impl PredDef {
     /// `MetaSub` arrives holding its meta rule's *id*; that is swapped for
     /// the arena index first.
     pub(super) fn extract_from_test_hypothesis(
-        meta_subs: &mut Vec<MetaSub>,
+        meta_subs: &mut SmallVec<[MetaSub; crate::HYPOTHESIS_DEFAULT_SIZE]>,
         predicate_table: &PredicateTable,
         heap: &impl Heap,
     ) -> Vec<Self> {
@@ -1092,7 +1092,10 @@ impl PredDef {
                 .expect("the test's meta rule is in its table");
             meta_sub.clause_idx = predicate_table.index_of(meta_clause).unwrap();
         }
-        Self::extract_pred_defs_from_h(meta_subs, predicate_table, heap)
+        let mut rest = std::mem::take(meta_subs).into_vec();
+        let pred_defs = Self::extract_pred_defs_from_h(&mut rest, predicate_table, heap);
+        *meta_subs = rest.into();
+        pred_defs
     }
 }
 

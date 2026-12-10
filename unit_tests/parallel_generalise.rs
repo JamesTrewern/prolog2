@@ -10,7 +10,7 @@ use smallvec::smallvec;
 /// [`extract_hypothesis`], which only ever reads those.
 fn proof_with_hypothesis<'a>(proof_heap: &QueryHeap, meta_subs: Vec<MetaSub>) -> Proof<'a> {
     let mut proof = Proof::new(proof_heap, &[]);
-    proof.hypothesis.meta_subs = meta_subs;
+    proof.hypothesis.meta_subs = meta_subs.into();
     proof
 }
 

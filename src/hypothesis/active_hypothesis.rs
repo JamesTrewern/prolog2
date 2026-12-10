@@ -9,7 +9,9 @@ use crate::{
     heap::Heap,
     program::{Clause, PredicateTable},
     utils::BitFlag,
+    HYPOTHESIS_DEFAULT_SIZE,
 };
+use smallvec::SmallVec;
 
 static PRED_N: AtomicUsize = AtomicUsize::new(0);
 
@@ -22,8 +24,8 @@ static PRED_N: AtomicUsize = AtomicUsize::new(0);
 /// the bindings of that clause's meta variables -- and never built.
 #[derive(Clone, Default)]
 pub struct ActiveHypothesis {
-    pub meta_subs: Vec<MetaSub>,
-    pub constraints: Vec<Constraints>,
+    pub meta_subs: SmallVec<[MetaSub; HYPOTHESIS_DEFAULT_SIZE]>,
+    pub constraints: SmallVec<[Constraints; HYPOTHESIS_DEFAULT_SIZE]>,
     /// Var ids of predicate variables that name an invented predicate.
     ///
     /// A predicate variable enters this set the first time it becomes the head
@@ -33,10 +35,10 @@ pub struct ActiveHypothesis {
     /// forces the search to *define* the predicate rather than alias it to a
     /// background relation.
     ///
-    /// Held as a `Vec` rather than a set because entries are removed on
+    /// Held as a list rather than a set because entries are removed on
     /// backtracking; the [`Env`] that added an id records it so that undoing
     /// removes the right one.
-    invented_preds: Vec<usize>,
+    invented_preds: SmallVec<[usize; HYPOTHESIS_DEFAULT_SIZE - 1]>,
 }
 
 impl ActiveHypothesis {
@@ -145,9 +147,9 @@ impl ActiveHypothesis {
 /// What predicate functions are handed by a proof whose hypothesis is not a
 /// [`ActiveHypothesis`].
 pub(super) static EMPTY: ActiveHypothesis = ActiveHypothesis {
-    meta_subs: Vec::new(),
-    constraints: Vec::new(),
-    invented_preds: Vec::new(),
+    meta_subs: SmallVec::new_const(),
+    constraints: SmallVec::new_const(),
+    invented_preds: SmallVec::new_const(),
 };
 
 impl Hypothesis for ActiveHypothesis {

@@ -143,6 +143,12 @@
 /// more than 5.
 pub const LITERALS_DEFAULT_SIZE: usize = 5;
 
+/// Clauses in one hypothesis under construction.
+///
+/// Sizes the inline buffers of `ActiveHypothesis`; a hypothesis is bounded
+/// by `max_clause`.
+pub const HYPOTHESIS_DEFAULT_SIZE: usize = 5;
+
 /// Meta-variable bindings recorded by one `MetaSub`.
 ///
 /// One per meta variable of the clause's template, so the count is that
