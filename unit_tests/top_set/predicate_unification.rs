@@ -7,7 +7,7 @@ use crate::bindings::{
 };
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*},
-    hypothesis::{ActiveHypothesis, Constraints, MetaSubTrait, PackedMetaSubGroups},
+    hypothesis::{ActiveHypothesis, MetaSubTrait, PackedMetaSubGroups},
     parser::_build_clause,
     program::{Clause, PredicateTable},
     resolution::{build, Proof},
@@ -94,7 +94,6 @@ fn build_hypothesis<const N: usize, const M: usize>(
         h.push_clause(
             meta_rule,
             meta_rule.meta_data.as_ref().unwrap().id,
-            Constraints::default(),
             &arg_regs,
         );
     }

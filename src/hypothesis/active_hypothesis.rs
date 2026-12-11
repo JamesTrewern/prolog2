@@ -3,11 +3,11 @@
 use crate::app::SymbolDB;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use super::{Constraints, Hypothesis, MetaSub, MetaSubTrait};
+use super::{Hypothesis, MetaSub, MetaSubTrait};
 use crate::bindings::{ArgRegs, VarBind::*, VarReg};
 use crate::{
-    heap::Heap,
-    program::{Clause, PredicateTable},
+    heap::{Heap, QueryHeap},
+    program::{BitFlag64, Clause, PredicateTable},
     utils::BitFlag,
     HYPOTHESIS_DEFAULT_SIZE,
 };
@@ -25,7 +25,9 @@ static PRED_N: AtomicUsize = AtomicUsize::new(0);
 #[derive(Clone, Default)]
 pub struct ActiveHypothesis {
     pub meta_subs: SmallVec<[MetaSub; HYPOTHESIS_DEFAULT_SIZE]>,
-    pub constraints: SmallVec<[Constraints; HYPOTHESIS_DEFAULT_SIZE]>,
+    /// Parallel to `meta_subs`: which of each one's bindings may not take
+    /// the same value, a bit per binding.
+    pub constraints: SmallVec<[BitFlag64; HYPOTHESIS_DEFAULT_SIZE]>,
     /// Var ids of predicate variables that name an invented predicate.
     ///
     /// A predicate variable enters this set the first time it becomes the head
@@ -90,23 +92,28 @@ impl ActiveHypothesis {
 
     /// Record the clause the registers `arg_regs` make of the meta clause
     /// `template`, which sits at `clause_idx` in the predicate table.
-    pub fn push_clause(
-        &mut self,
-        template: &Clause,
-        clause_idx: usize,
-        constraints: Constraints,
-        arg_regs: &ArgRegs,
-    ) {
-        let threshold = template
-            .meta_threshold()
+    pub fn push_clause(&mut self, template: &Clause, clause_idx: usize, arg_regs: &ArgRegs) {
+        let meta_data = template
+            .meta_data
+            .as_ref()
             .expect("a hypothesis clause instantiates a meta clause");
-        self.constraints.push(constraints);
+        let threshold = meta_data.meta_var_threshold;
+        self.constraints.push(meta_data.constrained_meta_vars);
         self.meta_subs.push(MetaSub::from_arg_regs(
             arg_regs,
             clause_idx,
             threshold,
             template.max_arg,
         ));
+    }
+
+    /// Whether the constrained bindings of every clause still hold
+    /// different values.
+    pub fn constraints_hold(&self, heap: &QueryHeap) -> bool {
+        self.meta_subs
+            .iter()
+            .zip(&self.constraints)
+            .all(|(meta_sub, &constrained)| heap.check_constraints(&meta_sub.bindings, constrained))
     }
 
     pub fn pop_clause(&mut self) {
@@ -184,8 +191,8 @@ impl Hypothesis for ActiveHypothesis {
         meta_regs.copy_from_slice(&self.meta_subs[index].bindings);
     }
 
-    fn constraints(&self) -> &[Constraints] {
-        &self.constraints
+    fn constraints_hold(&self, heap: &QueryHeap) -> bool {
+        ActiveHypothesis::constraints_hold(self, heap)
     }
 
     fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {
@@ -204,14 +211,8 @@ impl Hypothesis for ActiveHypothesis {
         ActiveHypothesis::remove_invented_pred(self, var_id)
     }
 
-    fn push_clause(
-        &mut self,
-        template: &Clause,
-        clause_idx: usize,
-        constraints: Constraints,
-        arg_regs: &ArgRegs,
-    ) {
-        ActiveHypothesis::push_clause(self, template, clause_idx, constraints, arg_regs)
+    fn push_clause(&mut self, template: &Clause, clause_idx: usize, arg_regs: &ArgRegs) {
+        ActiveHypothesis::push_clause(self, template, clause_idx, arg_regs)
     }
 
     fn pop_clause(&mut self) {
@@ -232,8 +233,8 @@ impl Hypothesis for &ActiveHypothesis {
         meta_regs.copy_from_slice(&self.meta_subs[index].bindings);
     }
 
-    fn constraints(&self) -> &[Constraints] {
-        &self.constraints
+    fn constraints_hold(&self, heap: &QueryHeap) -> bool {
+        ActiveHypothesis::constraints_hold(self, heap)
     }
 
     fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {

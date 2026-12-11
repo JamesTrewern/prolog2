@@ -187,6 +187,13 @@ mod check_constraints_tests {
         VarReg,
     };
     use crate::test_helpers::test_symbols;
+    use crate::utils::BitFlag;
+
+    /// Constrain every one of `vars`, each held as a register naming it.
+    fn check(heap: &QueryHeap, vars: &[usize]) -> bool {
+        let regs: Vec<VarReg> = vars.iter().map(|&var| VarReg::from_var(var)).collect();
+        heap.check_constraints(&regs, BitFlag::full(vars.len()))
+    }
 
     /// A heap with `n` unbound variable registers and nothing else.
     fn heap_with_vars(n: usize) -> QueryHeap<'static> {
@@ -200,7 +207,7 @@ mod check_constraints_tests {
     #[test]
     fn distinct_unbound_variables_pass() {
         let heap = heap_with_vars(3);
-        assert!(heap.check_constraints(&[0, 1, 2]));
+        assert!(check(&heap, &[0, 1, 2]));
     }
 
     /// Two members aliased onto one representative are the same variable, so
@@ -211,11 +218,11 @@ mod check_constraints_tests {
         let mut heap = heap_with_vars(3);
         heap.bind(1, VarId(0));
         assert!(
-            !heap.check_constraints(&[0, 1]),
+            !check(&heap, &[0, 1]),
             "var 1 derefs to var 0, so the two are one variable"
         );
         assert!(
-            !heap.check_constraints(&[1, 2, 0]),
+            !check(&heap, &[1, 2, 0]),
             "position in the set must not matter"
         );
     }
@@ -226,7 +233,7 @@ mod check_constraints_tests {
         let mut heap = heap_with_vars(3);
         heap.bind(2, VarId(1));
         heap.bind(1, VarId(0));
-        assert!(!heap.check_constraints(&[0, 2]));
+        assert!(!check(&heap, &[0, 2]));
     }
 
     #[test]
@@ -238,7 +245,7 @@ mod check_constraints_tests {
         let addr_b = heap.heap_push((Con, b));
         heap.bind(0, Addr(addr_a));
         heap.bind(1, Addr(addr_b));
-        assert!(heap.check_constraints(&[0, 1]));
+        assert!(check(&heap, &[0, 1]));
     }
 
     /// Distinct addresses holding structurally equal terms still clash --
@@ -259,7 +266,7 @@ mod check_constraints_tests {
         heap.bind(0, Addr(first));
         heap.bind(1, Addr(second));
         assert!(
-            !heap.check_constraints(&[0, 1]),
+            !check(&heap, &[0, 1]),
             "p(a) and p(a) are the same term however many copies are on the heap"
         );
     }
@@ -272,15 +279,15 @@ mod check_constraints_tests {
         let a = test_symbols().set_const("a");
         let addr = heap.heap_push((Con, a));
         heap.bind(0, Addr(addr));
-        assert!(heap.check_constraints(&[0, 1]));
+        assert!(check(&heap, &[0, 1]));
     }
 
     /// Degenerate sets hold vacuously -- there is no pair to violate.
     #[test]
     fn empty_and_singleton_sets_pass() {
         let heap = heap_with_vars(1);
-        assert!(heap.check_constraints(&[]));
-        assert!(heap.check_constraints(&[0]));
+        assert!(check(&heap, &[]));
+        assert!(check(&heap, &[0]));
     }
 
     /// Beyond the `SmallVec` inline capacity of 8 the deref list spills to
@@ -290,14 +297,54 @@ mod check_constraints_tests {
         let mut heap = heap_with_vars(12);
         let wide: Vec<usize> = (0..12).collect();
         assert!(
-            heap.check_constraints(&wide),
+            check(&heap, &wide),
             "twelve distinct unbound variables satisfy mutual inequality"
         );
 
         heap.bind(11, VarId(0));
         assert!(
-            !heap.check_constraints(&wide),
+            !check(&heap, &wide),
             "a clash between the first and last members must be found past the spill"
         );
+    }
+
+    /// A register holding a term is compared as that term, with no
+    /// variable standing for it.
+    #[test]
+    fn registers_holding_equal_terms_fail() {
+        let mut heap = heap_with_vars(0);
+        let a = test_symbols().set_const("a");
+        let first = heap.heap_push((Con, a));
+        let second = heap.heap_push((Con, a));
+        let regs = [VarReg::from_addr(first), VarReg::from_addr(second)];
+        assert!(!heap.check_constraints(&regs, 0b11));
+    }
+
+    /// A term register against a variable bound to an equal term.
+    #[test]
+    fn a_term_register_and_a_variable_bound_to_the_same_term_fail() {
+        let mut heap = heap_with_vars(1);
+        let a = test_symbols().set_const("a");
+        let first = heap.heap_push((Con, a));
+        let second = heap.heap_push((Con, a));
+        heap.bind(0, Addr(second));
+        let regs = [VarReg::from_addr(first), VarReg::from_var(0)];
+        assert!(!heap.check_constraints(&regs, 0b11));
+    }
+
+    /// Only flagged registers are compared.
+    #[test]
+    fn unflagged_registers_are_ignored() {
+        let mut heap = heap_with_vars(1);
+        let a = test_symbols().set_const("a");
+        let addr = heap.heap_push((Con, a));
+        let regs = [
+            VarReg::from_addr(addr),
+            VarReg::from_addr(addr),
+            VarReg::from_var(0),
+        ];
+        assert!(heap.check_constraints(&regs, 0b101));
+        assert!(heap.check_constraints(&regs, 0b110));
+        assert!(!heap.check_constraints(&regs, 0b011));
     }
 }

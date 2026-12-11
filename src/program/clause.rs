@@ -49,7 +49,10 @@ pub struct MetaData {
     ///
     /// Equal to `max_arg` when nothing is meta.
     pub meta_var_threshold: usize,
-    pub constrained_vars: BitFlag64,
+    /// Which meta variables may not take the same value, a bit each. Bit
+    /// `i` is meta variable `meta_var_threshold + i`: index `i` of a
+    /// `MetaSub`'s bindings.
+    pub constrained_meta_vars: BitFlag64,
     /// Arg ids of the meta variables in a predicate position: the functor of
     /// a literal. Set by [`Clause::with_pred_vars`].
     pub pred_vars: BitFlag64,
@@ -122,7 +125,14 @@ impl Clause {
             );
             let meta_data = MetaData {
                 meta_var_threshold,
-                constrained_vars: flags(cvs),
+                constrained_meta_vars: flags(
+                    cvs.into_iter()
+                        .map(|var| {
+                            var.checked_sub(meta_var_threshold)
+                                .expect("a constrained variable is a meta variable")
+                        })
+                        .collect(),
+                ),
                 pred_vars: BitFlag64::default(),
                 head_pred: false,
                 id: META_CLAUSE_COUNT.fetch_add(1, Relaxed),
@@ -241,7 +251,9 @@ impl Clause {
 
     pub fn constrained_var(&self, arg_id: usize) -> bool {
         if let Some(meta_data) = &self.meta_data {
-            meta_data.constrained_vars.get(arg_id)
+            arg_id
+                .checked_sub(meta_data.meta_var_threshold)
+                .is_some_and(|index| meta_data.constrained_meta_vars.get(index))
         } else {
             false
         }
@@ -255,10 +267,12 @@ impl Clause {
             .map(|meta_data| meta_data.meta_var_threshold)
     }
 
-    pub fn constrained_vars(&self) -> Option<BitFlag64> {
+    /// See [`MetaData::constrained_meta_vars`]. `None` if this is not a
+    /// meta clause.
+    pub fn constrained_meta_vars(&self) -> Option<BitFlag64> {
         self.meta_data
             .as_ref()
-            .map(|meta_data| meta_data.constrained_vars)
+            .map(|meta_data| meta_data.constrained_meta_vars)
     }
 
     /// Shift every literal's heap address by `offset`. Used when appending a

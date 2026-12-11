@@ -167,13 +167,6 @@ pub const PRED_DEF_DEFAULT_SIZE: usize = 4;
 /// boxed fallback was never taken in 15.4 million unifications.
 pub const ARG_REGS_DEFAULT_SIZE: usize = 8;
 
-/// Constrained variables of one clause.
-///
-/// Measured over `colreg/setup_take_action`: 388 clauses recorded
-/// constraints at all, half of them none, and none more than 4. A cold path
-/// -- sized for the shape of the data rather than for throughput.
-pub const CONSTRAINTS_DEFAULT_SIZE: usize = 4;
-
 /// Variables bound by one unification, to be undone on backtracking.
 ///
 /// Measured over the same program: 84% of successful unifications bind

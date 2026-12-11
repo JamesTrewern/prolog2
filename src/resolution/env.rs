@@ -9,16 +9,16 @@ use smallvec::SmallVec;
 use crate::bindings::{
     ArgRegs, BoundVars, Substitution,
     VarBind::{self, Addr, VarId},
+    VarReg,
 };
 use crate::{
     heap::{Heap, HeapPoint, QueryHeap, Tag},
-    hypothesis::{Constraints, Hypothesis},
+    hypothesis::Hypothesis,
     predicate_modules::{FnChoice, PredReturn, PredicateFunction},
     program::{BitFlag64, Clause, PredicateRef, PredicateTable, MAX_ARG},
     resolution::{
         build::{build, re_build_bound_arg_terms},
         choices::Choices,
-        constraints::pre_pass_constraint,
         unification::{unify, unify_from},
     },
     ResolutionConfig,
@@ -496,8 +496,6 @@ impl<'a> Env<'a> {
                 continue 'choices;
             }
 
-            pre_pass_constraint(&mut substitution.arg_regs, clause.constrained_vars(), heap);
-
             if debug {
                 let Strategy::Clause { choices, .. } = &self.strategy else {
                     unreachable!()
@@ -513,34 +511,20 @@ impl<'a> Env<'a> {
 
             let new_goals = build_goals(heap, &mut substitution, clause);
 
-            // What a meta clause adds to the hypothesis -- held rather than
-            // pushed, so the invented predicate below is decided first.
+            // A meta clause adds itself to the hypothesis, as the registers
+            // of its meta variables. Unifying the head and building the
+            // body has bound every one of them.
             let pending_clause = clause.meta_threshold().map(|threshold| {
-                // The clause is recorded as these registers, so each needs a
-                // binding: one the head and body left unbound gets a variable.
-                for arg_id in threshold..clause.max_arg {
-                    if substitution.get_arg(arg_id).is_none() {
-                        let var_id = heap.set_var(None);
-                        substitution.set_arg(arg_id, VarId(var_id));
-                    }
-                }
-
-                let mut constraints = Constraints::new();
-                for i in 0..MAX_ARG {
-                    if clause.constrained_var(i) {
-                        let Some(VarId(var_id)) = substitution.get_arg(i) else {
-                            unreachable!("All constrained args should have a var id");
-                        };
-                        constraints.push(var_id);
-                    }
-                }
-
+                debug_assert!(
+                    substitution.arg_regs[threshold..clause.max_arg]
+                        .iter()
+                        .all(VarReg::bound),
+                    "a meta variable of the matched clause was left unbound"
+                );
                 // A meta clause always comes from the table.
-                let clause_idx = predicate_table
+                predicate_table
                     .index_of(clause)
-                    .expect("a meta clause being instantiated is in the predicate table");
-
-                (constraints, clause_idx)
+                    .expect("a meta clause being instantiated is in the predicate table")
             });
 
             // Which predicate variable, if any, this try invents.
@@ -582,11 +566,11 @@ impl<'a> Env<'a> {
                 }
             }
 
-            if let Some((constraints, clause_idx)) = pending_clause {
+            if let Some(clause_idx) = pending_clause {
                 if let Strategy::Clause { new_clause, .. } = &mut self.strategy {
                     *new_clause = true;
                 }
-                hypothesis.push_clause(clause, clause_idx, constraints, &substitution.arg_regs);
+                hypothesis.push_clause(clause, clause_idx, &substitution.arg_regs);
                 if debug {
                     eprintln!(
                         "[ADD_CLAUSE|{}] {}\n[HYPOTHESIS]:\n{}",
@@ -735,14 +719,12 @@ fn constraints_hold<H: Hypothesis>(
     hypothesis: &H,
     substitution: &Substitution,
 ) -> bool {
-    for constraints in hypothesis.constraints() {
-        if !heap.check_constraints(constraints) {
-            // Borrowed; see `undo_substitution`.
-            heap.unbind(&substitution.bound_vars);
-            return false;
-        }
+    let hold = hypothesis.constraints_hold(heap);
+    if !hold {
+        // Borrowed; see `undo_substitution`.
+        heap.unbind(&substitution.bound_vars);
     }
-    true
+    hold
 }
 
 /// Build a goal for each body literal of a unified clause.

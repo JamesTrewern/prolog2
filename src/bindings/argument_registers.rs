@@ -4,12 +4,19 @@ use super::VarReg;
 use crate::ARG_REGS_DEFAULT_SIZE;
 use multiversion::multiversion;
 
+/// The inline registers, aligned so the two 32 byte stores that clear them
+/// never straddle a cache line. A register read straight after a store that
+/// does cannot be forwarded from it and waits for the store to retire.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[repr(align(32))]
+pub struct InlineRegs([VarReg; ARG_REGS_DEFAULT_SIZE]);
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ArgRegs {
     /// Inline, and the only variant any clause in practice needs: every
     /// clause measured has `max_arg < 8`.
-    A8([VarReg; ARG_REGS_DEFAULT_SIZE]),
-    /// Boxed fallback at the maximum width, so the enum stays 72 bytes.
+    A8(InlineRegs),
+    /// Boxed fallback at the maximum width, so the enum stays small.
     A64(Box<[VarReg; 64]>),
 }
 
@@ -24,7 +31,7 @@ impl ArgRegs {
     }
 
     pub const fn new_8() -> Self {
-        ArgRegs::A8([VarReg::UNBOUND; ARG_REGS_DEFAULT_SIZE])
+        ArgRegs::A8(InlineRegs([VarReg::UNBOUND; ARG_REGS_DEFAULT_SIZE]))
     }
 
     pub fn new_64() -> Self {
@@ -33,7 +40,7 @@ impl ArgRegs {
 
     pub fn find_replace(&mut self, find: VarReg, replace: VarReg) {
         match self {
-            ArgRegs::A8(regs) => find_replace_8(regs, find, replace),
+            ArgRegs::A8(regs) => find_replace_8(&mut regs.0, find, replace),
             ArgRegs::A64(regs) => find_replace_64(regs, find, replace),
         }
     }
@@ -58,7 +65,7 @@ impl Deref for ArgRegs {
 
     fn deref(&self) -> &Self::Target {
         match self {
-            ArgRegs::A8(inner) => inner,
+            ArgRegs::A8(inner) => &inner.0,
             ArgRegs::A64(inner) => &**inner,
         }
     }
@@ -67,7 +74,7 @@ impl Deref for ArgRegs {
 impl DerefMut for ArgRegs {
     fn deref_mut(&mut self) -> &mut Self::Target {
         match self {
-            ArgRegs::A8(inner) => inner,
+            ArgRegs::A8(inner) => &mut inner.0,
             ArgRegs::A64(inner) => &mut **inner,
         }
     }

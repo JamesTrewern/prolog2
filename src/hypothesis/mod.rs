@@ -16,7 +16,7 @@ mod inline;
 mod meta_sub;
 
 pub use active_hypothesis::ActiveHypothesis;
-pub(crate) use hypothesis_trait::{Constraints, Hypothesis};
+pub(crate) use hypothesis_trait::Hypothesis;
 pub(crate) use meta_sub::{
     MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSub, PackedMetaSubGroups,
 };

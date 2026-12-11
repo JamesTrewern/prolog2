@@ -3,6 +3,7 @@ use crate::bindings::{
     VarBind::{self, *},
     VarReg,
 };
+use crate::utils::BitFlag;
 use smallvec::SmallVec;
 use std::{
     collections::HashMap,
@@ -189,11 +190,19 @@ impl<'a> QueryHeap<'a> {
         }
     }
 
-    pub fn check_constraints(&self, cons: &[usize]) -> bool {
-        let derefs: SmallVec<[VarBind; 8]> =
-            cons.iter().map(|var_id| self.var_deref(*var_id)).collect();
-        for i in 0..cons.len() {
-            for j in (i + 1)..cons.len() {
+    /// Whether the registers of `regs` flagged in `constrained` all hold
+    /// different values. Each must be bound.
+    pub fn check_constraints(&self, regs: &[VarReg], constrained: u64) -> bool {
+        let derefs: SmallVec<[VarBind; 8]> = constrained
+            .iter()
+            .map(|index| match regs[index].get_bind() {
+                Some(VarId(var_id)) => self.var_deref(var_id),
+                Some(addr) => addr,
+                None => unreachable!("a constrained register is bound"),
+            })
+            .collect();
+        for i in 0..derefs.len() {
+            for j in (i + 1)..derefs.len() {
                 match (derefs[i], derefs[j]) {
                     (Addr(addr1), Addr(addr2)) if self.term_equal(addr1, addr2) => return false,
                     (v1, v2) if v1 == v2 => return false,

@@ -2,19 +2,14 @@
 //! its clauses are held in.
 
 use crate::app::SymbolDB;
-use smallvec::SmallVec;
 
 use super::{active_hypothesis::EMPTY, inline, ActiveHypothesis, ClauseH, MetaSubTrait, PackedH};
 use crate::bindings::{ArgRegs, Substitution, VarReg};
 use crate::{
-    heap::Heap,
+    heap::{Heap, QueryHeap},
     program::{Clause, PredicateTable, SymbolArity},
     resolution::build,
-    CONSTRAINTS_DEFAULT_SIZE,
 };
-
-/// Constraint set for existentially quantified variables in a learned clause.
-pub(crate) type Constraints = SmallVec<[usize; CONSTRAINTS_DEFAULT_SIZE]>;
 
 /// The clauses a [`Proof`](crate::resolution::Proof) resolves goals against
 /// besides the program's own, in whichever form they are held:
@@ -52,8 +47,10 @@ pub(crate) trait Hypothesis {
         false
     }
 
-    fn constraints(&self) -> &[Constraints] {
-        &[]
+    /// Whether the constrained meta variables of every clause still hold
+    /// different values.
+    fn constraints_hold(&self, _heap: &QueryHeap) -> bool {
+        true
     }
 
     fn is_invented_pred(&self, _heap: &impl Heap, _var_id: usize) -> bool {
@@ -144,13 +141,7 @@ pub(crate) trait Hypothesis {
         unreachable!("only a learning hypothesis invents predicates")
     }
 
-    fn push_clause(
-        &mut self,
-        _template: &Clause,
-        _clause_idx: usize,
-        _constraints: Constraints,
-        _arg_regs: &ArgRegs,
-    ) {
+    fn push_clause(&mut self, _template: &Clause, _clause_idx: usize, _arg_regs: &ArgRegs) {
         unreachable!("only a learning hypothesis is added to")
     }
 
