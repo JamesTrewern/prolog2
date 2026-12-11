@@ -11,7 +11,7 @@
 //! already allocated -- the clause arena in
 //! [`PredicateTable`](crate::program::PredicateTable), the caller's test
 //! clauses, the [`ActiveHypothesis`] -- so the whole structure is a handful of fat
-//! pointers that live inline in the goal's [`Env`](super::env::Env) and copy
+//! pointers that live inline in the goal's `Env` and copy
 //! nothing.
 
 use crate::program::Clause;
@@ -47,7 +47,7 @@ const BODY_PREDS: usize = 2;
 const CATEGORIES: usize = 3;
 
 #[derive(Debug)]
-pub(super) struct Choices<'a> {
+pub(crate) struct Choices<'a> {
     /// The clause categories, indexed by the constants above.
     ///
     /// A spent category is an empty slice rather than a `None`, so taking the
@@ -90,7 +90,7 @@ impl<'a> Choices<'a> {
     /// For a goal that may *be* an invented predicate, which must see the
     /// clauses defining invented predicates -- they are the ones it needs.
     /// `len` is the hypothesis's current length.
-    pub(super) fn with_hypothesis(len: usize) -> Self {
+    pub(crate) fn with_hypothesis(len: usize) -> Self {
         Self {
             hypothesis: len,
             ..Self::default()
@@ -99,24 +99,24 @@ impl<'a> Choices<'a> {
 
     /// Offer the hypothesis, minus clauses headed by an invented predicate.
     /// `len` is its current length.
-    pub(super) fn with_protected_hypothesis(len: usize) -> Self {
+    pub(crate) fn with_protected_hypothesis(len: usize) -> Self {
         Self {
             protect_hypothesis: true,
             ..Self::with_hypothesis(len)
         }
     }
 
-    pub(super) fn body_preds(mut self, clauses: &'a [Clause]) -> Self {
+    pub(crate) fn body_preds(mut self, clauses: &'a [Clause]) -> Self {
         self.slices[BODY_PREDS] = clauses;
         self
     }
 
-    pub(super) fn known_pred(mut self, clauses: &'a [Clause]) -> Self {
+    pub(crate) fn known_pred(mut self, clauses: &'a [Clause]) -> Self {
         self.slices[KNOWN_PRED] = clauses;
         self
     }
 
-    pub(super) fn var_pred(mut self, clauses: Option<&'a [Clause]>) -> Self {
+    pub(crate) fn var_pred(mut self, clauses: Option<&'a [Clause]>) -> Self {
         self.slices[VAR_PRED] = clauses.unwrap_or_default();
         self
     }
@@ -126,7 +126,7 @@ impl<'a> Choices<'a> {
     /// Counts the hypothesis at face value, so it ignores any
     /// invented-headed clauses that [`Self::next`] will skip. Debug output
     /// only.
-    pub(super) fn remaining(&self) -> usize {
+    pub(crate) fn remaining(&self) -> usize {
         self.slices[..self.categories_left]
             .iter()
             .map(|clauses| clauses.len())
@@ -136,7 +136,7 @@ impl<'a> Choices<'a> {
 
     /// Take the next program clause to try, or `None` once every category
     /// is spent. The hypothesis comes after, from [`Self::next_hypothesis`].
-    pub(super) fn next(&mut self) -> Option<&'a Clause> {
+    pub(crate) fn next(&mut self) -> Option<&'a Clause> {
         // Pop from the top of the category stack, dropping a category once
         // its slice is empty. One indexed load plus a length test, rather
         // than a discriminant test per category.
@@ -157,8 +157,8 @@ impl<'a> Choices<'a> {
     /// An index rather than a clause: a hypothesis clause is resolved from
     /// its `MetaSub`, and whether a protected goal may see it can only be
     /// answered with that substitution in hand, so both are left to
-    /// [`Env`](super::env::Env).
-    pub(super) fn next_hypothesis(&mut self) -> Option<usize> {
+    /// `Env`.
+    pub(crate) fn next_hypothesis(&mut self) -> Option<usize> {
         if self.hypothesis == 0 {
             return None;
         }
@@ -168,7 +168,7 @@ impl<'a> Choices<'a> {
 
     /// Whether hypothesis clauses headed by an invented predicate are
     /// withheld from this goal.
-    pub(super) fn protects_hypothesis(&self) -> bool {
+    pub(crate) fn protects_hypothesis(&self) -> bool {
         self.protect_hypothesis
     }
 }

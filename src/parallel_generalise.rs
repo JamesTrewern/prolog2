@@ -24,7 +24,7 @@ use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
     hypothesis::MetaSub,
     program::PredicateTable,
-    resolution::Proof,
+    sld::Proof,
     top_set::{Generaliser, HypothesisMsg, PredDef, SmallH},
 };
 

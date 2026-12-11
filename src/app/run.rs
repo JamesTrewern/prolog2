@@ -12,7 +12,7 @@ use crate::{
     heap::{Heap, QueryHeap},
     parallel_generalise::ParallelGeneraliser,
     parser::{build_clause, tokenise, TokenStream},
-    resolution::Proof,
+    sld::Proof,
     top_set::learn,
     Error, Result,
 };

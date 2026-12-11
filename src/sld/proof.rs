@@ -48,7 +48,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
     }
 
     /// `state.predicate_table` is borrowed for the proof's whole life, not just
-    /// this call: a goal's [`Choices`](super::choices::Choices) point into
+    /// this call: a goal's `Choices` point into
     /// the table's clause arena rather than copying out of it, and those
     /// cursors live on the goal stack until the goal is exhausted.
     pub fn prove(&mut self, heap: &mut QueryHeap, state: AppState<'a>) -> bool {
@@ -162,5 +162,5 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/resolution/proof.rs"]
+#[path = "../../unit_tests/sld/proof.rs"]
 mod tests;

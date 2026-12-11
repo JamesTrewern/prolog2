@@ -10,7 +10,8 @@ use crate::{
     hypothesis::{ActiveHypothesis, MetaSubTrait, PackedMetaSubGroups},
     parser::_build_clause,
     program::{Clause, PredicateTable},
-    resolution::{build, Proof},
+    resolution::build,
+    sld::Proof,
     top_set::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };

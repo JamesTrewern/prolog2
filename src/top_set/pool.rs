@@ -24,7 +24,7 @@ use super::{
 use crate::{
     heap::{ProgramHeap, QueryHeap},
     hypothesis::{OwnedPackedH, PackedMetaSubGroups},
-    resolution::Proof,
+    sld::Proof,
     top_set::{predicate_unification::PredDefTable, SearchCtx},
     utils::BitFlag,
     ResolutionConfig,

@@ -11,7 +11,7 @@ use crate::{
     resolution::build,
 };
 
-/// The clauses a [`Proof`](crate::resolution::Proof) resolves goals against
+/// The clauses a [`Proof`](crate::sld::Proof) resolves goals against
 /// besides the program's own, in whichever form they are held:
 ///
 /// * [`ActiveHypothesis`] -- the proof learns: it may add clauses.

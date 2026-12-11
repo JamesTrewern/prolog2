@@ -3,7 +3,7 @@ use crate::{
     heap::{Heap, QueryHeap},
     hypothesis::ActiveHypothesis,
     predicate_modules::utils::{goal_arg, resolve_to_cell_and_addr},
-    resolution::Proof,
+    sld::Proof,
 };
 
 use super::{PredReturn, PredicateModule};

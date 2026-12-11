@@ -24,7 +24,7 @@ use super::SearchCtx;
 use crate::{
     heap::QueryHeap,
     hypothesis::{MetaSubTrait, PackedH},
-    resolution::Proof,
+    sld::Proof,
     utils::BitFlag,
     ResolutionConfig,
 };

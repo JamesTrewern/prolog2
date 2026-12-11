@@ -202,8 +202,10 @@ mod parser;
 pub mod predicate_modules;
 /// Program representation: clauses and the predicate table.
 pub mod program;
-/// Resolution engine: proof search, unification, and term building.
+/// A single resolution step: choices, unification, and term building.
 pub mod resolution;
+/// SLD resolution: proof search with backtracking.
+pub mod sld;
 /// The top set of sub hypotheses: its construction, with a generaliser, and
 /// its reduction to the hypotheses returned.
 mod top_set;

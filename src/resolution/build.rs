@@ -5,7 +5,7 @@ use crate::heap::{Heap, QueryHeap, Tag::*, TermWalk, Walk};
 
 /// If a ref if bound to some complex term which contains args we want
 /// to rebuild this term in the query space replacing args with refs or arg reg values
-pub(super) fn re_build_bound_arg_terms(heap: &mut QueryHeap, substitution: &mut Substitution) {
+pub(crate) fn re_build_bound_arg_terms(heap: &mut QueryHeap, substitution: &mut Substitution) {
     for i in 0..substitution.len() {
         if substitution.needs_rebuild[i] {
             // Assume if needs rebuild is true variable register is an addr

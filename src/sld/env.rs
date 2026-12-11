@@ -16,11 +16,7 @@ use crate::{
     hypothesis::Hypothesis,
     predicate_modules::{FnChoice, PredReturn, PredicateFunction},
     program::{BitFlag64, Clause, PredicateRef, PredicateTable, MAX_ARG},
-    resolution::{
-        build::{build, re_build_bound_arg_terms},
-        choices::Choices,
-        unification::{unify, unify_from},
-    },
+    resolution::{build, re_build_bound_arg_terms, unify, unify_from, Choices},
     ResolutionConfig,
 };
 /// How a goal is resolved: either by unifying with clauses or by calling a
@@ -769,5 +765,5 @@ fn head_is_invented<H: Hypothesis>(
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/resolution/env.rs"]
+#[path = "../../unit_tests/sld/env.rs"]
 mod tests;
