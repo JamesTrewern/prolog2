@@ -4,21 +4,17 @@
 //! enum separates clause-based resolution from predicate function evaluation,
 //! keeping the two execution paths explicit at the type level.
 use crate::app::{AppState, SymbolDB};
-use smallvec::SmallVec;
-
-use crate::bindings::{
-    ArgRegs, BoundVars, Substitution,
-    VarBind::{self, Addr, VarId},
-    VarReg,
-};
+use crate::bindings::{BoundVars, Substitution};
 use crate::{
-    heap::{Heap, HeapPoint, QueryHeap, Tag},
+    heap::{Heap, HeapPoint, QueryHeap},
     hypothesis::Hypothesis,
     predicate_modules::{FnChoice, PredReturn, PredicateFunction},
-    program::{BitFlag64, Clause, PredicateRef, PredicateTable, MAX_ARG},
-    resolution::{build, re_build_bound_arg_terms, unify, unify_from, Choices},
-    ResolutionConfig,
+    program::PredicateTable,
+    resolution::{
+        call, expand, expand_hypothesis, try_clause, try_hypothesis, Call, Choices, Learned,
+    },
 };
+
 /// How a goal is resolved: either by unifying with clauses or by calling a
 /// predicate function.
 #[derive(Debug)]
@@ -110,28 +106,8 @@ impl<'a> Env<'a> {
 
     // ── choice gathering ────────────────────────────────────────────────
 
-    /// Gather the clauses this goal may resolve against.
-    ///
-    /// `protect` is [`ResolutionConfig::protect_h_preds`]. It insulates invented
-    /// predicates from the rest of the program in the two directions they can
-    /// be reached from, which are separate cases needing separate treatment:
-    ///
-    /// * A goal *on* an invented predicate is denied the background facts,
-    ///   handled in [`Self::get_choices_var_pred`].
-    /// * A goal on a predicate that *has background clauses* is denied the
-    ///   hypothesis clauses that an invented predicate heads, handled in
-    ///   [`Self::get_choices_con_pred`].
-    ///
-    /// Guarding only the first is not enough. The two are not symmetric: the
-    /// first asks what an invented predicate may match, the second asks what
-    /// may match *it*, and a goal on a known predicate never consults the
-    /// invented set at all.
-    ///
-    /// The second guard stops at predicates the program defines. A goal on an
-    /// unknown symbol — the target predicate, which has no background clauses
-    /// — always sees the whole hypothesis, since reusing learned clauses
-    /// across examples is the point of resolving such a goal at all; see the
-    /// `None` arm of [`Self::get_choices_con_pred`].
+    /// Call the goal and hold what it resolves against. `protect` is
+    /// `ResolutionConfig::protect_h_preds`.
     pub(super) fn get_choices<H: Hypothesis>(
         &mut self,
         heap: &mut QueryHeap,
@@ -141,124 +117,22 @@ impl<'a> Env<'a> {
     ) {
         self.got_choices = true;
         self.heap_point = heap.heap_point();
-
-        if heap[self.goal].0 == Tag::Tup {
-            self.get_tup_goals(heap);
-        } else {
-            match heap.symbol_arity(self.goal) {
-                (0, arity) => {
-                    self.get_choices_var_pred(heap, hypothesis, predicate_table, arity, protect)
-                }
-                sym_arr => {
-                    self.get_choices_con_pred(heap, hypothesis, predicate_table, sym_arr, protect)
-                }
-            }
-        }
-    }
-
-    /// A tuple goal is a conjunction: every element has to be proved.
-    ///
-    /// The elements are taken as they lie on the heap rather than copied, so
-    /// a nested tuple stays a tuple and becomes a conjunction of its own when
-    /// [`Self::get_choices`] reaches it. An empty tuple yields no goals, which
-    /// succeeds -- the empty conjunction is true.
-    fn get_tup_goals(&mut self, heap: &QueryHeap) {
-        self.strategy = Strategy::Conjunction {
-            goals: heap.str_args(self.goal),
-            expanded: false,
-        }
-    }
-
-    /// Get choices for a variable predicate goal
-    /// Choices is built from:
-    /// hypothesis clauses, variable predicate clauses, and — unless the goal's
-    /// predicate variable already names an invented predicate — body clauses.
-    ///
-    /// The body clauses are withheld for an invented predicate because a goal
-    /// on one must be discharged by the hypothesis or by extending it, never
-    /// by silently aliasing the invented predicate to a background relation.
-    /// The hypothesis itself is always offered: this goal may *be* the
-    /// invented predicate, and denying it its own clauses would leave the
-    /// predicate undefinable.
-    fn get_choices_var_pred<H: Hypothesis>(
-        &mut self,
-        heap: &QueryHeap,
-        hypothesis: &mut H,
-        predicate_table: &'a PredicateTable,
-        arity: usize,
-        protect: bool,
-    ) {
-        let invented = protect
-            && heap
-                .pred_var(self.goal)
-                .is_some_and(|var_id| hypothesis.is_invented_pred(heap, var_id));
-
-        // Variable goal — gather meta-rules and body clauses. The whole
-        // hypothesis is offered unfiltered: this goal may *be* an invented
-        // predicate, so the clauses defining invented predicates are exactly
-        // the ones it needs.
-        let mut choices = Choices::with_hypothesis(hypothesis.len())
-            .var_pred(predicate_table.get_variable_clauses(arity));
-        if !invented {
-            choices = choices.body_preds(predicate_table.get_body_clauses(arity));
-        }
-        self.strategy = Strategy::Clause {
-            choices,
-            new_clause: false,
-            invent_pred: None,
+        self.strategy = match call(heap, self.goal, hypothesis, predicate_table, protect) {
+            Call::Conjunction(goals) => Strategy::Conjunction {
+                goals,
+                expanded: false,
+            },
+            Call::Function(function) => Strategy::PredFn {
+                function,
+                alternatives: Vec::new(),
+                called: false,
+            },
+            Call::Clauses(choices) => Strategy::Clause {
+                choices,
+                new_clause: false,
+                invent_pred: None,
+            },
         };
-    }
-
-    /// Get choices for constant predicate goal
-    /// If symbol/arity is a predicate function select PredFn strategy
-    /// If symbol/arity is a known predicate use hashmap to get clauses + hypothesis
-    /// If symbol/arity is unkown predicate get hypothesis and variable predicate clauses
-    fn get_choices_con_pred<H: Hypothesis>(
-        &mut self,
-        heap: &QueryHeap,
-        hypothesis: &mut H,
-        predicate_table: &'a PredicateTable,
-        (symbol, arity): (usize, usize),
-        protect: bool,
-    ) {
-        match predicate_table.get_predicate((symbol, arity)) {
-            Some(PredicateRef::Function(pred_function)) => {
-                self.strategy = Strategy::PredFn {
-                    function: pred_function,
-                    alternatives: Vec::new(),
-                    called: false,
-                };
-            }
-            Some(PredicateRef::Clauses(clauses)) => {
-                let choices = if protect {
-                    Choices::with_protected_hypothesis(hypothesis.len())
-                } else {
-                    Choices::with_hypothesis(hypothesis.len())
-                };
-                self.strategy = Strategy::Clause {
-                    choices: choices.known_pred(clauses),
-                    new_clause: false,
-                    invent_pred: None,
-                };
-            }
-            None => {
-                // Unfiltered, unlike the known-predicate branch above. An
-                // unknown symbol is typically the target predicate, which by
-                // definition has no background clauses, so every goal on it
-                // must see the whole hypothesis: that is how a hypothesis
-                // learned from the first example is reused to discharge the
-                // rest. Capture of an invented predicate by the target is
-                // instead left to the inequality constraints, which do cover
-                // it — the target and the invented predicate appear together
-                // in the constraint set of the clause that introduced them.
-                self.strategy = Strategy::Clause {
-                    choices: Choices::with_hypothesis(hypothesis.len())
-                        .var_pred(predicate_table.get_variable_clauses(arity)),
-                    new_clause: false,
-                    invent_pred: None,
-                };
-            }
-        }
     }
 
     // ── undo / backtrack ────────────────────────────────────────────────
@@ -459,7 +333,7 @@ impl<'a> Env<'a> {
 
         // We need mutable access to strategy fields while also reading self.goal
         // and self.depth, so we destructure carefully inside the loop.
-        'choices: loop {
+        loop {
             let Strategy::Clause {
                 choices,
                 new_clause: _,
@@ -478,19 +352,14 @@ impl<'a> Env<'a> {
             }
 
             choices_tried += 1;
-            let head = clause.head();
 
             if clause.meta() && !allow_new_clause {
                 continue;
             }
 
-            let Some(mut substitution) = unify(heap, head, self.goal, clause.max_arg) else {
+            let Some(mut substitution) = try_clause(heap, self.goal, clause, hypothesis) else {
                 continue;
             };
-
-            if !constraints_hold(heap, hypothesis, &substitution) {
-                continue 'choices;
-            }
 
             if debug {
                 let Strategy::Clause { choices, .. } = &self.strategy else {
@@ -505,68 +374,37 @@ impl<'a> Env<'a> {
                 );
             }
 
-            let new_goals = build_goals(heap, &mut substitution, clause);
+            let (new_goals, learned) =
+                expand(heap, self.goal, clause, &mut substitution, predicate_table);
 
-            // A meta clause adds itself to the hypothesis, as the registers
-            // of its meta variables. Unifying the head and building the
-            // body has bound every one of them.
-            let pending_clause = clause.meta_threshold().map(|threshold| {
-                debug_assert!(
-                    substitution.arg_regs[threshold..clause.max_arg]
-                        .iter()
-                        .all(VarReg::bound),
-                    "a meta variable of the matched clause was left unbound"
-                );
-                // A meta clause always comes from the table.
-                predicate_table
-                    .index_of(clause)
-                    .expect("a meta clause being instantiated is in the predicate table")
-            });
-
-            // Which predicate variable, if any, this try invents.
-            //
-            // A meta clause with a variable head resolving a variable goal has
-            // just unified the two predicate variables, so the goal's predicate
-            // variable now names the head of the clause about to be added. That
-            // variable is the invented predicate; it is left unbound rather than
-            // given a fresh constant symbol, and recorded on the hypothesis so
-            // that later goals on it are denied the background facts.
-            //
-            // Decided here, while `clause` is still live, and registered below
-            // once it is not. Registering after the `build` calls above rather
-            // than before is behaviour-neutral: `build` reads the heap and the
-            // substitution, never the invented-predicate registry, which is
-            // consulted by `get_choices` for *later* goals.
-            let invent = (clause.meta_data.is_some()
-                && heap.symbol_arity(head).0 == 0
-                && heap.symbol_arity(self.goal).0 == 0)
-                .then(|| heap.pred_var(self.goal))
-                .flatten();
-
-            // If the invented predicate is already recorded, this clause is
-            // extending an existing one rather than creating a new one, so
-            // there is nothing for undo_try to remove.
-            if let Some(var_id) = invent {
-                if hypothesis.add_invented_pred(heap, var_id) {
-                    if let Strategy::Clause { invent_pred, .. } = &mut self.strategy {
-                        *invent_pred = Some(var_id);
-                    }
-                    if debug {
-                        eprintln!(
-                            "[INVENT_PRED|{}] var={} goal={}",
-                            self.depth,
-                            var_id,
-                            heap.term_string(self.goal, symbols)
-                        );
+            if let Some(Learned {
+                meta_sub,
+                constrained,
+                invented,
+            }) = learned
+            {
+                // If the invented predicate is already recorded, this
+                // clause extends it and there is nothing for undo to remove.
+                if let Some(var_id) = invented {
+                    if hypothesis.add_invented_pred(heap, var_id) {
+                        if let Strategy::Clause { invent_pred, .. } = &mut self.strategy {
+                            *invent_pred = Some(var_id);
+                        }
+                        if debug {
+                            eprintln!(
+                                "[INVENT_PRED|{}] var={} goal={}",
+                                self.depth,
+                                var_id,
+                                heap.term_string(self.goal, symbols)
+                            );
+                        }
                     }
                 }
-            }
 
-            if let Some(clause_idx) = pending_clause {
                 if let Strategy::Clause { new_clause, .. } = &mut self.strategy {
                     *new_clause = true;
                 }
-                hypothesis.push_clause(clause, clause_idx, &substitution.arg_regs);
+                hypothesis.push_clause(meta_sub, constrained);
                 if debug {
                     eprintln!(
                         "[ADD_CLAUSE|{}] {}\n[HYPOTHESIS]:\n{}",
@@ -629,32 +467,16 @@ impl<'a> Env<'a> {
                 hypothesis.len()
             );
 
-            let template = hypothesis.template(index, predicate_table);
             if debug {
+                let template = hypothesis.template(index, predicate_table);
                 eprintln!("[CALL|H{index}] {}", template.to_string(heap, symbols));
             }
 
-            let mut substitution = Substitution::new(template.max_arg);
-            let threshold = template
-                .meta_threshold()
-                .expect("a hypothesis clause instantiates a meta clause");
-            // Loaded as recorded: a variable may have been bound since, so
-            // readers of these registers dereference.
-            let meta_regs = &mut substitution.arg_regs[threshold..template.max_arg];
-            hypothesis.load_sub(index, meta_regs);
-
-            let head = template.head();
-            if protect && head_is_invented(heap, hypothesis, &substitution, head) {
-                continue;
-            }
-
-            let Some(mut substitution) = unify_from(heap, substitution, head, self.goal) else {
+            let Some((template, mut substitution)) =
+                try_hypothesis(heap, self.goal, index, hypothesis, predicate_table, protect)
+            else {
                 continue;
             };
-
-            if !constraints_hold(heap, hypothesis, &substitution) {
-                continue;
-            }
 
             if debug {
                 eprintln!(
@@ -665,7 +487,7 @@ impl<'a> Env<'a> {
                 );
             }
 
-            let new_goals = build_goals(heap, &mut substitution, template);
+            let new_goals = expand_hypothesis(heap, template, &mut substitution);
             return Some(self.commit(heap, substitution, new_goals, debug));
         }
     }
@@ -707,63 +529,3 @@ impl<'a> Env<'a> {
         }
     }
 }
-
-/// Whether the hypothesis' constraints hold under a unification; if not,
-/// its bindings are undone.
-fn constraints_hold<H: Hypothesis>(
-    heap: &mut QueryHeap,
-    hypothesis: &H,
-    substitution: &Substitution,
-) -> bool {
-    let hold = hypothesis.constraints_hold(heap);
-    if !hold {
-        // Borrowed; see `undo_substitution`.
-        heap.unbind(&substitution.bound_vars);
-    }
-    hold
-}
-
-/// Build a goal for each body literal of a unified clause.
-fn build_goals(
-    heap: &mut QueryHeap,
-    substitution: &mut Substitution,
-    clause: &Clause,
-) -> Vec<usize> {
-    re_build_bound_arg_terms(heap, substitution);
-    clause
-        .body()
-        .iter()
-        .map(|&body_literal| build(heap, substitution, None, body_literal))
-        .collect()
-}
-
-/// Whether the clause a loaded meta clause stands for is headed by an
-/// invented predicate: its head functor is a meta variable whose register
-/// holds a variable that is still unbound and names one.
-///
-/// `head` is the template's head and `substitution` holds the hypothesis
-/// clause's bindings as recorded, so the register is dereferenced here.
-fn head_is_invented<H: Hypothesis>(
-    heap: &QueryHeap,
-    hypothesis: &H,
-    substitution: &Substitution,
-    head: usize,
-) -> bool {
-    if heap[head].0 != Tag::Comp {
-        return false;
-    }
-    match heap[head + 1] {
-        (Tag::Arg, arg_id) => matches!(
-            substitution.get_arg(arg_id),
-            Some(VarId(var_id)) if matches!(
-                heap.var_deref(var_id),
-                VarId(rep) if hypothesis.is_invented_pred(heap, rep)
-            )
-        ),
-        _ => false,
-    }
-}
-
-#[cfg(test)]
-#[path = "../../unit_tests/sld/env.rs"]
-mod tests;

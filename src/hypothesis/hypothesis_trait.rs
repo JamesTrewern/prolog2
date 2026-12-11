@@ -3,11 +3,13 @@
 
 use crate::app::SymbolDB;
 
-use super::{active_hypothesis::EMPTY, inline, ActiveHypothesis, ClauseH, MetaSubTrait, PackedH};
-use crate::bindings::{ArgRegs, Substitution, VarReg};
+use super::{
+    active_hypothesis::EMPTY, inline, ActiveHypothesis, ClauseH, MetaSub, MetaSubTrait, PackedH,
+};
+use crate::bindings::{Substitution, VarReg};
 use crate::{
     heap::{Heap, QueryHeap},
-    program::{Clause, PredicateTable, SymbolArity},
+    program::{BitFlag64, Clause, PredicateTable, SymbolArity},
     resolution::build,
 };
 
@@ -141,7 +143,7 @@ pub(crate) trait Hypothesis {
         unreachable!("only a learning hypothesis invents predicates")
     }
 
-    fn push_clause(&mut self, _template: &Clause, _clause_idx: usize, _arg_regs: &ArgRegs) {
+    fn push_clause(&mut self, _meta_sub: MetaSub, _constrained: BitFlag64) {
         unreachable!("only a learning hypothesis is added to")
     }
 

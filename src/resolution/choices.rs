@@ -90,7 +90,7 @@ impl<'a> Choices<'a> {
     /// For a goal that may *be* an invented predicate, which must see the
     /// clauses defining invented predicates -- they are the ones it needs.
     /// `len` is the hypothesis's current length.
-    pub(crate) fn with_hypothesis(len: usize) -> Self {
+    pub(super) fn with_hypothesis(len: usize) -> Self {
         Self {
             hypothesis: len,
             ..Self::default()
@@ -99,24 +99,24 @@ impl<'a> Choices<'a> {
 
     /// Offer the hypothesis, minus clauses headed by an invented predicate.
     /// `len` is its current length.
-    pub(crate) fn with_protected_hypothesis(len: usize) -> Self {
+    pub(super) fn with_protected_hypothesis(len: usize) -> Self {
         Self {
             protect_hypothesis: true,
             ..Self::with_hypothesis(len)
         }
     }
 
-    pub(crate) fn body_preds(mut self, clauses: &'a [Clause]) -> Self {
+    pub(super) fn body_preds(mut self, clauses: &'a [Clause]) -> Self {
         self.slices[BODY_PREDS] = clauses;
         self
     }
 
-    pub(crate) fn known_pred(mut self, clauses: &'a [Clause]) -> Self {
+    pub(super) fn known_pred(mut self, clauses: &'a [Clause]) -> Self {
         self.slices[KNOWN_PRED] = clauses;
         self
     }
 
-    pub(crate) fn var_pred(mut self, clauses: Option<&'a [Clause]>) -> Self {
+    pub(super) fn var_pred(mut self, clauses: Option<&'a [Clause]>) -> Self {
         self.slices[VAR_PRED] = clauses.unwrap_or_default();
         self
     }

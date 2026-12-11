@@ -4,7 +4,7 @@ use crate::app::SymbolDB;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use super::{Hypothesis, MetaSub, MetaSubTrait};
-use crate::bindings::{ArgRegs, VarBind::*, VarReg};
+use crate::bindings::{VarBind::*, VarReg};
 use crate::{
     heap::{Heap, QueryHeap},
     program::{BitFlag64, Clause, PredicateTable},
@@ -90,21 +90,11 @@ impl ActiveHypothesis {
         self.meta_subs.len() == 0
     }
 
-    /// Record the clause the registers `arg_regs` make of the meta clause
-    /// `template`, which sits at `clause_idx` in the predicate table.
-    pub fn push_clause(&mut self, template: &Clause, clause_idx: usize, arg_regs: &ArgRegs) {
-        let meta_data = template
-            .meta_data
-            .as_ref()
-            .expect("a hypothesis clause instantiates a meta clause");
-        let threshold = meta_data.meta_var_threshold;
-        self.constraints.push(meta_data.constrained_meta_vars);
-        self.meta_subs.push(MetaSub::from_arg_regs(
-            arg_regs,
-            clause_idx,
-            threshold,
-            template.max_arg,
-        ));
+    /// Add a clause, with the flags of its bindings that may not take the
+    /// same value.
+    pub fn push_clause(&mut self, meta_sub: MetaSub, constrained: BitFlag64) {
+        self.constraints.push(constrained);
+        self.meta_subs.push(meta_sub);
     }
 
     /// Whether the constrained bindings of every clause still hold
@@ -211,8 +201,8 @@ impl Hypothesis for ActiveHypothesis {
         ActiveHypothesis::remove_invented_pred(self, var_id)
     }
 
-    fn push_clause(&mut self, template: &Clause, clause_idx: usize, arg_regs: &ArgRegs) {
-        ActiveHypothesis::push_clause(self, template, clause_idx, arg_regs)
+    fn push_clause(&mut self, meta_sub: MetaSub, constrained: BitFlag64) {
+        ActiveHypothesis::push_clause(self, meta_sub, constrained)
     }
 
     fn pop_clause(&mut self) {

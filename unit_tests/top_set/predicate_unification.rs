@@ -7,7 +7,7 @@ use crate::bindings::{
 };
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*},
-    hypothesis::{ActiveHypothesis, MetaSubTrait, PackedMetaSubGroups},
+    hypothesis::{ActiveHypothesis, MetaSub, MetaSubTrait, PackedMetaSubGroups},
     parser::_build_clause,
     program::{Clause, PredicateTable},
     resolution::build,
@@ -92,10 +92,15 @@ fn build_hypothesis<const N: usize, const M: usize>(
         // hypotheses, so the test-only
         // `PredDefTable::extract_pred_defs_from_h` swaps it for the
         // arena index.
+        let meta_data = meta_rule.meta_data.as_ref().unwrap();
         h.push_clause(
-            meta_rule,
-            meta_rule.meta_data.as_ref().unwrap().id,
-            &arg_regs,
+            MetaSub::from_arg_regs(
+                &arg_regs,
+                meta_data.id,
+                meta_data.meta_var_threshold,
+                meta_rule.max_arg,
+            ),
+            meta_data.constrained_meta_vars,
         );
     }
 

@@ -19,7 +19,7 @@ pub fn unify(
 /// so pre-loading a meta clause's meta variables makes it unify as the
 /// clause those bindings stand for. A register may hold a variable that has
 /// been bound since; it is dereferenced when read.
-pub(crate) fn unify_from(
+pub(super) fn unify_from(
     heap: &mut QueryHeap,
     mut substitution: Substitution,
     addr1: usize,
