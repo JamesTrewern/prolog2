@@ -707,7 +707,7 @@ fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
         .pdt
         .test_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
     let hypothesis = meta_subs.as_slice();
-    let mut heap = QueryHeap::new(ctx.heap, None);
+    let mut heap = QueryHeap::new(ctx.heap);
 
     let mut literals = Vec::new();
     for index in 0..hypothesis.len() {
@@ -909,7 +909,7 @@ pub(super) fn report_positive<B: ExampleSet>(
         ctx,
     } = profiled;
     let examples = &Examples::find(positive, kept, rest, pos_goals, ctx);
-    let mut heap = QueryHeap::new(ctx.heap, None);
+    let mut heap = QueryHeap::new(ctx.heap);
     // The hypotheses the positive's own are set against.
     let bound = &within_bound(ctx.parallel.neg_noise);
 

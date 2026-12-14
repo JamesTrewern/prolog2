@@ -118,7 +118,7 @@ fn generalise_thread(
     prog_heap: &ProgramHeap,
     tx: &mpsc::SyncSender<HypothesisMsg>,
 ) {
-    let mut query_heap = QueryHeap::new(prog_heap, None);
+    let mut query_heap = QueryHeap::new(prog_heap);
 
     let mut proof = Proof::new(&query_heap, &[goal]);
 

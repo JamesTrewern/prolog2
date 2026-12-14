@@ -9,7 +9,7 @@ use crate::heap::{query_heap::QueryHeap, Heap};
 #[test]
 fn var_deref() {
     let prog = test_prog();
-    let mut heap = QueryHeap::new(prog, None);
+    let mut heap = QueryHeap::new(prog);
     heap.var_regs.extend_from_slice(&[
         VarId(1).into(),
         VarId(2).into(),

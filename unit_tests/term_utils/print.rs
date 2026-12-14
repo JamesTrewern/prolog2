@@ -15,7 +15,7 @@ fn dereference() {
     let f = symbols.set_const("f");
     let a = symbols.set_const("a");
 
-    let mut heap = QueryHeap::new(prog, None);
+    let mut heap = QueryHeap::new(prog);
     heap.var_regs.extend_from_slice(&[
         VarId(1).into(),
         VarId(2).into(),

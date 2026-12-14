@@ -18,8 +18,8 @@ fn clone_term() {
     let p = symbols.set_const("p");
 
     //Test simple
-    let mut heap = QueryHeap::new(prog, None);
-    let mut other = QueryHeap::new(prog, None);
+    let mut heap = QueryHeap::new(prog);
+    let mut other = QueryHeap::new(prog);
     other.cells = vec![(Comp, 3), (Con, f), (Con, a), (Arg, 0)];
     heap.clone_term_from_other(&other, 0, &mut HashMap::new());
     assert_eq!(&heap.cells, &[(Comp, 3), (Con, f), (Con, a), (Arg, 0),]);
@@ -133,7 +133,7 @@ mod clone_term_tests {
     fn repeated_variables_stay_shared() {
         let prog = test_prog();
         let symbols = test_symbols();
-        let mut heap = QueryHeap::new(prog, None);
+        let mut heap = QueryHeap::new(prog);
         let f = symbols.set_const("f");
 
         // Deliberately make the variable's id differ from the term's
@@ -171,7 +171,7 @@ mod clone_term_tests {
     fn a_shared_ref_map_links_separate_terms() {
         let prog = test_prog();
         let symbols = test_symbols();
-        let mut heap = QueryHeap::new(prog, None);
+        let mut heap = QueryHeap::new(prog);
         let p = symbols.set_const("p");
         let q = symbols.set_const("q");
 

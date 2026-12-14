@@ -180,7 +180,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
                 noisy.len(),
                 parallel.pos_noise
             );
-            let heap = QueryHeap::new(ctx.heap, None);
+            let heap = QueryHeap::new(ctx.heap);
             for goal in noisy {
                 println!("\t{}", heap.term_string(goal, ctx.state.symbols));
             }
@@ -247,7 +247,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
                 profile.neg_coverage.count(),
                 neg_goals.len()
             );
-            let heap = QueryHeap::new(ctx.heap, None);
+            let heap = QueryHeap::new(ctx.heap);
             for neg in profile.neg_coverage.iter() {
                 println!("\t{}", heap.term_string(neg_goals[neg], ctx.state.symbols));
             }
@@ -268,7 +268,7 @@ fn hypothesis_string(
     symbols: &SymbolDB,
 ) -> String {
     // Clauses are built to be printed, on a scratch heap.
-    let mut scratch = QueryHeap::new(heap, None);
+    let mut scratch = QueryHeap::new(heap);
     let clauses = hypothesis.inlined(targets, &mut scratch, predicate_table, symbols);
     let mut buffer = String::new();
     for clause in &clauses {

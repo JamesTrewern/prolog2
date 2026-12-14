@@ -15,7 +15,7 @@ fn check(heap: &QueryHeap, vars: &[usize]) -> bool {
 
 /// A heap with `n` unbound variable registers and nothing else.
 fn heap_with_vars(n: usize) -> QueryHeap<'static> {
-    let mut heap = QueryHeap::new(test_prog(), None);
+    let mut heap = QueryHeap::new(test_prog());
     for _ in 0..n {
         heap.new_var(VarReg::UNBOUND);
     }

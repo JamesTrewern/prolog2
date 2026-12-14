@@ -30,11 +30,11 @@ pub struct QueryHeap<'a> {
 }
 
 impl<'a> QueryHeap<'a> {
-    pub fn new(prog_cells: &'a [Cell], root: Option<&'a [Cell]>) -> QueryHeap<'a> {
+    pub fn new(prog_cells: &'a [Cell]) -> QueryHeap<'a> {
         QueryHeap {
             cells: Vec::new(),
             prog_cells,
-            root,
+            root: None,
             var_regs: Vec::new(),
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
         }
@@ -45,7 +45,7 @@ impl<'a> QueryHeap<'a> {
     /// For scratch heaps whose cells are later relocated into another heap:
     /// addresses that begin at zero need no program-length offset unwound at
     /// the point of the move.
-    pub(crate) fn detached() -> QueryHeap<'a> {
+    pub(crate) const fn detached() -> QueryHeap<'a> {
         QueryHeap {
             cells: Vec::new(),
             prog_cells: &[],

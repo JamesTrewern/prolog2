@@ -26,7 +26,7 @@ fn merge(
 /// A fresh, 0-indexed thread-local heap to build a test's clauses and
 /// predicate definitions against.
 fn thread_heap() -> QueryHeap<'static> {
-    QueryHeap::new(test_prog(), None)
+    QueryHeap::new(test_prog())
 }
 
 /// Deconstruct a per-hypothesis heap into the `(cells, var_regs)` pair

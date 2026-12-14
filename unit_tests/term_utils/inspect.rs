@@ -16,7 +16,7 @@ fn str_symbol_arity() {
     let f = symbols.set_const("f");
     let a = symbols.set_const("a");
 
-    let mut heap = QueryHeap::new(prog, None);
+    let mut heap = QueryHeap::new(prog);
 
     //p(a)
     heap.cells = vec![(Comp, 2), (Con, p), (Con, a)];

@@ -176,7 +176,7 @@ fn uncovered_report<B: ExampleSet>(profiled: Profiled<B>) -> NoiseReport {
         within_bound(ctx.parallel.neg_noise)
     ));
     if !unprovable.is_empty() {
-        let heap = QueryHeap::new(ctx.heap, None);
+        let heap = QueryHeap::new(ctx.heap);
         report.list(
             "No hypothesis entails",
             unprovable

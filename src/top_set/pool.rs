@@ -150,7 +150,7 @@ fn reduce<'m>(
 
         // Are all the positives still provable without it?
         let redundant = pos_goals.iter().all(|&goal| {
-            let mut query_heap = QueryHeap::new(heap, None);
+            let mut query_heap = QueryHeap::new(heap);
             let mut proof = Proof::with_hypothesis(&query_heap, &[goal], hypothesis.as_slice());
             proof.prove(&mut query_heap, state)
         });

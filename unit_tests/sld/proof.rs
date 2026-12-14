@@ -92,7 +92,7 @@ mod learning_switch_tests {
         let mut app = app();
         let goal = _build_clause(&mut app.prog_heap, "t(a).", &app.symbols)[0];
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut learning = Proof::new(&heap, &[goal]);
         assert!(
             learning.prove(&mut heap, app.state()),
@@ -104,7 +104,7 @@ mod learning_switch_tests {
             "the proof should have added exactly the one clause it needed"
         );
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         // Borrowed, so read only.
         let empty = ActiveHypothesis::default();
         let mut testing = Proof::with_hypothesis(&heap, &[goal], &empty);
@@ -162,7 +162,7 @@ mod hypothesis_resolution_tests {
         let mut app = app(1);
         let goals = [goal(&mut app, "t(a)."), goal(&mut app, "t(b).")];
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut proof = Proof::new(&heap, &goals);
 
         assert!(proof.prove(&mut heap, app.state()));
@@ -176,7 +176,7 @@ mod hypothesis_resolution_tests {
         let mut app = app(1);
         let goals = [goal(&mut app, "t(a)."), goal(&mut app, "t(c).")];
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut proof = Proof::new(&heap, &goals);
 
         assert!(!proof.prove(&mut heap, app.state()));
@@ -190,7 +190,7 @@ mod hypothesis_resolution_tests {
         let mut app = app(2);
         let goals = [goal(&mut app, "t(a)."), goal(&mut app, "t(c).")];
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut proof = Proof::new(&heap, &goals);
 
         assert!(proof.prove(&mut heap, app.state()));
@@ -207,7 +207,7 @@ mod hypothesis_resolution_tests {
             (goal(&mut app, "u(a)."), false),
         ];
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut learning = Proof::new(&heap, &[learn]);
         assert!(learning.prove(&mut heap, app.state()));
         let hypothesis = learning.hypothesis.clone();
@@ -229,7 +229,7 @@ mod hypothesis_resolution_tests {
         let mut app = app(1);
         let learn = goal(&mut app, "t(a).");
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut proof = Proof::new(&heap, &[learn]);
         assert!(proof.prove(&mut heap, app.state()));
 
@@ -256,7 +256,7 @@ mod hypothesis_resolution_tests {
             (goal(&mut app, "u(a)."), false),
         ];
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut learning = Proof::new(&heap, &[learn]);
         assert!(learning.prove(&mut heap, app.state()));
 
@@ -297,7 +297,7 @@ mod unbound_meta_constant_tests {
         app.resolution.max_clause = 1;
         let goal = _build_clause(&mut app.prog_heap, "t(a).", &app.symbols)[0];
 
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut proof = Proof::new(&heap, &[goal]);
         proof.prove(&mut heap, app.state()).then(|| {
             proof

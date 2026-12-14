@@ -21,7 +21,7 @@ fn push(heap: &mut QueryHeap, cells: &[Cell]) -> usize {
 }
 
 fn heap() -> QueryHeap<'static> {
-    QueryHeap::new(test_prog(), None)
+    QueryHeap::new(test_prog())
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn lists_of_compounds_compare_their_elements() {
 fn equal_strings_are_equal_terms() {
     let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog, None);
+    let mut heap = QueryHeap::new(prog);
     let hi = symbols.set_string("hi");
     let hi_again = symbols.set_string("hi");
     let ho = symbols.set_string("ho");

@@ -78,7 +78,7 @@ impl App {
         let query = query.as_ref();
         let literals = TokenStream::new(tokenise(query)?).parse_goals()?;
 
-        let mut query_heap = QueryHeap::new(&self.prog_heap, None);
+        let mut query_heap = QueryHeap::new(&self.prog_heap);
         let goals = build_clause(literals, None, &mut query_heap, true, &self.symbols);
         let mut vars = Vec::new();
         for literal in goals.iter() {

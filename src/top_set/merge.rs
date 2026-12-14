@@ -67,7 +67,7 @@ pub(super) fn merge_messages(
     heap: &ProgramHeap,
     progress: &impl Display,
 ) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
-    let mut acc_heap = QueryHeap::new(heap, None);
+    let mut acc_heap = QueryHeap::new(heap);
     let mut terms = TermIndex::default();
     // Rebuilt from each message's `(cells, var_regs)` so its terms can be read.
     let mut msg_heap = QueryHeap::detached();

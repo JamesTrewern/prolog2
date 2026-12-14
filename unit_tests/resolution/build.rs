@@ -84,7 +84,7 @@ fn rebuild_replaces_arg_with_fresh_ref() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // X (var 0) was left pointing at the program term at address 1.
@@ -133,7 +133,7 @@ fn unflagged_binding_is_untouched() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
 
     heap.var_regs = vec![Addr(1).into()];
     let mut sub = Substitution::default();
@@ -186,7 +186,7 @@ fn rebuild_resolves_nested_args_and_preserves_sharing() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.var_regs = vec![Addr(1).into()];
@@ -242,7 +242,7 @@ fn rebuild_shares_fresh_var_with_later_goal_build() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.var_regs = vec![Addr(1).into()];
@@ -292,7 +292,7 @@ fn rebuild_expands_arg_bound_to_query_term() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // The goal side already holds the tuple (a,b) in query space.
@@ -334,7 +334,7 @@ fn two_vars_bound_to_same_term_get_separate_copies() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.var_regs = vec![Addr(1).into(), Addr(1).into()];
@@ -393,7 +393,7 @@ fn distinct_args_get_distinct_vars() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
     let mut sub = Substitution::default();
 
@@ -428,7 +428,7 @@ fn arg_bound_to_var_emits_ref_without_allocating() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // Three query variables already exist; arg 0 is bound to the last.
@@ -467,7 +467,7 @@ fn arg_bound_to_addr_copies_structure() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([(Comp, 2), (Con, f), (Con, a)]); // q..q+3: f(a)
@@ -511,7 +511,7 @@ fn arg_bound_to_addr_containing_further_args() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     let mut sub = Substitution::default();
@@ -553,7 +553,7 @@ fn fresh_vars_shared_across_body_literals() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
     let mut sub = Substitution::default();
 
@@ -607,7 +607,7 @@ fn all_structure_tags_expand_args() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
     let mut sub = Substitution::default();
 
@@ -656,7 +656,7 @@ fn list_with_arg_tail_splices() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([LIS, (Con, c), EMPTY_LIS]); // q..q+3: [c]
@@ -691,7 +691,7 @@ fn arg_bound_to_empty_list() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([EMPTY_LIS]); // q
@@ -726,7 +726,7 @@ fn ground_template_is_copied_verbatim() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
     let mut sub = Substitution::default();
 
@@ -759,7 +759,7 @@ fn bare_arg_template() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
     let mut sub = Substitution::default();
 
@@ -806,7 +806,7 @@ fn non_meta_args_pass_through_unchanged() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // Non-meta args are packed into the low ids and the meta args form the
@@ -856,7 +856,7 @@ fn non_meta_arg_ignores_an_existing_binding() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // Non-meta args are packed into the low ids and the meta args form the
@@ -898,7 +898,7 @@ fn unbound_meta_var_creates_fresh_var() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // Non-meta args are packed into the low ids and the meta args form the
@@ -930,7 +930,7 @@ fn meta_var_bound_to_var_emits_ref() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.var_regs = vec![VarReg::UNBOUND; 2];
@@ -978,7 +978,7 @@ fn metarule_end_to_end_matches_env_ordering() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // X and Y are ordinary and so sit below the threshold; P and Q are the
@@ -1046,7 +1046,7 @@ fn meta_threshold_works_at_the_top_of_the_arg_range() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // The single meta variable is the highest arg, which is what a
@@ -1091,7 +1091,7 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // A1 is at the threshold and so is a meta var; A0 is below it and is
@@ -1143,7 +1143,7 @@ fn hypothesis_ref_bound_to_const_materialises_it() {
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([
@@ -1175,7 +1175,7 @@ fn hypothesis_ref_unbound_stays_a_ref() {
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([
@@ -1202,7 +1202,7 @@ fn hypothesis_ref_bound_to_var_collapses_to_representative() {
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([
@@ -1241,7 +1241,7 @@ fn hypothesis_ref_bound_to_program_constant() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([
@@ -1273,7 +1273,7 @@ fn hypothesis_ref_to_structure_is_copied_per_occurrence() {
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([
@@ -1320,7 +1320,7 @@ fn hypothesis_refs_and_args_built_as_goal_and_as_template() {
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([
@@ -1370,7 +1370,7 @@ fn hypothesis_ref_binding_is_time_dependent() {
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([
@@ -1430,7 +1430,7 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // Goal p(X) in query space.
@@ -1485,7 +1485,7 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([(Comp, 2), (Con, p), (Var, 0)]);
@@ -1566,7 +1566,7 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     heap.cells.extend([(Comp, 3), (Con, p), (Var, 0), (Var, 1)]);
@@ -1626,7 +1626,7 @@ fn head_arg_binds_to_goal_structure_and_flows_into_body() {
         ],
     );
     prog.extend_from_slice(&cells);
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
     // Goal p([a]) -- fully ground, in query space.

@@ -22,7 +22,7 @@ fn template_head(heap: &mut QueryHeap) -> usize {
 
 #[test]
 fn a_head_bound_to_an_invented_predicate_variable_is_invented() {
-    let mut heap = QueryHeap::new(test_prog(), None);
+    let mut heap = QueryHeap::new(test_prog());
     let head = template_head(&mut heap);
     let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
@@ -38,7 +38,7 @@ fn a_head_bound_to_an_invented_predicate_variable_is_invented() {
 
 #[test]
 fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
-    let mut heap = QueryHeap::new(test_prog(), None);
+    let mut heap = QueryHeap::new(test_prog());
     let head = template_head(&mut heap);
     let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
@@ -58,7 +58,7 @@ fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
 
 #[test]
 fn a_head_bound_to_a_constant_is_not_invented() {
-    let mut heap = QueryHeap::new(test_prog(), None);
+    let mut heap = QueryHeap::new(test_prog());
     let head = template_head(&mut heap);
     let p = test_symbols().set_const("step_tests_p");
     let p_addr = heap.heap_push((Con, p));
@@ -72,7 +72,7 @@ fn a_head_bound_to_a_constant_is_not_invented() {
 
 #[test]
 fn a_constant_headed_template_is_not_invented() {
-    let mut heap = QueryHeap::new(test_prog(), None);
+    let mut heap = QueryHeap::new(test_prog());
     let p = test_symbols().set_const("step_tests_p");
     heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
@@ -204,7 +204,7 @@ mod call_tests {
     #[test]
     fn a_tuple_goal_is_a_conjunction_of_its_elements() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "(q(a),r(c)).");
 
         let call = call(
@@ -227,7 +227,7 @@ mod call_tests {
     #[test]
     fn a_predicate_function_goal_is_a_function() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "a == a.");
 
         let call = call(
@@ -243,7 +243,7 @@ mod call_tests {
     #[test]
     fn a_known_constant_gets_its_own_clauses_and_the_hypothesis() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut hypothesis = ActiveHypothesis::default();
         let target = goal(&app, &mut heap, "t(a).");
         learn(&app, &mut heap, &mut hypothesis, target);
@@ -262,7 +262,7 @@ mod call_tests {
     #[test]
     fn an_unknown_constant_gets_meta_clauses_and_the_whole_hypothesis() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut hypothesis = ActiveHypothesis::default();
         let target = goal(&app, &mut heap, "t(a).");
         learn(&app, &mut heap, &mut hypothesis, target);
@@ -279,7 +279,7 @@ mod call_tests {
     #[test]
     fn a_variable_gets_body_and_meta_clauses_and_the_whole_hypothesis() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "P(a).");
 
         let call = call(
@@ -298,7 +298,7 @@ mod call_tests {
     #[test]
     fn an_invented_predicate_is_not_offered_body_clauses_when_protected() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut hypothesis = ActiveHypothesis::default();
         let goal = goal(&app, &mut heap, "P(a).");
         // Learning from a variable goal invents its predicate.
@@ -326,7 +326,7 @@ mod try_tests {
     #[test]
     fn a_matching_clause_gives_the_variables_it_bound() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "r(X).");
         let var_id = var_at(&heap, goal + 2);
 
@@ -345,7 +345,7 @@ mod try_tests {
     #[test]
     fn a_failed_unification_leaves_the_heap_as_it_was() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         // X is bound to `a` before the second argument fails.
         let goal = goal(&app, &mut heap, "s(X,b).");
         let var_id = var_at(&heap, goal + 2);
@@ -366,7 +366,7 @@ mod try_tests {
     #[test]
     fn a_unification_that_breaks_a_hypothesis_constraint_is_undone() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut hypothesis = ActiveHypothesis::default();
         let target = goal(&app, &mut heap, "t(a).");
         let body_goal = learn(&app, &mut heap, &mut hypothesis, target)[0];
@@ -390,7 +390,7 @@ mod try_tests {
     #[test]
     fn a_hypothesis_clause_is_tried_through_its_meta_clause() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut hypothesis = ActiveHypothesis::default();
         let target = goal(&app, &mut heap, "t(a).");
         let body_goal = learn(&app, &mut heap, &mut hypothesis, target)[0];
@@ -415,7 +415,7 @@ mod try_tests {
     #[test]
     fn a_hypothesis_clause_that_does_not_match_fails() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut hypothesis = ActiveHypothesis::default();
         let target = goal(&app, &mut heap, "t(a).");
         learn(&app, &mut heap, &mut hypothesis, target);
@@ -429,7 +429,7 @@ mod try_tests {
     #[test]
     fn a_clause_headed_by_an_invented_predicate_is_skipped_when_protected() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let mut hypothesis = ActiveHypothesis::default();
         let invented = goal(&app, &mut heap, "P(a).");
         learn(&app, &mut heap, &mut hypothesis, invented);
@@ -458,7 +458,7 @@ mod expand_tests {
     #[test]
     fn a_program_clause_gives_its_body_and_learns_nothing() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "g(a).");
         let rule = &clauses(&app, "g", 1)[0];
         let hypothesis = ActiveHypothesis::default();
@@ -480,7 +480,7 @@ mod expand_tests {
     #[test]
     fn a_fact_gives_no_goals() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "q(a).");
         let fact = clauses(&app, "q", 1)
             .iter()
@@ -505,7 +505,7 @@ mod expand_tests {
     #[test]
     fn a_meta_clause_gives_its_body_and_the_clause_learned() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "t(a).");
         let meta = meta_clause(&app);
         let hypothesis = ActiveHypothesis::default();
@@ -558,7 +558,7 @@ mod expand_tests {
     #[test]
     fn a_meta_clause_resolving_a_variable_goal_invents_its_predicate() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "P(a).");
         let p_var = heap.pred_var(goal).expect("P is a variable");
         let meta = meta_clause(&app);
@@ -588,7 +588,7 @@ mod head_constraint_tests {
         let app = App::default()
             .load_code("P(A,B), {P,A,B}.")
             .expect("test program should load");
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, query);
         let meta_fact = &app
             .predicate_table
@@ -620,7 +620,7 @@ mod head_constraint_tests {
     #[test]
     fn a_body_only_meta_variable_is_not_checked_at_the_head() {
         let app = app();
-        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, "t(a).");
         let hypothesis = ActiveHypothesis::default();
         assert!(try_clause(&mut heap, goal, meta_clause(&app), &hypothesis).is_some());

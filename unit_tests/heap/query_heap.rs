@@ -9,7 +9,7 @@ mod branch_tests {
 
     /// A heap with one named, bound variable and one named, unbound one.
     fn parent(prog: &crate::heap::ProgramHeap) -> QueryHeap<'_> {
-        let mut heap = QueryHeap::new(prog, None);
+        let mut heap = QueryHeap::new(prog);
         let a = test_symbols().set_const("a");
         let bound = heap.set_var(None); // var 0, cell 0
         let unbound = heap.set_var(None); // var 1, cell 1

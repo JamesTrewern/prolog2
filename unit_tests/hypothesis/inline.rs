@@ -22,7 +22,7 @@ fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String
         .map(|clause| _build_clause(&mut prog, clause, symbols))
         .collect();
     let t = symbols.set_const("t");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     // Rebuilt in query space with every variable left an `Arg`, as the
     // clauses of a hypothesis are.
     let clauses: ClauseH = parsed

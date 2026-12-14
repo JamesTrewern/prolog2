@@ -124,7 +124,7 @@ fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) 
     };
     let mut coverage = B::empty();
     for (i, &goal) in goals.iter().enumerate() {
-        let mut query_heap = QueryHeap::new(ctx.heap, None);
+        let mut query_heap = QueryHeap::new(ctx.heap);
         let mut proof = Proof::with_hypothesis(&query_heap, &[goal], meta_subs);
         if proof.prove(&mut query_heap, state) {
             coverage.set(i);

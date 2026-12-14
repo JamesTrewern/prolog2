@@ -51,7 +51,7 @@ fn handle_ref() {
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
     let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
 
     // Handle ref bound to ref
     heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1)];
@@ -97,7 +97,7 @@ fn next_cell() {
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
     let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
 
     // Handle ref bound to ref
     heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1)];
@@ -164,7 +164,7 @@ fn next_cell_with_addr() {
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
     let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
 
     // Handle ref bound to ref
     heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1)];
@@ -250,7 +250,7 @@ fn next_cell_with_addr_arg_deref() {
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
     let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let mut sub = Substitution::default();
 
     // Handle arg jump to strucuture
@@ -304,7 +304,7 @@ fn sub_walk_simple() {
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
     let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let sub = Substitution::default();
 
     //p(X(X,X),a)
@@ -340,7 +340,7 @@ fn sub_walk_with_ref_jump() {
     let p = symbols.set_const("p");
     let q = symbols.set_const("q");
     let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let sub = Substitution::default();
 
     //p(q((a,a)),a)
@@ -385,7 +385,7 @@ fn sub_walk_with_arg_jump() {
     let p = symbols.set_const("p");
     let q = symbols.set_const("q");
     let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let mut sub = Substitution::default();
 
     //p(q((a,a)),a)
@@ -431,7 +431,7 @@ fn sub_walk_with_arg_ref_jump() {
     let q = symbols.set_const("q");
     let a = symbols.set_const("a");
     let b = symbols.set_const("b");
-    let mut heap = QueryHeap::new(&prog, None);
+    let mut heap = QueryHeap::new(&prog);
     let mut sub = Substitution::default();
 
     //Arg jump first
@@ -561,6 +561,6 @@ fn return_from_jump_before_subwalk() {
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
     let a = symbols.set_const("a");
-    let heap = QueryHeap::new(&prog, None);
+    let heap = QueryHeap::new(&prog);
     let sub = Substitution::default();
 }
