@@ -47,12 +47,7 @@
         "from_graveyard_to_battlefield/2",
         
         "all_from_graveyard_to_hand/2",
-        "all_from_graveyard_to_battlefield/2",
-        "a/2",
-        "zone_graveyard/2",
-        "to_battlefield/2",
-        "the/2",
-        "zone_battlefield/2"
+        "all_from_graveyard_to_battlefield/2"
     ],
     "examples": {
         "pos": [

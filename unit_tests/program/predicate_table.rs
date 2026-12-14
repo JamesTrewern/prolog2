@@ -365,6 +365,10 @@ fn set_body() {
         pred_table.set_body((pred_func, 2), true),
         Err("Can't set predicate function to body")
     );
+    assert_eq!(
+        pred_table.set_body((usize::MAX, 2), true),
+        Err("No such predicate to set as body")
+    );
 
     // p/2 was set in the fixture.
     assert_eq!(

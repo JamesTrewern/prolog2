@@ -52,3 +52,17 @@ fn source_with_no_clauses_loads() {
         assert!(App::default().load_code(code).is_ok(), "{code:?}");
     }
 }
+
+#[test]
+fn an_unknown_body_predicate_is_an_error() {
+    use crate::Error;
+
+    let app = || App::default().load_code("q(a).").unwrap();
+    assert!(app().add_body_predicates(["q/1"]).is_ok());
+    for unknown in ["missing/1", "q/2"] {
+        let Err(Error::BodyPred(message)) = app().add_body_predicates([unknown]) else {
+            panic!("{unknown} is not defined");
+        };
+        assert!(message.contains(unknown), "{message}");
+    }
+}

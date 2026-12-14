@@ -146,3 +146,19 @@ fn a_stale_field_name_is_rejected() {
         "the error should name the offending field, got: {err}"
     );
 }
+
+/// Every shipped config builds an engine: its files load and each body
+/// predicate it names is defined.
+#[test]
+fn every_shipped_config_loads() {
+    let failures: Vec<String> = shipped_configs()
+        .iter()
+        .filter_map(|path| {
+            let path = path.to_str().expect("config paths are UTF-8");
+            prolog2::app::App::from_config_json(path)
+                .err()
+                .map(|error| format!("{path}: {error}"))
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

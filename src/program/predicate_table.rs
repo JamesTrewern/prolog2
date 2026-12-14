@@ -515,9 +515,13 @@ impl PredicateTable {
     /// its arity block when set, and to the end of the body part when
     /// cleared. Both are a rotation within the block, so no other block and
     /// no other arity is disturbed.
-    pub fn set_body(&mut self, symbol_arity: SymbolArity, value: bool) -> Result<(), &str> {
+    ///
+    /// # Errors
+    ///
+    /// If the predicate has no clauses, or is a predicate function.
+    pub fn set_body(&mut self, symbol_arity: SymbolArity, value: bool) -> Result<(), &'static str> {
         let Ok(idx) = self.find_predicate(symbol_arity) else {
-            return Ok(()); //Err("Can't set non existing predicate to body"),
+            return Err("No such predicate to set as body");
         };
         let range = match &self[idx].predicate {
             Predicate::Function(_) => return Err("Can't set predicate function to body"),
