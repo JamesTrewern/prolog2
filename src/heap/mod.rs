@@ -7,17 +7,17 @@
 //! store are in the [`SymbolDB`](crate::app::SymbolDB), which is passed alongside a
 //! heap wherever a term is read from text or printed.
 
-mod heap;
 mod program_heap;
 mod query_heap;
+mod r#trait;
 mod walk;
 
 // Public: what a predicate function needs to read its goal and build a result.
 // `HeapPoint` and `VarReg` are here because they appear in the signatures of
 // public `QueryHeap` methods rather than because they are named directly.
-pub use heap::{Cell, Heap, Tag, EMPTY_LIS, LIS};
 pub use program_heap::ProgramHeap;
 pub use query_heap::{HeapPoint, QueryHeap};
+pub use r#trait::{Cell, Heap, Tag, EMPTY_LIS, LIS};
 pub use walk::{TermWalk, Walk};
 
 // Internal: argument registers belong to clause resolution, and the paired
