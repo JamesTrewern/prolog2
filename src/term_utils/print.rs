@@ -14,6 +14,14 @@ pub trait TermPrint: Heap {
         buf
     }
 
+    /// The source name of variable `var_id`, or `Ref_<var_id>` without one.
+    fn var_string(&self, var_id: usize, symbols: &SymbolDB) -> String {
+        match symbols.var_symbol(var_id, self.get_id()) {
+            Some(symbol) => symbol.to_string(),
+            None => format!("Ref_{var_id}"),
+        }
+    }
+
     ///Debug function for printing formatted string of current heap state
     fn _print_heap(&self, symbols: &SymbolDB) {
         self._print_heap_from(0, symbols);
@@ -194,18 +202,7 @@ fn term_string_rec(
         },
         Var => match heap.var_deref(heap[*addr].1) {
             Addr(mut ref_addr) => term_string_rec(heap, &mut ref_addr, buf, symbols),
-            VarId(var_id) => match heap.var_name(var_id) {
-                Some(symbol) => buf.write_str(&symbol),
-                // Name the *representative*, not the cell. Unifying two
-                // free variables aliases one to the other without binding
-                // either to a term, so several distinct cell ids can
-                // denote a single variable. Printing the cell id gives
-                // that one variable several names, which matters most for
-                // invented predicates: an invented predicate reached
-                // through an alias would render as a second, apparently
-                // unrelated predicate.
-                None => write!(buf, "Ref_{var_id}"),
-            },
+            VarId(var_id) => buf.write_str(&heap.var_string(var_id, symbols)),
         },
         Int => {
             let value: isize = unsafe { mem::transmute_copy(&heap[*addr].1) };

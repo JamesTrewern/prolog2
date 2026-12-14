@@ -90,8 +90,8 @@ impl App {
                     // read, so the heap has a name for each.
                     .map(|&var_id| {
                         (
-                            query_heap
-                                .var_name(var_id)
+                            self.symbols
+                                .var_symbol(var_id, query_heap.get_id())
                                 .expect("a parsed query variable is always named"),
                             var_id,
                         )
@@ -291,7 +291,7 @@ impl<'a> Iterator for QuerySession<'a> {
                     (
                         name.clone(),
                         match self.heap.var_deref(*var_id) {
-                            VarId(var_id) => self.heap.var_string(var_id),
+                            VarId(var_id) => self.heap.var_string(var_id, self.state.symbols),
                             Addr(addr) => self.heap.term_string(addr, self.state.symbols),
                         },
                     )

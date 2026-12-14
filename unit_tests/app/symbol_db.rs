@@ -38,3 +38,13 @@ fn interning_a_new_constant_after_inventing_is_refused() {
     symbols.next_inv();
     symbols.set_const("interned_after_inventing");
 }
+
+#[test]
+fn a_variable_is_named_per_heap() {
+    let symbols = &SymbolDB::new();
+    symbols.set_var_symbol(0, 3, "X");
+
+    assert_eq!(symbols.var_symbol(0, 3).as_deref(), Some("X"));
+    assert_eq!(symbols.var_symbol(0, 4), None, "same id on another heap");
+    assert_eq!(symbols.var_symbol(1, 3), None);
+}

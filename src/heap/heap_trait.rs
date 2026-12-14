@@ -1,9 +1,6 @@
 use super::{HeapPoint, Tag::*};
 use crate::bindings::VarBind::{self, *};
-use std::{
-    ops::{Index, IndexMut, Range, RangeFrom},
-    sync::Arc,
-};
+use std::ops::{Index, IndexMut, Range, RangeFrom};
 
 /// Tag discriminant for heap cells.
 ///
@@ -68,13 +65,12 @@ pub trait Heap:
     /// Drop everything added since `heap_point` was taken.
     fn truncate(&mut self, heap_point: HeapPoint);
 
-    /// The source name of variable register `var_id`, if it has one.
-    fn var_name(&self, _var_id: usize) -> Option<Arc<str>> {
-        None
+    /// Which heap this is, for naming its variables: a variable id means
+    /// nothing outside the heap that created it. `usize::MAX` for a heap
+    /// whose variables are never named.
+    fn get_id(&self) -> usize {
+        usize::MAX
     }
-
-    /// Record the source name of variable register `var_id`.
-    fn set_var_name(&mut self, _var_id: usize, _symbol: Arc<str>) {}
 
     /// Unbind each variable in `bound_vars`.
     fn unbind(&mut self, bound_vars: &[usize]);

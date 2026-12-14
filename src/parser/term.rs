@@ -147,7 +147,7 @@ fn encode_var(
         None if query => {
             let var_id = heap.set_var(None);
             var_values.insert(symbol.clone(), var_id);
-            heap.set_var_name(var_id, symbol.into());
+            symbols.set_var_symbol(var_id, heap.get_id(), symbol);
         }
         None => {
             let arg = var_values.len();

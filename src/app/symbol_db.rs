@@ -5,9 +5,9 @@
 //! directions.
 //!
 //! Clause `Arg`s are named here too, by the program address of the cell.
-//! Query variable names are *not* here: a variable is identified by a
-//! register id that means nothing outside the heap that created it, so each
-//! [`QueryHeap`](crate::heap::QueryHeap) keeps its own.
+//! Query variables are named here as well, by register id together with
+//! the id of the heap that created them, as a register id means nothing
+//! outside that heap.
 //!
 //! A [`SymbolDB`] is owned by an [`App`](super::App) rather than living in a
 //! global static, so two engines in one process keep separate symbol spaces.
@@ -84,6 +84,8 @@ pub struct SymbolDB {
     /// cell: `Arg` ids are clause-local, so only the cell's position
     /// identifies a variable within the program.
     arg_symbols: RwLock<HashMap<usize, Arc<str>>>,
+    /// Source names of query variables, keyed by `(var_id, heap_id)`.
+    var_symbols: RwLock<HashMap<(usize, usize), Arc<str>>>,
 }
 
 impl Default for SymbolDB {
@@ -109,6 +111,7 @@ impl SymbolDB {
             strings: RwLock::new(Interned::default()),
             next_inv: AtomicUsize::new(0),
             arg_symbols: RwLock::new(HashMap::new()),
+            var_symbols: RwLock::new(HashMap::new()),
         }
     }
 
@@ -173,6 +176,23 @@ impl SymbolDB {
             .write()
             .unwrap()
             .insert(addr, symbol.into());
+    }
+
+    /// The source name of variable `var_id` of heap `heap_id`.
+    pub fn var_symbol(&self, var_id: usize, heap_id: usize) -> Option<Arc<str>> {
+        self.var_symbols
+            .read()
+            .unwrap()
+            .get(&(var_id, heap_id))
+            .cloned()
+    }
+
+    /// Record the source name of variable `var_id` of heap `heap_id`.
+    pub fn set_var_symbol(&self, var_id: usize, heap_id: usize, symbol: impl Into<Arc<str>>) {
+        self.var_symbols
+            .write()
+            .unwrap()
+            .insert((var_id, heap_id), symbol.into());
     }
 
     pub fn get_string(&self, index: usize) -> Arc<str> {

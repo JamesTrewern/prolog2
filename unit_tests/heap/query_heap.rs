@@ -3,14 +3,18 @@ mod branch_tests {
     use crate::bindings::VarBind::{Addr, VarId};
     use crate::test_helpers::test_symbols;
 
+    fn name(heap: &QueryHeap, var_id: usize) -> Option<std::sync::Arc<str>> {
+        test_symbols().var_symbol(var_id, heap.get_id())
+    }
+
     /// A heap with one named, bound variable and one named, unbound one.
     fn parent(prog: &crate::heap::ProgramHeap) -> QueryHeap<'_> {
         let mut heap = QueryHeap::new(prog, None);
         let a = test_symbols().set_const("a");
         let bound = heap.set_var(None); // var 0, cell 0
         let unbound = heap.set_var(None); // var 1, cell 1
-        heap.set_var_name(bound, "X".into());
-        heap.set_var_name(unbound, "Y".into());
+        test_symbols().set_var_symbol(bound, heap.get_id(), "X");
+        test_symbols().set_var_symbol(unbound, heap.get_id(), "Y");
         let a_addr = heap.heap_push((Con, a));
         heap.bind(bound, Addr(a_addr));
         heap
@@ -38,8 +42,8 @@ mod branch_tests {
         let heap = parent(prog);
         let branches = heap.branch_inherit(1);
 
-        assert_eq!(&*branches[0].var_name(0).unwrap(), "X");
-        assert_eq!(&*branches[0].var_name(1).unwrap(), "Y");
+        assert_eq!(&*name(&branches[0], 0).unwrap(), "X");
+        assert_eq!(&*name(&branches[0], 1).unwrap(), "Y");
     }
 
     #[test]
@@ -52,10 +56,10 @@ mod branch_tests {
         // Above the inherited registers, so it cannot collide with X or Y.
         let fresh = branch.set_var(None);
         assert_eq!(fresh, 2);
-        branch.set_var_name(fresh, "Z".into());
+        test_symbols().set_var_symbol(fresh, branch.get_id(), "Z");
 
-        assert_eq!(&*branch.var_name(fresh).unwrap(), "Z");
-        assert_eq!(&*branch.var_name(0).unwrap(), "X", "inherited name intact");
+        assert_eq!(&*name(branch, fresh).unwrap(), "Z");
+        assert_eq!(&*name(branch, 0).unwrap(), "X", "inherited name intact");
     }
 
     #[test]
@@ -70,11 +74,10 @@ mod branch_tests {
         let fresh = branch.set_var(None);
         assert_eq!(fresh, 0, "registers start empty");
         assert_eq!(
-            branch.var_name(0),
+            name(branch, 0),
             None,
             "a ground branch's fresh variable must not pick up the parent's X"
         );
-        assert_eq!(branch.var_string(0), "Ref_0");
     }
 
     #[test]

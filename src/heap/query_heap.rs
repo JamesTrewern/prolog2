@@ -4,17 +4,12 @@ use crate::bindings::{
     VarReg,
 };
 use std::{
-    collections::HashMap,
     ops::{Index, IndexMut, Range, RangeFrom},
-    sync::Arc,
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
-/// Source names for a heap's variables, keyed by variable register id.
-///
-/// Sparse: only variables that came from parsed source have a name at all.
-/// Everything resolution invents during a proof is unnamed and renders as
-/// `Ref_<id>`, which is the common case by a wide margin.
-pub(crate) type VarNames = HashMap<usize, Arc<str>>;
+/// The id the next heap takes, see [`Heap::get_id`].
+static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
 /// (Heap cells length, Variable registers length)
 pub type HeapPoint = (usize, usize);
@@ -28,32 +23,10 @@ pub struct QueryHeap<'a> {
     pub(crate) cells: Vec<Cell>,
     prog_cells: &'a [Cell],
     /// The cells of the heap this one was branched from, read-only.
-    ///
-    /// Addresses run `[prog_cells][root][cells]`, and `IndexMut` refuses
-    /// anything below the end of `root`, so a branch can read everything its
-    /// parent had allocated while writing only its own cells.
-    ///
-    /// Held as a plain slice rather than a pointer back to the parent heap:
-    /// that is what makes a `QueryHeap` `Send`, so branches can be handed to
-    /// different threads. The cost is that branches do not nest -- a branch
-    /// of a branch would have two ancestors' cells to stitch together, and
-    /// [`Self::branch`] rejects it.
     root: Option<&'a [Cell]>,
     pub(crate) var_regs: Vec<VarReg>, //Reference binding registers
-    /// Names of variables this heap created.
-    var_names: VarNames,
-    /// Names of the parent's variables, for a branch that inherited its
-    /// registers.
-    ///
-    /// `Some` only for [`Self::branch_inherit`]. Those branches clone the
-    /// parent's registers, so a parent variable keeps its id in the branch
-    /// and the parent's names apply unchanged; variables the branch goes on
-    /// to create land above `var_regs.len()` and so cannot collide with one.
-    ///
-    /// `None` for [`Self::branch_ground`], whose registers start empty: its
-    /// id 0 is a different variable from the parent's id 0, and inheriting
-    /// names would print a fresh variable under a parent's name.
-    root_var_names: Option<&'a VarNames>,
+    /// Keys this heap's variable names in the `SymbolDB`.
+    id: usize,
 }
 
 impl<'a> QueryHeap<'a> {
@@ -63,8 +36,7 @@ impl<'a> QueryHeap<'a> {
             prog_cells,
             root,
             var_regs: Vec::new(),
-            var_names: VarNames::new(),
-            root_var_names: None,
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
         }
     }
 
@@ -79,8 +51,7 @@ impl<'a> QueryHeap<'a> {
             prog_cells: &[],
             root: None,
             var_regs: Vec::new(),
-            var_names: VarNames::new(),
-            root_var_names: None,
+            id: usize::MAX,
         }
     }
 
@@ -159,8 +130,13 @@ impl<'a> QueryHeap<'a> {
                 } else {
                     Vec::new()
                 },
-                var_names: VarNames::new(),
-                root_var_names: inherit.then_some(&self.var_names),
+                // Inherited registers keep their ids, so the parent's names
+                // apply; empty ones start again from 0 and must not.
+                id: if inherit {
+                    self.id
+                } else {
+                    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+                },
             })
             .collect()
     }
@@ -194,13 +170,6 @@ impl<'a> QueryHeap<'a> {
         }
         println!("------------");
     }
-
-    pub fn var_string(&self, var_id: usize) -> String {
-        match self.var_name(var_id) {
-            Some(symbol) => symbol.to_string(),
-            None => format!("Ref_{var_id}"),
-        }
-    }
 }
 
 impl Heap for QueryHeap<'_> {
@@ -212,20 +181,8 @@ impl Heap for QueryHeap<'_> {
         QueryHeap::truncate(self, heap_point)
     }
 
-    /// This heap's own names, then an inherited parent's.
-    ///
-    /// The two ranges are disjoint: a branch that inherited names also
-    /// inherited the registers they belong to, so its own variables start
-    /// above them.
-    fn var_name(&self, var_id: usize) -> Option<Arc<str>> {
-        self.var_names
-            .get(&var_id)
-            .or_else(|| self.root_var_names?.get(&var_id))
-            .cloned()
-    }
-
-    fn set_var_name(&mut self, var_id: usize, symbol: Arc<str>) {
-        self.var_names.insert(var_id, symbol);
+    fn get_id(&self) -> usize {
+        self.id
     }
 
     fn heap_push(&mut self, cell: Cell) -> usize {
