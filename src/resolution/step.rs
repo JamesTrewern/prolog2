@@ -10,11 +10,11 @@ use super::{
     unification::{unify, unify_from},
 };
 use crate::{
-    bindings::{Substitution, VarBind::VarId, VarReg},
+    bindings::{ArgRegs, Substitution, VarBind::VarId, VarReg},
     heap::{Heap, QueryHeap, Tag},
     hypothesis::{Hypothesis, MetaSub},
     predicate_modules::PredicateFunction,
-    program::{BitFlag64, Clause, PredicateRef, PredicateTable},
+    program::{BitFlag64, Clause, MetaData, PredicateRef, PredicateTable},
 };
 
 /// What a goal resolves against.
@@ -101,7 +101,8 @@ pub(crate) fn call<'a>(
 }
 
 /// Unify `goal` with the head of a program clause, then check the
-/// hypothesis' constraints. On failure the heap is left as it was.
+/// constraints of the clause itself, if it is a meta clause, and of the
+/// hypothesis. On failure the heap is left as it was.
 #[inline]
 pub(crate) fn try_clause(
     heap: &mut QueryHeap,
@@ -110,7 +111,16 @@ pub(crate) fn try_clause(
     hypothesis: &impl Hypothesis,
 ) -> Option<Substitution> {
     let substitution = unify(heap, clause.head(), goal, clause.max_arg)?;
-    constraints_hold(heap, hypothesis, &substitution).then_some(substitution)
+    let head_holds = clause
+        .meta_data
+        .as_ref()
+        .is_none_or(|meta_data| check_head_constraints(heap, &substitution.arg_regs, meta_data));
+    if head_holds {
+        constraints_hold(heap, hypothesis, &substitution).then_some(substitution)
+    } else {
+        heap.unbind(&substitution.bound_vars);
+        None
+    }
 }
 
 /// As [`try_clause`], for clause `index` of the hypothesis. Also returns
@@ -174,6 +184,21 @@ pub(crate) fn expand_hypothesis(
     substitution: &mut Substitution,
 ) -> Vec<usize> {
     body_goals(heap, template, substitution)
+}
+
+/// Whether the constraints of a meta clause hold among the meta variables
+/// of its head, once the head is unified.
+///
+/// Meta variables are numbered in order of first appearance, so those of
+/// the head come first and are the only ones bound yet. Those only in the
+/// body are checked with the hypothesis, once the clause is in it.
+fn check_head_constraints(heap: &QueryHeap, arg_regs: &ArgRegs, meta_data: &MetaData) -> bool {
+    let meta_regs = &arg_regs[meta_data.meta_var_threshold..];
+    let in_head = meta_regs
+        .iter()
+        .rposition(VarReg::bound)
+        .map_or(0, |last| last + 1);
+    heap.check_constraints(&meta_regs[..in_head], meta_data.constrained_meta_vars)
 }
 
 /// Whether the hypothesis' constraints hold under a unification; if not,

@@ -577,29 +577,51 @@ mod expand_tests {
     }
 }
 
-/// The open point in the Step Pipeline design note: a meta clause is not
-/// checked against its own constraints when it is matched.
-mod own_constraint_tests {
+/// A meta clause is checked against its own constraints when its head is
+/// matched, over the meta variables the head binds.
+mod head_constraint_tests {
     use super::fixture::*;
 
-    /// `{P,A,B}` says no two of `P`, `A` and `B` may be equal, so `p(a,a)`
-    /// must not match. Fails until a try checks the matched clause too.
-    #[test]
-    fn a_meta_clause_match_that_breaks_its_own_constraint_is_rejected() {
+    /// `{P,A,B}`: no two of `P`, `A` and `B` may be equal.
+    fn try_meta_fact(query: &str) -> bool {
         let app = App::default()
             .load_code("P(A,B), {P,A,B}.")
             .expect("test program should load");
         let mut heap = QueryHeap::new(&app.prog_heap, None);
-        let goal = goal(&app, &mut heap, "p(a,a).");
+        let goal = goal(&app, &mut heap, query);
         let meta_fact = &app
             .predicate_table
             .get_variable_clauses(2)
             .expect("the test program has a meta fact")[0];
-        let hypothesis = ActiveHypothesis::default();
+        try_clause(&mut heap, goal, meta_fact, &ActiveHypothesis::default()).is_some()
+    }
 
-        assert!(
-            try_clause(&mut heap, goal, meta_fact, &hypothesis).is_none(),
-            "p(a,a) matched P(A,B) though A and B may not be equal"
-        );
+    #[test]
+    fn head_match_breaks_meta_clause_constraints() {
+        assert!(!try_meta_fact("p(a,a)."), "A and B may not be equal");
+        assert!(!try_meta_fact("p(p,b)."), "P and A may not be equal");
+    }
+
+    #[test]
+    fn head_match_keeps_meta_clause_constraints() {
+        assert!(try_meta_fact("p(a,b)."));
+    }
+
+    /// `X` and `Y` are bound to the same variable, which is as equal as
+    /// two constants.
+    #[test]
+    fn head_match_sharing_a_variable_breaks_meta_clause_constraints() {
+        assert!(!try_meta_fact("p(X,X)."));
+    }
+
+    /// `Q` is only in the body of `P(X):- Q(X), {P,Q}`, so it is unbound
+    /// when the head is checked and is left to the hypothesis' check.
+    #[test]
+    fn a_body_only_meta_variable_is_not_checked_at_the_head() {
+        let app = app();
+        let mut heap = QueryHeap::new(&app.prog_heap, None);
+        let goal = goal(&app, &mut heap, "t(a).");
+        let hypothesis = ActiveHypothesis::default();
+        assert!(try_clause(&mut heap, goal, meta_clause(&app), &hypothesis).is_some());
     }
 }
