@@ -11,6 +11,7 @@
 //! always produces a string).
 
 use crate::app::{AppState, SymbolDB};
+use crate::term_utils::*;
 use std::sync::Arc;
 
 use super::{utils::*, PredReturn, PredicateModule};

@@ -3,7 +3,7 @@ use crate::bindings::{
     VarBind::{self, *},
 };
 
-use super::{Cell, Heap, Tag::*, LIS};
+use crate::heap::{Cell, Heap, Tag::*, LIS};
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut};
 
@@ -257,5 +257,5 @@ impl DualWalk {
 #[cfg(test)]
 #[allow(dead_code)]
 #[allow(unused)]
-#[path = "../../unit_tests/heap/walk.rs"]
+#[path = "../../unit_tests/term_utils/walk.rs"]
 mod tests;

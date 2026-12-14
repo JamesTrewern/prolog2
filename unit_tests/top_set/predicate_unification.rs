@@ -5,6 +5,7 @@ use crate::bindings::{
     VarBind::{self, *},
     VarReg,
 };
+use crate::term_utils::*;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*},
     hypothesis::{ActiveHypothesis, MetaSub, MetaSubTrait, PackedMetaSubGroups},

@@ -4,6 +4,7 @@
 //! [`ParallelGeneraliser`] is the [`Generaliser`] it is done by.
 
 use crate::app::AppState;
+use crate::term_utils::*;
 use std::{
     collections::HashMap,
     fmt::{self, Display},

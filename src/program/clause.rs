@@ -1,5 +1,6 @@
 //! Clause representation and metadata.
 use crate::app::SymbolDB;
+use crate::term_utils::*;
 use crate::{
     heap::{Heap, Tag},
     utils::BitFlag,

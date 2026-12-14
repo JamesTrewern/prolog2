@@ -2,6 +2,7 @@
 
 use super::env::Env;
 use crate::app::AppState;
+use crate::term_utils::*;
 use crate::{
     heap::{Heap, QueryHeap},
     hypothesis::{ActiveHypothesis, Hypothesis},

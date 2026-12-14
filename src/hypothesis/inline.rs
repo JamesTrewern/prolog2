@@ -12,6 +12,7 @@
 //! the definition, leaving `t(A,B):-q(A,B),r(A,B).`
 
 use crate::app::SymbolDB;
+use crate::term_utils::*;
 use std::collections::HashMap;
 
 use crate::{

@@ -12,8 +12,9 @@
 use super::{utils::*, PredReturn, PredicateModule};
 use crate::app::{AppState, SymbolDB};
 use crate::bindings::VarBind::Addr;
+use crate::term_utils::*;
 use crate::{
-    heap::{Heap, QueryHeap, Tag},
+    heap::{QueryHeap, Tag},
     hypothesis::ActiveHypothesis,
     predicate_modules::maths::Number,
 };

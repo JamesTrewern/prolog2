@@ -9,6 +9,7 @@ pub(super) mod fixture {
         hypothesis::{MetaSub, PackedMetaSubGroups},
         parser::_build_clause,
         program::PredicateTable,
+        term_utils::*,
         top_set::pipeline::compile_examples,
         top_set::{predicate_unification::PredDefTable, SearchCtx},
         ParallelConfig, ResolutionConfig,

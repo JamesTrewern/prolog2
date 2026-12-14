@@ -8,6 +8,7 @@ use crate::bindings::{VarBind::*, VarReg};
 use crate::{
     heap::{Heap, QueryHeap},
     program::{BitFlag64, Clause, PredicateTable},
+    resolution::check_constraints,
     utils::BitFlag,
     HYPOTHESIS_DEFAULT_SIZE,
 };
@@ -103,7 +104,9 @@ impl ActiveHypothesis {
         self.meta_subs
             .iter()
             .zip(&self.constraints)
-            .all(|(meta_sub, &constrained)| heap.check_constraints(&meta_sub.bindings, constrained))
+            .all(|(meta_sub, &constrained)| {
+                check_constraints(heap, &meta_sub.bindings, constrained)
+            })
     }
 
     pub fn pop_clause(&mut self) {

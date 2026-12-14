@@ -1,6 +1,7 @@
 use crate::app::AppState;
+use crate::term_utils::*;
 use crate::{
-    heap::{Heap, QueryHeap},
+    heap::QueryHeap,
     hypothesis::ActiveHypothesis,
     predicate_modules::utils::{goal_arg, resolve_to_cell_and_addr},
     sld::Proof,

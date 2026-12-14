@@ -1,6 +1,7 @@
 //! AST execution: encodes parsed terms onto the heap and populates the predicate table.
 
 use crate::app::SymbolDB;
+use crate::term_utils::*;
 use std::collections::HashMap;
 
 use super::{

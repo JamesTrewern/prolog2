@@ -6,6 +6,7 @@
 //! each distinct sub hypothesis.
 
 use crate::app::SymbolDB;
+use crate::term_utils::*;
 use std::{
     collections::HashMap,
     fmt::Display,
@@ -25,7 +26,6 @@ use crate::{
     heap::{
         Cell, Heap, ProgramHeap, QueryHeap,
         Tag::{Con, ELis, Flt, Int, Stri, Var},
-        TermWalk, Walk,
     },
     hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubGroups},
     program::PredicateTable,

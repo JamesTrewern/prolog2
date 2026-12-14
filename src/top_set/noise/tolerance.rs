@@ -10,8 +10,9 @@
 //! positive and the negatives it comes with.
 
 use super::report::{report_positive, within_bound, NoiseReport};
+use crate::term_utils::*;
 use crate::{
-    heap::{Heap, QueryHeap},
+    heap::QueryHeap,
     top_set::{
         coverage::{Coverage, ExampleSet, HProfile},
         SearchCtx,

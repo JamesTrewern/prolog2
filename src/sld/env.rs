@@ -5,6 +5,7 @@
 //! keeping the two execution paths explicit at the type level.
 use crate::app::{AppState, SymbolDB};
 use crate::bindings::{BoundVars, Substitution};
+use crate::term_utils::*;
 use crate::{
     heap::{Heap, HeapPoint, QueryHeap},
     hypothesis::Hypothesis,

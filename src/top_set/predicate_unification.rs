@@ -1,4 +1,5 @@
 use crate::app::SymbolDB;
+use crate::term_utils::*;
 use std::{
     cmp::Ordering::{self, *},
     collections::{HashMap, HashSet},

@@ -10,32 +10,17 @@
 mod heap_trait;
 mod program_heap;
 mod query_heap;
-mod walk;
+
+#[cfg(test)]
+#[path = "../../unit_tests/heap/test_helpers.rs"]
+mod test_helpers;
 
 // Public: what a predicate function needs to read its goal and build a result.
-// `HeapPoint` and `VarReg` are here because they appear in the signatures of
-// public `QueryHeap` methods rather than because they are named directly.
+// `HeapPoint` is here because it appears in the signatures of public
+// `QueryHeap` methods rather than because it is named directly.
 pub use heap_trait::{Cell, Heap, Tag, EMPTY_LIS, LIS};
 pub use program_heap::ProgramHeap;
 pub use query_heap::{HeapPoint, QueryHeap};
-pub use walk::{TermWalk, Walk};
 
-// Internal: argument registers belong to clause resolution, and the paired
-// walks to unification.
-pub(crate) use walk::{DualWalk, SubWalk};
-
-/// The program heap tests build against when they do not need one of their own.
-///
-/// A singleton, and deliberately so: a constant interned through one call has
-/// to be readable through any other, which a fresh heap per call would break.
-/// It holds no cells, so query-heap addresses still start at zero, and every
-/// [`QueryHeap`] built on it still gets a distinct ID.
-///
-/// That the whole test binary can share this safely -- tests run on several
-/// threads and intern concurrently -- is the property the per-program
-/// [`SymbolDB`] exists to provide.
 #[cfg(test)]
-pub(crate) fn test_prog() -> &'static ProgramHeap {
-    static PROG: std::sync::OnceLock<ProgramHeap> = std::sync::OnceLock::new();
-    PROG.get_or_init(ProgramHeap::new)
-}
+pub(crate) use test_helpers::test_prog;

@@ -206,6 +206,9 @@ pub mod program;
 pub mod resolution;
 /// SLD resolution: proof search with backtracking.
 pub mod sld;
+/// Utilities over the terms a heap holds: inspecting, copying, comparing,
+/// printing and walking them.
+pub mod term_utils;
 /// The top set of sub hypotheses: its construction, with a generaliser, and
 /// its reduction to the hypotheses returned.
 mod top_set;

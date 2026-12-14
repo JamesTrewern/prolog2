@@ -41,6 +41,7 @@ mod search;
 mod test_helpers;
 
 use crate::app::{AppState, SymbolDB};
+use crate::term_utils::*;
 use coverage::{build_profiles, specialise, ExampleSet, HProfile};
 use noise::within_tolerance;
 
@@ -51,7 +52,7 @@ pub(crate) use predicate_unification::PredDef;
 use search::{undominated, Search, BRANCHING_FACTOR, MAX_EFFORT};
 
 use crate::{
-    heap::{Heap, ProgramHeap, QueryHeap},
+    heap::{ProgramHeap, QueryHeap},
     hypothesis::{Hypothesis, OwnedPackedH, PackedH, PackedMetaSubGroups},
     program::{PredicateTable, SymbolArity},
     ParallelConfig,

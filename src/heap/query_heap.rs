@@ -1,10 +1,8 @@
-use super::{Cell, Heap, Tag::*, TermWalk, Walk};
+use super::{Cell, Heap, Tag::*};
 use crate::bindings::{
     VarBind::{self, *},
     VarReg,
 };
-use crate::utils::BitFlag;
-use smallvec::SmallVec;
 use std::{
     collections::HashMap,
     ops::{Index, IndexMut, Range, RangeFrom},
@@ -165,60 +163,6 @@ impl<'a> QueryHeap<'a> {
                 root_var_names: inherit.then_some(&self.var_names),
             })
             .collect()
-    }
-
-    /// Duplicate term from self, tracking variable identity
-    /// via `ref_map`. Unbound Ref cells in `self` are mapped to fresh Ref
-    /// cells in `self`; the same source Ref always maps to the same target Ref.
-    /// Call with a shared `ref_map` across multiple terms to preserve variable
-    /// sharing (e.g. across literals in a clause).
-    /// Used to duplicate terms from immutable cells such as prog_cells or root_heap heap
-    /// and place them in mutable cells.
-    pub fn dup_term(&mut self, addr: usize, ref_map: &mut HashMap<usize, usize>) {
-        let mut walk = TermWalk::new(addr);
-        while let Some(cell) = walk.next_cell(self) {
-            if cell.0 == Var {
-                if let Some(&mapped) = ref_map.get(&cell.1) {
-                    self.heap_push((Var, mapped));
-                } else {
-                    let new_var_id = self.set_var(None);
-                    ref_map.insert(cell.1, new_var_id);
-                }
-            } else {
-                self.heap_push(cell);
-            }
-        }
-    }
-
-    /// Whether the registers of `regs` flagged in `constrained` all hold
-    /// different values. Each must be bound.
-    pub fn check_constraints(&self, regs: &[VarReg], constrained: u64) -> bool {
-        let derefs: SmallVec<[VarBind; 8]> = regs
-            .iter()
-            .enumerate()
-            .filter_map(|(index, reg)| {
-                if constrained.get(index) {
-                    match reg.get_bind() {
-                        Some(VarId(var_id)) => Some(self.var_deref(var_id)),
-                        Some(addr) => Some(addr),
-                        None => unreachable!("a constrained register is bound"),
-                    }
-                } else {
-                    None
-                }
-            })
-            .collect();
-
-        for i in 0..derefs.len() {
-            for j in (i + 1)..derefs.len() {
-                match (derefs[i], derefs[j]) {
-                    (Addr(addr1), Addr(addr2)) if self.term_equal(addr1, addr2) => return false,
-                    (v1, v2) if v1 == v2 => return false,
-                    _ => (),
-                }
-            }
-        }
-        true
     }
 
     /// Get heap point to truncate back to later upon backtracking

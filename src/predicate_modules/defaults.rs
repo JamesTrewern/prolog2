@@ -1,5 +1,6 @@
 use crate::app::AppState;
 use crate::bindings::VarBind::Addr;
+use crate::term_utils::*;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,

@@ -1,7 +1,8 @@
 use crate::app::SymbolDB;
 use crate::bindings::Substitution;
+use crate::term_utils::*;
 use crate::{
-    heap::{Heap, ProgramHeap, QueryHeap},
+    heap::{ProgramHeap, QueryHeap},
     hypothesis::{ClauseH, Hypothesis},
     parser::_build_clause,
     program::{Clause, PredicateTable},

@@ -25,6 +25,7 @@
 //! `build_*`), and every address returned points at a term's first cell.
 
 use crate::app::SymbolDB;
+use crate::term_utils::*;
 use std::sync::Arc;
 
 use crate::bindings::VarBind;

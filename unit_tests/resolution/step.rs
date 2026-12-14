@@ -97,6 +97,7 @@ mod fixture {
         resolution::step::{
             call, expand, expand_hypothesis, try_clause, try_hypothesis, Call, Learned,
         },
+        term_utils::*,
     };
 
     pub(super) const META: &str = "P(X):-Q(X).";

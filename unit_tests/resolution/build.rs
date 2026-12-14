@@ -1,6 +1,7 @@
 use super::{build, re_build_bound_arg_terms};
 use crate::app::SymbolDB;
 use crate::bindings::{Substitution, VarBind::*, VarReg};
+use crate::term_utils::*;
 use crate::{
     heap::{Cell, Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     program::MAX_ARG,

@@ -27,6 +27,7 @@
 //! The [`NoiseReport`] renders as plain text for the terminal and as
 //! Markdown for a file.
 
+use crate::term_utils::*;
 use std::{
     cmp::Reverse,
     collections::{hash_map::Entry, HashMap, HashSet},

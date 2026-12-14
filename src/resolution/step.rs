@@ -7,8 +7,10 @@
 use super::{
     build::{build, re_build_bound_arg_terms},
     choices::Choices,
+    constraints::check_constraints,
     unification::{unify, unify_from},
 };
+use crate::term_utils::*;
 use crate::{
     bindings::{ArgRegs, Substitution, VarBind::VarId, VarReg},
     heap::{Heap, QueryHeap, Tag},
@@ -198,7 +200,7 @@ fn check_head_constraints(heap: &QueryHeap, arg_regs: &ArgRegs, meta_data: &Meta
         .iter()
         .rposition(VarReg::bound)
         .map_or(0, |last| last + 1);
-    heap.check_constraints(&meta_regs[..in_head], meta_data.constrained_meta_vars)
+    check_constraints(heap, &meta_regs[..in_head], meta_data.constrained_meta_vars)
 }
 
 /// Whether the hypothesis' constraints hold under a unification; if not,

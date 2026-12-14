@@ -1,6 +1,7 @@
 //! Running an [`App`]: queries, the interactive loop and parallel learning.
 
 use super::AppState;
+use crate::term_utils::*;
 use std::{process::ExitCode, sync::Arc};
 
 use console::Term;

@@ -1,6 +1,7 @@
 //! Unification algorithm and substitution management.
 use crate::bindings::{Substitution, VarBind::*};
-use crate::heap::{Cell, DualWalk, Heap, QueryHeap, SubWalk, Tag::*, TermWalk, Walk};
+use crate::heap::{Cell, Heap, QueryHeap, Tag::*};
+use crate::term_utils::*;
 use smallvec::SmallVec;
 
 pub fn unify(
