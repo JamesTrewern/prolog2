@@ -616,5 +616,5 @@ fn consume_subterm(walk: &mut TermWalk, heap: &impl Heap) {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/heap/trait.rs"]
-mod r#trait;
+#[path = "../../unit_tests/heap/heap_trait.rs"]
+mod test;
