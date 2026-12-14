@@ -29,6 +29,17 @@ pub trait TermInspect: Heap {
         vars
     }
 
+    /// Whether the term at `addr` contains an unbound variable.
+    fn term_has_var(&self, addr: usize) -> bool {
+        let mut walk = TermWalk::new(addr);
+        while let Some((tag, _)) = walk.next_cell(self) {
+            if tag == Var {
+                return true;
+            }
+        }
+        false
+    }
+
     ///Get the symbol id and arity of functor structure (Comp)
     fn symbol_arity(&self, addr: usize) -> (usize, usize) {
         if let (Comp, arity) = self[addr] {

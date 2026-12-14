@@ -227,7 +227,7 @@ impl TermIndex {
         }
 
         let start = acc_heap.heap_len();
-        let interned = if term_has_var(addr, msg_heap) {
+        let interned = if msg_heap.term_has_var(addr) {
             // Not ground until its predicate variables are, so it cannot be
             // shared: copy it, keeping the message's variable ids, which the
             // collector's scratch window uses as they are.
@@ -284,17 +284,6 @@ impl TermIndex {
             }
         }
     }
-}
-
-/// Whether the term at `addr` contains an unbound variable.
-fn term_has_var(addr: usize, heap: &QueryHeap) -> bool {
-    let mut walk = TermWalk::new(addr);
-    while let Some((tag, _)) = walk.next_cell(heap) {
-        if tag == Var {
-            return true;
-        }
-    }
-    false
 }
 
 /// Content hash of a sorted, grounded hypothesis; the same for the stored
