@@ -77,18 +77,18 @@ pub fn sort(
         return [var_id].into();
     }
 
-    let first_tag = heap[element_addrs[0]].0;
+    let first_tag = resolve_to_cell(heap, element_addrs[0]).0;
     match first_tag {
         Flt | Int => {
             if !element_addrs
                 .iter()
-                .all(|&a| matches!(heap[a].0, Flt | Int))
+                .all(|&a| matches!(resolve_to_cell(heap, a).0, Flt | Int))
             {
                 return false.into();
             }
             let mut indexed: Vec<(usize, Number)> = element_addrs
                 .into_iter()
-                .map(|a| (a, Number::from_cell(heap[a])))
+                .map(|a| (a, Number::from_cell(resolve_to_cell(heap, a))))
                 .collect();
             indexed.sort_by(|(_, n1), (_, n2)| {
                 n1.partial_cmp(n2).unwrap_or(std::cmp::Ordering::Equal)
@@ -101,14 +101,14 @@ pub fn sort(
         Stri | Con => {
             if !element_addrs
                 .iter()
-                .all(|&a| matches!(heap[a].0, Stri | Con))
+                .all(|&a| matches!(resolve_to_cell(heap, a).0, Stri | Con))
             {
                 return false.into();
             }
             let mut indexed: Vec<(usize, Cow<str>)> = element_addrs
                 .into_iter()
                 .map(|a| {
-                    let s = match heap[a] {
+                    let s = match resolve_to_cell(heap, a) {
                         (Stri, idx) => Cow::Borrowed(symbols.get_string(idx)),
                         (Con, id) => const_string(id, symbols),
                         _ => unreachable!("sort: tag changed unexpectedly"),

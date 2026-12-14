@@ -3,6 +3,7 @@ use crate::bindings::{
     VarBind::{self, *},
 };
 
+use super::TermInspect;
 use crate::heap::{Cell, Heap, Tag::*, LIS};
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut};
@@ -59,12 +60,15 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
         self.push((jump_addr + 1, 0));
     }
 
-    fn skip_addrs(&mut self, step: usize) {
-        unsafe {
-            let top_frame = self.last_mut().unwrap_unchecked();
-            top_frame.0 += step;
-            top_frame.1 -= step;
-        }
+    /// Step past the elements of the structure at `addr`, whose header
+    /// was the last cell returned. An element may be longer than one cell.
+    fn skip_elements(&mut self, heap: &impl Heap, addr: usize) {
+        let (cells, elements) = (heap.term_len(addr) - 1, heap[addr].1);
+        let top_frame = self
+            .last_mut()
+            .expect("a walk that returned a cell has a frame");
+        top_frame.0 += cells;
+        top_frame.1 -= elements;
     }
 
     /// Decrease cells left counter

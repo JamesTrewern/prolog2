@@ -236,13 +236,7 @@ impl Heap for QueryHeap<'_> {
     /// If using existing var_id simple push new cell return var_id
     /// If creating new var push unbound to var bindings array and return new index (var_id)
     fn set_var(&mut self, var_id: Option<usize>) -> usize {
-        //If no address provided set addr to current heap len
-        let var_id = var_id.unwrap_or({
-            //Create new var id
-            let var_id = self.var_regs.len();
-            self.var_regs.push(VarReg::UNBOUND);
-            var_id
-        });
+        let var_id = var_id.unwrap_or_else(|| self.new_var(VarReg::UNBOUND));
 
         self.heap_push((Var, var_id));
         var_id

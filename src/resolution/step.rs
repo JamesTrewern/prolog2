@@ -62,8 +62,12 @@ pub(crate) fn call<'a>(
     predicate_table: &'a PredicateTable,
     protect: bool,
 ) -> Call<'a> {
-    if heap[goal].0 == Tag::Tup {
-        return Call::Conjunction(heap.str_args(goal));
+    match heap[goal].0 {
+        Tag::Tup => return Call::Conjunction(heap.str_args(goal)),
+        Tag::Comp | Tag::Con => (),
+        // A number, string, list, set or unbound variable is not callable,
+        // so the goal has nothing to resolve against and fails.
+        _ => return Call::Clauses(Choices::default()),
     }
     let len = hypothesis.len();
     match heap.symbol_arity(goal) {

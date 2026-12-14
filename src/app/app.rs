@@ -29,7 +29,7 @@ use crate::{
 /// use prolog2::app::App;
 /// use prolog2::predicate_modules::MATHS;
 ///
-/// let app = App::default()
+/// let app = App::new()
 ///     .load_module(&MATHS).unwrap()
 ///     .load_file("facts.pl".as_ref()).unwrap();
 /// ```
@@ -354,16 +354,14 @@ impl App {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Parser`] if the module's bundled source contains a
-    /// syntax error.
+    /// Returns [`Error::Module`] if one of its predicates is already defined,
+    /// as when a module is loaded twice, or [`Error::Parser`] if its bundled
+    /// source contains a syntax error.
     pub fn load_module(mut self, predicate_module: &PredicateModule) -> Result<Self> {
         for (symbol, arity, pred_fn) in predicate_module.0.iter() {
             self.predicate_table
-                .insert_predicate_function(
-                    (self.symbols.set_const((*symbol).to_string()), *arity),
-                    *pred_fn,
-                )
-                .unwrap();
+                .insert_predicate_function((self.symbols.set_const(*symbol), *arity), *pred_fn)
+                .map_err(|_| Error::Module(format!("{symbol}/{arity} is already defined")))?;
         }
         for &code in predicate_module.1 {
             self = self.load_code(code)?;

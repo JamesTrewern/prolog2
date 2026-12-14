@@ -355,10 +355,7 @@ pub(crate) fn normalise_hypothesis(clauses: &[String]) -> Vec<String> {
                         }
                         i = end;
                     }
-                    None => {
-                        out.push(bytes[i] as char);
-                        i += 1;
-                    }
+                    None => i += push_char(&mut out, s, i),
                 }
             }
             out
@@ -403,6 +400,17 @@ fn invented_pred_token_end(bytes: &[u8], i: usize) -> Option<usize> {
     Some(j)
 }
 
+/// Copy the character of `s` starting at byte `i` to `out`, returning how
+/// many bytes long it is.
+fn push_char(out: &mut String, s: &str, i: usize) -> usize {
+    let character = s[i..]
+        .chars()
+        .next()
+        .expect("the scan stops at the end of the text");
+    out.push(character);
+    character.len_utf8()
+}
+
 /// Replace every invented-predicate token in `s` with `replacement`.
 fn replace_pred_ids(s: &str, replacement: &str) -> String {
     let mut result = String::with_capacity(s.len());
@@ -414,10 +422,7 @@ fn replace_pred_ids(s: &str, replacement: &str) -> String {
                 result.push_str(replacement);
                 i = end;
             }
-            None => {
-                result.push(bytes[i] as char);
-                i += 1;
-            }
+            None => i += push_char(&mut result, s, i),
         }
     }
     result

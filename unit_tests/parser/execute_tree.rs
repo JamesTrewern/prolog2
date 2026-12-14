@@ -641,3 +641,36 @@ mod symmetry_tests {
         assert_eq!(std::mem::size_of::<Option<MetaBox>>(), word);
     }
 }
+
+mod variable_limit_tests {
+    use crate::{app::App, program::MAX_ARG};
+
+    /// `p(V0,V1,..)` with `count` distinct variables.
+    fn fact(count: usize) -> String {
+        let variables: Vec<String> = (0..count).map(|i| format!("V{i}")).collect();
+        format!("p({}).", variables.join(","))
+    }
+
+    #[test]
+    fn a_clause_with_too_many_variables_is_an_error() {
+        assert!(App::default().load_code(fact(MAX_ARG)).is_ok());
+
+        let Err(error) = App::default().load_code(fact(MAX_ARG + 1)) else {
+            panic!("a clause of {} variables should not load", MAX_ARG + 1);
+        };
+        assert!(
+            error.to_string().contains("more than 64 variables"),
+            "{error}"
+        );
+
+        let rule = format!("q:-{}", fact(MAX_ARG + 1));
+        assert!(App::default().load_code(&rule).is_err());
+    }
+
+    #[test]
+    fn a_query_is_not_limited() {
+        let app = App::default().load_code("q.").unwrap();
+        let query = fact(MAX_ARG + 1);
+        assert_eq!(app.query_session(&query).unwrap().count(), 0);
+    }
+}

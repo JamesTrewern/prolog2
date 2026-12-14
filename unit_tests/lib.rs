@@ -46,3 +46,16 @@ fn pred_10_not_confused_with_pred_1() {
     let tokens = find_pred_tokens("pred_1(X):-pred_10(X,Y).");
     assert_eq!(tokens, vec!["pred_1", "pred_10"]);
 }
+
+#[test]
+fn text_outside_ascii_is_kept() {
+    let clauses = vec![
+        "café(A):-pred_7(A,\"naïve ✓\").".to_string(),
+        "pred_7(A,B):-π(A,B).".to_string(),
+    ];
+    assert_eq!(
+        normalise_hypothesis(&clauses),
+        // Clauses come back in canonical order.
+        ["pred_1(A,B):-π(A,B).", "café(A):-pred_1(A,\"naïve ✓\")."]
+    );
+}

@@ -37,32 +37,32 @@ pub(crate) fn set_approx_tolerance(pct: u8) {
 /// Returns `None` if any sub-expression is not a valid arithmetic term.
 type MathFn = fn(usize, &QueryHeap) -> Option<Number>;
 
-// Minus symbol ID for distinguishing unary negation from binary subtraction
-const MINUS_SYMBOL: usize = 3;
-
-// Math functions array using compile-time known symbol IDs
-// Indices match KNOWN_SYMBOLS in symbol_db.rs:
-// 0: false, 1: true, 2: +, 3: -, 4: *, 5: /, 6: **
-// 7: cos, 8: sin, 9: tan, 10: acos, 11: asin, 12: atan
-// 13: log, 14: abs, 15: round, 16: sqrt, 17: to_degrees, 18: to_radians
-const FUNCTIONS: [(usize, MathFn); 17] = [
-    (2, add),         // +
-    (3, sub),         // -
-    (4, mul),         // *
-    (5, div),         // /
-    (6, pow),         // **
-    (7, cos),         // cos
-    (8, sin),         // sin
-    (9, tan),         // tan
-    (10, acos),       // acos
-    (11, asin),       // asin
-    (12, atan),       // atan
-    (13, log),        // log
-    (14, abs),        // abs
-    (15, round),      // round
-    (16, sqrt),       // sqrt
-    (17, to_degrees), // to_degrees
-    (18, to_radians), // to_radians
+/// Each arithmetic function as (symbol id, number of arguments, function).
+///
+/// The ids are those of `KNOWN_SYMBOLS` in `symbol_db.rs`:
+/// 0: false, 1: true, 2: +, 3: -, 4: *, 5: /, 6: **
+/// 7: cos, 8: sin, 9: tan, 10: acos, 11: asin, 12: atan
+/// 13: log, 14: abs, 15: round, 16: sqrt, 17: to_degrees, 18: to_radians
+const FUNCTIONS: [(usize, usize, MathFn); 19] = [
+    (2, 2, add),
+    (3, 2, sub),
+    (3, 1, neg),
+    (4, 2, mul),
+    (5, 2, div),
+    (6, 2, pow),
+    (7, 1, cos),
+    (8, 1, sin),
+    (9, 1, tan),
+    (10, 1, acos),
+    (11, 1, asin),
+    (12, 1, atan),
+    (13, 1, ln),
+    (13, 2, log),
+    (14, 1, abs),
+    (15, 1, round),
+    (16, 1, sqrt),
+    (17, 1, to_degrees),
+    (18, 1, to_radians),
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -88,11 +88,12 @@ impl Number {
 
     pub fn power(self, rhs: Self) -> Number {
         match (self, rhs) {
-            (Number::Int(v1), Number::Int(v2)) if v2 > 0 => {
-                // Saturate the exponent to u32::MAX; values that large will
-                // overflow to 0 or 1 anyway, which is the correct behaviour.
-                Number::Int(v1.pow(v2.min(u32::MAX as isize) as u32))
-            }
+            // An integer power that does not fit is given as a float, as
+            // the other integer operators do.
+            (Number::Int(v1), Number::Int(v2)) if v2 > 0 => u32::try_from(v2)
+                .ok()
+                .and_then(|exponent| v1.checked_pow(exponent))
+                .map_or_else(|| Number::Flt((v1 as fsize).powf(v2 as fsize)), Number::Int),
             (lhs, rhs) => Number::Flt(lhs.float().powf(rhs.float())),
         }
     }
@@ -296,12 +297,16 @@ fn atan(addr: usize, heap: &QueryHeap) -> Option<Number> {
     unary_float_op(addr, heap, f64::atan)
 }
 
+/// `log(X)`: the natural logarithm of X.
+fn ln(addr: usize, heap: &QueryHeap) -> Option<Number> {
+    unary_float_op(addr, heap, f64::ln)
+}
+
+/// `log(Base, X)`: the logarithm of X in base Base.
 fn log(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    Some(Number::Flt(
-        evaluate_term(addr + 2, heap)?
-            .float()
-            .log(evaluate_term(goal_arg(heap, addr, 0), heap)?.float()),
-    ))
+    binary_op(addr, heap, |base, value| {
+        Number::Flt(value.float().log(base.float()))
+    })
 }
 
 fn abs(addr: usize, heap: &QueryHeap) -> Option<Number> {
@@ -334,22 +339,16 @@ fn sqrt(addr: usize, heap: &QueryHeap) -> Option<Number> {
 }
 
 /// Evaluate a functor/structure term as an arithmetic expression.
-/// Returns `None` if the functor is not a known arithmetic operator.
+/// Returns `None` if the functor is not a known arithmetic operator of that
+/// many arguments.
 fn evaluate_str(addr: usize, heap: &QueryHeap) -> Option<Number> {
     let symbol = heap[addr + 1].1;
-    let arity = heap[addr].1;
-
-    // Unary minus: -(X) has arity 2 (functor cell + 1 arg)
-    if symbol == MINUS_SYMBOL && arity == 2 {
-        return neg(addr, heap);
-    }
-
-    for (id, funct) in FUNCTIONS.iter() {
-        if *id == symbol {
-            return funct(addr, heap);
-        }
-    }
-    None
+    // A compound's length counts its functor.
+    let args = heap[addr].1 - 1;
+    FUNCTIONS
+        .iter()
+        .find(|&&(id, arity, _)| id == symbol && arity == args)
+        .and_then(|(_, _, function)| function(addr, heap))
 }
 
 /// Evaluate a heap term as an arithmetic expression.

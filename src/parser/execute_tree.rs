@@ -57,9 +57,10 @@ pub(crate) fn build_clause(
         .map(|term| term.encode(heap, &mut var_values, query, symbols))
         .collect();
 
+    // A query's variables are heap variables, which have no such limit.
     assert!(
-        var_values.len() <= MAX_ARG,
-        "Clauses can not contain more than {MAX_ARG} variables."
+        query || var_values.len() <= MAX_ARG,
+        "a clause of more than {MAX_ARG} variables reached the encoder unchecked"
     );
 
     let meta_vars = meta_vars.map(|vars| {
@@ -180,6 +181,21 @@ pub(super) fn extract_meta_rule_vars(
     }
 }
 
+/// The variables of a clause, or an error if it has more than
+/// [`build_clause`] has argument registers for.
+fn check_variable_count(literals: &[Term]) -> Result<Vec<String>, ParserError> {
+    let mut variables = Vec::new();
+    for literal in literals {
+        literal.extract_vars(&mut variables);
+    }
+    if variables.len() > MAX_ARG {
+        return Err(ParserError::TooManyVariables {
+            count: variables.len(),
+        });
+    }
+    Ok(variables)
+}
+
 /// Check what [`build_clause`] assumes about a meta rule before it encodes it.
 ///
 /// `build_clause` looks every declared meta variable up in the map it builds
@@ -188,17 +204,7 @@ pub(super) fn extract_meta_rule_vars(
 /// here, where the meta rule is still in hand and the failure can name it,
 /// rather than surfacing as a panic from inside the encoder.
 fn check_meta_rule_vars(literals: &[Term], meta_vars: &[String]) -> Result<(), ParserError> {
-    let mut declared = Vec::new();
-    for literal in literals {
-        literal.extract_vars(&mut declared);
-    }
-
-    if declared.len() > MAX_ARG {
-        return Err(malformed(format!(
-            "a clause may not contain more than {MAX_ARG} variables, found {}",
-            declared.len()
-        )));
-    }
+    let declared = check_variable_count(literals)?;
 
     for meta_var in meta_vars {
         if !declared.contains(meta_var) {
@@ -421,8 +427,14 @@ pub(crate) fn execute_tree(
 ) -> crate::Result<()> {
     for clause in syntax_tree {
         let variants = match clause {
-            TreeClause::Fact(term) => vec![(vec![term], None)],
-            TreeClause::Rule(terms) => vec![(terms, None)],
+            TreeClause::Fact(term) => {
+                check_variable_count(std::slice::from_ref(&term))?;
+                vec![(vec![term], None)]
+            }
+            TreeClause::Rule(terms) => {
+                check_variable_count(&terms)?;
+                vec![(terms, None)]
+            }
             TreeClause::MetaRule(mut terms) => {
                 let mut namespaced = Vec::new();
                 // The declaration is the last term, or the last two: `{P},[Q]`.

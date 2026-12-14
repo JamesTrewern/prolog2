@@ -16,7 +16,8 @@ use super::{utils::*, PredReturn, PredicateModule};
 
 /// `==/2`: structural equality without unification.
 pub fn equal(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    heap.term_equal(goal + 2, goal + 3).into()
+    heap.term_equal(goal_arg(heap, goal, 0), goal_arg(heap, goal, 1))
+        .into()
 }
 
 /// `=\=/2`: structural inequality without unification.
@@ -26,7 +27,7 @@ pub fn not_equal(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    (!heap.term_equal(goal + 2, goal + 3)).into()
+    (!heap.term_equal(goal_arg(heap, goal, 0), goal_arg(heap, goal, 1))).into()
 }
 
 /// `\=/2`: succeeds if the two terms cannot be unified.
@@ -36,7 +37,14 @@ pub fn not_unify(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    unify(heap, goal + 2, goal + 3, 63).is_none().into()
+    let (lhs, rhs) = (goal_arg(heap, goal, 0), goal_arg(heap, goal, 1));
+    match unify(heap, lhs, rhs, MAX_ARG) {
+        Some(substitution) => {
+            heap.unbind(&substitution.bound_vars);
+            PredReturn::False
+        }
+        None => PredReturn::True,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -94,8 +102,7 @@ pub fn is_var(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppSta
 }
 
 pub fn non_var(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    // goal_arg already derefs, so a Ref cell at this point is always unbound.
-    (heap[goal_arg(heap, goal, 0)].0 != Var).into()
+    (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 != Var).into()
 }
 
 /// `is_const/1`: succeeds if the argument is a constant (atom).
@@ -105,7 +112,7 @@ pub fn is_const(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    (heap[goal_arg(heap, goal, 0)].0 == Con).into()
+    (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Con).into()
 }
 
 /// `is_const/1`: succeeds if the argument is a constant (atom).
@@ -115,13 +122,13 @@ pub fn valid_functor(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    let tag = heap[goal_arg(heap, goal, 0)].0;
+    let tag = resolve_to_cell(heap, goal_arg(heap, goal, 0)).0;
     (tag == Con || tag == Var).into()
 }
 
 /// `is_int/1`: succeeds if the argument is an integer.
 pub fn is_int(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    (heap[goal_arg(heap, goal, 0)].0 == Int).into()
+    (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Int).into()
 }
 
 /// `is_float/1`: succeeds if the argument is a float.
@@ -131,7 +138,7 @@ pub fn is_float(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    (heap[goal_arg(heap, goal, 0)].0 == Flt).into()
+    (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Flt).into()
 }
 
 /// `is_number/1`: succeeds if the argument is an integer or a float.
@@ -141,7 +148,11 @@ pub fn is_number(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    matches!(heap[goal_arg(heap, goal, 0)], (Int, _) | (Flt, _)).into()
+    matches!(
+        resolve_to_cell(heap, goal_arg(heap, goal, 0)),
+        (Int, _) | (Flt, _)
+    )
+    .into()
 }
 
 /// `is_string/1`: succeeds if the argument is a string literal.
@@ -151,7 +162,7 @@ pub fn is_string(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    (heap[goal_arg(heap, goal, 0)].0 == Stri).into()
+    (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Stri).into()
 }
 
 /// `is_compound/1`: succeeds if the argument is a compound term (functor + args).
@@ -186,8 +197,8 @@ pub fn is_set(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppSta
 
 /// `is_list/1`: succeeds if the argument is a proper list (including `[]`).
 pub fn is_list(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    let addr = goal_arg(heap, goal, 0);
-    match heap[addr] {
+    let (cell, addr) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
+    match cell {
         (ELis, _) => PredReturn::True,
         (Lis, _) => read_list_addrs(heap, addr).is_some().into(),
         _ => PredReturn::False,

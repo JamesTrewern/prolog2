@@ -263,7 +263,10 @@ impl<'a> Env<'a> {
         if !*called {
             *called = true;
             match function(heap, hypothesis.learned(), self.goal, state) {
-                PredReturn::True => return Some(Vec::new()),
+                PredReturn::True => {
+                    self.children = 0;
+                    return Some(Vec::new());
+                }
                 PredReturn::False => {
                     if config.debug {
                         println!("[FAILED] {}", heap.term_string(self.goal, symbols))
@@ -272,9 +275,8 @@ impl<'a> Env<'a> {
                 }
                 PredReturn::Success(bound_vars, goals) => {
                     self.bound_vars = bound_vars;
-                    if goals.is_empty() {
-                        return Some(Vec::new());
-                    }
+                    // Set even when there are none: an earlier try of this
+                    // goal may have left a count behind.
                     self.children = goals.len();
                     return Some(
                         goals
@@ -306,17 +308,13 @@ impl<'a> Env<'a> {
         // tried; without this the second attempt would bind an already-bound
         // variable.
         self.bound_vars = bound_vars;
-        if goals.is_empty() {
-            Some(Vec::new())
-        } else {
-            self.children = goals.len();
-            Some(
-                goals
-                    .into_iter()
-                    .map(|g| Env::new(g, self.depth + 1, heap.heap_point()))
-                    .collect(),
-            )
-        }
+        self.children = goals.len();
+        Some(
+            goals
+                .into_iter()
+                .map(|g| Env::new(g, self.depth + 1, heap.heap_point()))
+                .collect(),
+        )
     }
 
     // ── clause-based resolution ─────────────────────────────────────────

@@ -32,3 +32,23 @@ fn app_parallel_updates_the_settings_so_far() {
     let parallel = app.parallel.unwrap();
     assert_eq!((parallel.pos_noise, parallel.neg_noise), (1, 2));
 }
+
+#[test]
+fn loading_a_module_twice_is_an_error() {
+    use crate::{predicate_modules::MATHS, Error};
+
+    // `App::default` has already loaded it.
+    let result = App::default().load_module(&MATHS);
+    assert!(
+        matches!(result, Err(Error::Module(_))),
+        "MATHS loaded twice"
+    );
+    assert!(App::new().load_module(&MATHS).is_ok());
+}
+
+#[test]
+fn source_with_no_clauses_loads() {
+    for code in ["", "\n", "% only a comment", "/* only a comment */"] {
+        assert!(App::default().load_code(code).is_ok(), "{code:?}");
+    }
+}

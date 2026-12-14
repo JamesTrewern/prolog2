@@ -119,3 +119,26 @@ fn count_true() {
     let mut results = tw.all_bindings("count_true([X, b, c], nonvar, N).", "N");
     assert_eq!(results.pop().unwrap(), "2");
 }
+
+// ── arguments reached through a binding ───────────────────────────────
+
+#[test]
+fn a_list_bound_to_a_variable_is_read() {
+    let tw = tw();
+    tw.assert_binding("X = [2,1,3], sort(X, Y).", ("Y", "[1,2,3]"));
+    tw.assert_binding("X = [a,b], length(X, N).", ("N", "2"));
+}
+
+#[test]
+fn a_bound_tail_is_followed() {
+    let tw = tw();
+    tw.assert_binding("T = [b,c], length([a|T], N).", ("N", "3"));
+    tw.assert_false("length([a|T], N).");
+}
+
+#[test]
+fn sort_reads_elements_bound_to_variables() {
+    let tw = tw();
+    tw.assert_binding("X = 2, sort([X,1,3], Y).", ("Y", "[1,2,3]"));
+    tw.assert_binding("X = b, sort([c,X,a], Y).", ("Y", "[a,b,c]"));
+}

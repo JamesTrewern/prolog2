@@ -134,3 +134,45 @@ mod builder_tests {
         );
     }
 }
+
+mod unknown_key_tests {
+    use super::super::Config;
+
+    fn parse(resolution: &str, rest: &str) -> Result<Config, serde_json::Error> {
+        serde_json::from_str(&format!(
+            r#"{{"resolution":{resolution},"body_predicates":[],"files":[]{rest}}}"#
+        ))
+    }
+
+    const RESOLUTION: &str = r#"{"max_depth":5,"max_clause":2}"#;
+
+    #[test]
+    fn a_config_of_known_keys_parses() {
+        parse(
+            RESOLUTION,
+            r#","parallel":{"reduce":true},"examples":{"pos":[],"neg":[]}"#,
+        )
+        .expect("every key is known");
+    }
+
+    #[test]
+    fn an_unknown_key_in_a_nested_block_is_an_error() {
+        let cases = [
+            (
+                r#"{"max_depth":5,"max_clause":2,"protect_h_pred":false}"#,
+                "",
+                "protect_h_pred",
+            ),
+            (RESOLUTION, r#","parallel":{"reduse":true}"#, "reduse"),
+            (
+                RESOLUTION,
+                r#","examples":{"pos":[],"neg":[],"negs":[]}"#,
+                "negs",
+            ),
+        ];
+        for (resolution, rest, key) in cases {
+            let error = parse(resolution, rest).expect_err(key);
+            assert!(error.to_string().contains(key), "{error}");
+        }
+    }
+}

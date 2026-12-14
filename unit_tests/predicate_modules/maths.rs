@@ -239,3 +239,30 @@ fn approx_eq_expressions() {
     // Both sides may be arithmetic expressions.
     assert!(succeeds("10 * 10 =~= 99."));
 }
+
+// ── log, overflow and arity ───────────────────────────────────────────────
+
+#[test]
+fn log_of_one_argument_is_natural() {
+    assert!(succeeds("X is log(1), X =:= 0."));
+    assert!(succeeds("X is log(8), X > 2.07, X < 2.08."));
+}
+
+#[test]
+fn log_of_two_arguments_takes_the_base_first() {
+    assert!(succeeds("X is log(2, 8), X =~= 3."));
+    assert!(succeeds("X is log(10, 100), X =~= 2."));
+}
+
+#[test]
+fn an_integer_power_too_large_becomes_a_float() {
+    assert_eq!(binding("X is 2 ** 10.", "X").as_deref(), Some("1024"));
+    assert!(succeeds("X is 2 ** 64, X > 18000000000000000000.0."));
+}
+
+#[test]
+fn a_function_with_the_wrong_number_of_arguments_fails() {
+    assert!(!succeeds("X is cos(1, 2)."));
+    assert!(!succeeds("X is sqrt(4, 2)."));
+    assert!(!succeeds("X is abs(1, 2, 3)."));
+}

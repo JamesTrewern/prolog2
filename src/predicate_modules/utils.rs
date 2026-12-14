@@ -62,7 +62,10 @@ pub fn resolve_to_cell_and_addr(heap: &QueryHeap, addr: usize) -> (Cell, usize) 
     }
 }
 
-/// Dereferenced heap address of the nth argument (0-indexed) of `goal`.
+/// Heap address of the nth argument (0-indexed) of `goal`.
+///
+/// The argument may be a bound variable: read it with [`resolve_to_cell`]
+/// or [`resolve_to_cell_and_addr`], not `heap[addr]`.
 pub fn goal_arg(heap: &QueryHeap, goal: usize, n: usize) -> usize {
     let mut arg_addr = goal + 2;
     for _ in 0..n {
@@ -93,12 +96,16 @@ pub fn is_var(heap: &QueryHeap, addr: usize) -> bool {
 /// Read a list, returning element addresses and the tail address.
 /// For a proper list the tail will point to an `ELis` cell.
 /// For a partial list like `[a, b | T]` the tail will point to `T`.
-/// Element addresses are dereferenced.
-pub fn read_list_with_tail(heap: &QueryHeap, mut addr: usize) -> (Vec<usize>, usize) {
+///
+/// A bound variable is followed where the list starts and at each tail, but
+/// not at an element: read those with [`resolve_to_cell`].
+pub fn read_list_with_tail(heap: &QueryHeap, addr: usize) -> (Vec<usize>, usize) {
     let mut result = Vec::new();
-    while LIS == heap[addr] {
+    let (mut cell, mut addr) = resolve_to_cell_and_addr(heap, addr);
+    while cell == LIS {
         result.push(addr + 1);
-        addr += heap.term_len(addr + 1) + 1;
+        let tail = addr + 1 + heap.term_len(addr + 1);
+        (cell, addr) = resolve_to_cell_and_addr(heap, tail);
     }
     (result, addr)
 }
@@ -107,10 +114,7 @@ pub fn read_list_with_tail(heap: &QueryHeap, mut addr: usize) -> (Vec<usize>, us
 /// Returns `None` for partial / improper lists.
 pub fn read_list_addrs(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>> {
     let (elements, tail) = read_list_with_tail(heap, addr);
-    match heap[tail] {
-        EMPTY_LIS => Some(elements),
-        _ => None,
-    }
+    (resolve_to_cell(heap, tail) == EMPTY_LIS).then_some(elements)
 }
 
 // ---------------------------------------------------------------------------

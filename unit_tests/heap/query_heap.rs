@@ -21,6 +21,17 @@ mod branch_tests {
     }
 
     #[test]
+    fn set_var_reuses_a_given_variable() {
+        let prog = test_prog();
+        let mut heap = QueryHeap::new(prog);
+        let fresh = heap.set_var(None);
+        assert_eq!(heap.set_var(Some(fresh)), fresh);
+
+        assert_eq!(heap.var_regs.len(), 1, "no second register is made");
+        assert_eq!(heap.cells, [(Var, fresh), (Var, fresh)]);
+    }
+
+    #[test]
     fn inherit_carries_bindings() {
         let prog = test_prog();
         let heap = parent(prog);

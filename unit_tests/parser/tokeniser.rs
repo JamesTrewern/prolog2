@@ -220,3 +220,25 @@ fn tokenise_multiple_clauses() {
         ]
     );
 }
+
+// ── source that ends early ────────────────────────────────────────────
+
+#[test]
+fn empty_source_has_no_tokens() {
+    assert!(tokenise("").unwrap().is_empty());
+    assert!(tokenise("   ").unwrap().is_empty());
+    assert!(tokenise("% only a comment").unwrap().is_empty());
+}
+
+#[test]
+fn source_may_end_in_a_slash() {
+    assert_eq!(tokenise("a /").unwrap(), ["a", "/"]);
+    assert_eq!(tokenise("/").unwrap(), ["/"]);
+}
+
+#[test]
+fn source_may_end_in_an_opening_bracket() {
+    assert_eq!(tokenise("p([ ").unwrap(), ["p", "(", "["]);
+    assert_eq!(tokenise("p({\n").unwrap(), ["p", "(", "{", "\n"]);
+    assert_eq!(tokenise("p( ").unwrap(), ["p", "("]);
+}

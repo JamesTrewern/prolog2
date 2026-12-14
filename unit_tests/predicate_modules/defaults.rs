@@ -173,3 +173,43 @@ fn type_atomic() {
     tw.assert_false("atomic(X).");
     tw.assert_false("atomic(f(x)).");
 }
+
+// ── arguments longer than one cell, or reached through a binding ──────
+
+#[test]
+fn equality_compares_whole_compound_arguments() {
+    let tw = tw();
+    tw.assert_true("f(a) == f(a).");
+    tw.assert_true("f(a,g(b)) == f(a,g(b)).");
+    tw.assert_false("f(a) == f(b).");
+    tw.assert_true("f(a) =\\= f(b).");
+    tw.assert_false("f(a) =\\= f(a).");
+    tw.assert_true("f(a) \\= g(a).");
+    tw.assert_false("f(a) \\= f(a).");
+}
+
+#[test]
+fn not_unify_leaves_no_binding() {
+    let tw = tw();
+    // `f(X)` and `f(a)` unify, so this fails without having bound X.
+    tw.assert_false("f(X) \\= f(a).");
+    tw.assert_true("g(X) \\= f(a), var(X).");
+}
+
+#[test]
+fn type_checks_follow_a_bound_variable() {
+    let tw = tw();
+    tw.assert_true("X = a, const(X).");
+    tw.assert_true("X = a, nonvar(X).");
+    tw.assert_false("X = a, var(X).");
+    tw.assert_true("X = a, valid_functor(X).");
+    tw.assert_true("X = 1, int(X).");
+    tw.assert_true("X = 1.5, float(X).");
+    tw.assert_true("X = 1, number(X).");
+    tw.assert_true("X = \"s\", string(X).");
+    tw.assert_true("X = f(a), compound(X).");
+    tw.assert_true("X = [a,b], list(X).");
+    tw.assert_true("X = [], list(X).");
+    tw.assert_false("X = f(a), const(X).");
+    tw.assert_false("X = a, int(X).");
+}

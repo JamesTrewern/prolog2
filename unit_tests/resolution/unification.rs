@@ -237,6 +237,52 @@ fn equal_set() {
     assert_eq!(sub, Substitution::default());
 }
 
+/// Set elements may be longer than one cell: `{f(a),b}` against
+/// `{b,f(a)}`, `{f(a),c}` and `{g(a),b}`, each inside `s(_, z)` so that the
+/// walk has to resume in the right place after the set.
+#[test]
+fn set_with_compound_elements() {
+    let prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
+    let [a, b, c, f, g, s, z] = ["a", "b", "c", "f", "g", "s", "z"].map(|x| symbols.set_const(x));
+    let mut heap = QueryHeap::new(&prog);
+    let left = vec![
+        (Comp, 3),
+        (Con, s),
+        (Set, 2),
+        (Comp, 2),
+        (Con, f),
+        (Con, a),
+        (Con, b),
+        (Con, z),
+    ];
+    let right = |set: [(crate::heap::Tag, usize); 4], last| {
+        let mut cells = left.clone();
+        cells.extend([(Comp, 3), (Con, s), (Set, 2)]);
+        cells.extend(set);
+        cells.push((Con, last));
+        cells
+    };
+
+    heap.cells = right([(Con, b), (Comp, 2), (Con, f), (Con, a)], z);
+    assert!(
+        unify(&mut heap, 0, 8, 15).is_some(),
+        "same elements reordered"
+    );
+
+    heap.cells = right([(Comp, 2), (Con, f), (Con, a), (Con, c)], z);
+    assert!(unify(&mut heap, 0, 8, 15).is_none(), "b against c");
+
+    heap.cells = right([(Comp, 2), (Con, g), (Con, a), (Con, b)], z);
+    assert!(unify(&mut heap, 0, 8, 15).is_none(), "f(a) against g(a)");
+
+    heap.cells = right([(Con, b), (Comp, 2), (Con, f), (Con, a)], a);
+    assert!(
+        unify(&mut heap, 0, 8, 15).is_none(),
+        "the argument after the set differs"
+    );
+}
+
 //-----------------------------------------------------------
 //-------- List unification ---------------------------------
 //-----------------------------------------------------------

@@ -339,3 +339,16 @@ fn atomic_list_concat_test() {
         Some("hello world"),
     );
 }
+
+// ── arguments reached through a binding ───────────────────────────────
+
+#[test]
+fn arguments_bound_to_variables_are_read() {
+    let tw = tw();
+    tw.assert_binding("X = a, char_code(X, C).", ("C", "97"));
+    tw.assert_binding("X = 97, char_code(C, X).", ("C", "a"));
+    tw.assert_binding("X = 12, atom_number(A, X).", ("A", "12"));
+    tw.assert_binding("X = 12, number_string(X, S).", ("S", "\"12\""));
+    tw.assert_true("X = abc, Y = \"ABC\", upcase_string(X, Y).");
+    tw.assert_true("X = \"ABC\", Y = abc, downcase_atom(X, Y).");
+}

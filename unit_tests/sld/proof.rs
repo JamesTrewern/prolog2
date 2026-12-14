@@ -7,6 +7,67 @@ fn app_with(code: &str) -> App {
         .auto(true)
 }
 
+/// A predicate function may offer alternatives with different numbers of
+/// goals. Backtracking past one with none must not take a sibling goal off
+/// the stack as if it were a child left by an earlier alternative.
+#[test]
+fn an_alternative_with_no_goals_leaves_sibling_goals_in_place() {
+    use crate::predicate_modules::{utils::goal_arg, PredReturn, PredicateModule};
+
+    // `either(G)`: first prove G, then, as a second alternative, nothing.
+    static EITHER: PredicateModule = (
+        &[("either", 1, |heap, _, goal, _| {
+            PredReturn::Choices(vec![
+                (vec![], vec![]),
+                (vec![], vec![goal_arg(heap, goal, 0)]),
+            ])
+        })],
+        &[],
+    );
+    let app = App::default()
+        .load_module(&EITHER)
+        .expect("module should load")
+        .load_code("r(1). r(2). p(3).")
+        .expect("test program should load")
+        .auto(true);
+
+    // `nope` fails, so `either` succeeds by its second alternative, and
+    // `p(Y)` then fails for both values of Y.
+    assert_eq!(
+        app.query_session("r(Y), either(nope), p(Y).")
+            .expect("query should parse")
+            .count(),
+        0,
+        "p(Y) was dropped from the proof"
+    );
+    assert_eq!(
+        app.query_session("r(Y), either(nope), r(Y).")
+            .expect("query should parse")
+            .count(),
+        2
+    );
+}
+
+/// A goal that is not a predicate call fails rather than being resolved.
+#[test]
+fn a_goal_that_is_not_callable_fails() {
+    let app = app_with("call_it(X):- X. yes.");
+    let count = |query: &str| {
+        app.query_session(query)
+            .expect("query should parse")
+            .count()
+    };
+
+    assert_eq!(count("call_it(yes)."), 1, "a constant is callable");
+    assert_eq!(count("call_it(1)."), 0);
+    assert_eq!(count("call_it(1.5)."), 0);
+    assert_eq!(count("call_it(\"text\")."), 0);
+    assert_eq!(count("call_it([yes])."), 0);
+    assert_eq!(count("call_it([])."), 0);
+    assert_eq!(count("call_it({yes})."), 0);
+    assert_eq!(count("call_it(X)."), 0, "an unbound variable");
+}
+
 /// A tuple goal is a conjunction. This used to reach a `todo!()` in
 /// `Env::get_tup_goals` and panic, and tuples are ordinary parser output,
 /// so any query containing one brought the engine down.

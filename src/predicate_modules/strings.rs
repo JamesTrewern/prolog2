@@ -36,7 +36,7 @@ fn parse_and_push_number(heap: &mut QueryHeap, s: &str) -> Option<usize> {
 
 /// Format a numeric heap cell as a `String`, or `None` for non-numeric cells.
 fn number_to_string(heap: &QueryHeap, addr: usize) -> Option<String> {
-    match heap[addr] {
+    match resolve_to_cell(heap, addr) {
         (Int, v) => Some((v as isize).to_string()),
         (Flt, v) => Some(f64::from_bits(v as u64).to_string()),
         _ => None,
@@ -91,7 +91,7 @@ pub fn atom_number_pred(
     let symbols = state.symbols;
     let const_a = goal_arg(heap, goal, 0);
     let num_a = goal_arg(heap, goal, 1);
-    match (heap[const_a], heap[num_a]) {
+    match (resolve_to_cell(heap, const_a), resolve_to_cell(heap, num_a)) {
         ((Con, id), (Var, var_id)) => {
             let text = const_string(id, symbols);
             match parse_and_push_number(heap, &text) {
@@ -137,7 +137,7 @@ pub fn number_string_pred(
     let symbols = state.symbols;
     let num_a = goal_arg(heap, goal, 0);
     let str_a = goal_arg(heap, goal, 1);
-    match (heap[num_a], heap[str_a]) {
+    match (resolve_to_cell(heap, num_a), resolve_to_cell(heap, str_a)) {
         ((Int, _) | (Flt, _), (Var, var_id)) => {
             let text = number_to_string(heap, num_a).unwrap();
             let result = push_string(heap, &text, symbols);
@@ -180,7 +180,7 @@ pub fn term_string_pred(
     let symbols = state.symbols;
     let term_a = goal_arg(heap, goal, 0);
     let str_a = goal_arg(heap, goal, 1);
-    let (Var, var_id) = heap[str_a] else {
+    let (Var, var_id) = resolve_to_cell(heap, str_a) else {
         return false.into();
     };
     let text = heap.term_string(term_a, symbols);
@@ -207,7 +207,7 @@ pub fn char_code_pred(
     let code_a = goal_arg(heap, goal, 1);
 
     fn single_char(heap: &QueryHeap, addr: usize, symbols: &SymbolDB) -> Option<char> {
-        let (Con, id) = heap[addr] else {
+        let (Con, id) = resolve_to_cell(heap, addr) else {
             return None;
         };
         let name = const_string(id, symbols);
@@ -218,7 +218,7 @@ pub fn char_code_pred(
         }
     }
 
-    match (heap[char_a], heap[code_a]) {
+    match (resolve_to_cell(heap, char_a), resolve_to_cell(heap, code_a)) {
         ((Con, _), (Var, var_id)) => match single_char(heap, char_a, symbols) {
             Some(c) => {
                 let int_addr = push_int(heap, c as isize);
@@ -382,7 +382,7 @@ fn upcase_impl(
         return false.into();
     };
     let upper = text.to_uppercase();
-    match heap[out_a] {
+    match resolve_to_cell(heap, out_a) {
         (Var, var_id) => {
             let result = if string_mode {
                 push_string(heap, &upper, symbols)
@@ -410,7 +410,7 @@ fn downcase_impl(
         return false.into();
     };
     let lower = text.to_lowercase();
-    match heap[out_a] {
+    match resolve_to_cell(heap, out_a) {
         (Var, var_id) => {
             let result = if string_mode {
                 push_string(heap, &lower, symbols)
@@ -495,7 +495,7 @@ fn chars_impl(
             [var_id].into()
         }
         (None, Lis) => {
-            let (Var, var_id) = heap[text_a] else {
+            let (Var, var_id) = resolve_to_cell(heap, text_a) else {
                 return false.into();
             };
             let Some(addrs) = read_list_addrs(heap, list_addr) else {

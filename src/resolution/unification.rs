@@ -102,20 +102,13 @@ fn undo_substitution(heap: &mut QueryHeap, substitution: Substitution) -> Option
 /// created — this is a deliberate design choice because with two or more
 /// unbound variables the lack of element ordering makes correct binding
 /// impossible.
+///
+/// Both walks have just returned their set's header, and are stepped past
+/// its elements.
 fn set_equal(heap: &mut QueryHeap, addr1: usize, addr2: usize, walk: &mut DualWalk) -> bool {
-    let len_1 = heap[addr1].1;
-    let len_2 = heap[addr2].1;
-    if len_1 != len_2 {
-        return false;
-    }
-    walk.walk1.skip_addrs(len_1);
-    walk.walk2.skip_addrs(len_1);
-
-    let mut r1 = addr1 + 1..=addr1 + len_1;
-    let r2 = addr2 + 1..=addr2 + len_2;
-
-    // Every element in set1 must match some element in set2.
-    r1.all(|a| r2.clone().any(|b| heap.term_equal(a, b)))
+    walk.walk1.skip_elements(heap, addr1);
+    walk.walk2.skip_elements(heap, addr2);
+    heap[addr1].1 == heap[addr2].1 && heap.term_equal(addr1, addr2)
 }
 
 fn bind_ref_to_complex(

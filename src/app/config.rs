@@ -12,6 +12,7 @@ use crate::{
 /// Bounds on meta (second order) resolution, the `resolution` block of a
 /// JSON config file.
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct ResolutionConfig {
     /// Maximum proof search depth.
     pub max_depth: usize,
@@ -359,6 +360,7 @@ impl ExampleSource for Examples {
 /// In a JSON config file `pos` and `neg` each take the same two forms: a
 /// path string or a list of strings.
 #[derive(Serialize, Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
 pub struct Examples {
     #[serde(deserialize_with = "deserialize_examples")]
     pub pos: Vec<String>,
@@ -375,7 +377,7 @@ pub struct Examples {
 /// field here.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 // An omitted field takes its value from `Default`, not the zero of its type.
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ParallelConfig {
     /// Run Plotkin's program reduction over each learned hypothesis,
     /// dropping clauses the remaining ones already cover.

@@ -44,6 +44,10 @@ pub enum ParserError {
     MalformedMetaRule {
         detail: String,
     },
+    /// A clause names more variables than there are argument registers.
+    TooManyVariables {
+        count: usize,
+    },
     // --- Location wrapper ---
     /// Wraps any other variant with the source line number.
     AtLine {
@@ -72,6 +76,11 @@ impl fmt::Display for ParserError {
             Self::UnexpectedEof => write!(f, "unexpected end of file"),
             Self::MalformedSet => write!(f, "incorrectly formatted set"),
             Self::MalformedMetaRule { detail } => write!(f, "malformed meta-rule: {detail}"),
+            Self::TooManyVariables { count } => write!(
+                f,
+                "a clause may not contain more than {} variables, found {count}",
+                crate::program::MAX_ARG
+            ),
             Self::AtLine { line, cause } => write!(f, "line {line}: {cause}"),
         }
     }

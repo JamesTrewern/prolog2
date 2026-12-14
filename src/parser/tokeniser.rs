@@ -21,7 +21,7 @@ fn form_empty_list_token(tokens: &mut Vec<String>) {
             let mut j = i + 1;
             let mut new_lines = 0;
             loop {
-                match tokens[j].as_str() {
+                match tokens.get(j).map_or("", String::as_str) {
                     " " | "\t" => j += 1,
                     "\n" => {
                         new_lines += 1;
@@ -50,7 +50,7 @@ fn form_empty_set_token(tokens: &mut Vec<String>) {
             let mut j = i + 1;
             let mut new_lines = 0;
             loop {
-                match tokens[j].as_str() {
+                match tokens.get(j).map_or("", String::as_str) {
                     " " | "\t" => j += 1,
                     "\n" => {
                         new_lines += 1;
@@ -79,7 +79,7 @@ fn form_empty_tuple_token(tokens: &mut Vec<String>) {
             let mut j = i + 1;
             let mut new_lines = 0;
             loop {
-                match tokens[j].as_str() {
+                match tokens.get(j).map_or("", String::as_str) {
                     " " | "\t" => j += 1,
                     "\n" => {
                         new_lines += 1;
@@ -203,7 +203,7 @@ fn form_negative_nums(tokens: &mut Vec<String>) {
 
 fn form_known_symbols(tokens: &mut Vec<String>) {
     let mut i = 0;
-    while i < tokens.len() - 1 {
+    while i + 1 < tokens.len() {
         if DELIMINATORS.contains(&tokens[i].chars().next().unwrap()) {
             for &symbol in KNOWN_SYMBOLS {
                 if symbol.len() <= tokens.len() - i
@@ -248,7 +248,7 @@ pub(crate) fn tokenise(text: impl AsRef<str>) -> Result<Vec<String>, ParserError
                 }
             },
             '/' => {
-                if characters[i + 1] == '*' {
+                if characters.get(i + 1) == Some(&'*') {
                     let (i2, newlines) = walk_multi_line_comment(&characters, i + 1)?;
                     i = i2;
                     last_i = i;
