@@ -92,7 +92,8 @@ impl App {
                         (
                             self.symbols
                                 .var_symbol(var_id, query_heap.get_id())
-                                .expect("a parsed query variable is always named"),
+                                .expect("a parsed query variable is always named")
+                                .into(),
                             var_id,
                         )
                     }),

@@ -14,7 +14,7 @@ mod walk;
 pub use compare::TermCompare;
 pub use copy::TermCopy;
 pub use inspect::TermInspect;
-pub use print::TermPrint;
+pub use print::{const_string, TermPrint};
 pub use walk::{TermWalk, Walk};
 
 // Internal: the paired walks belong to unification.

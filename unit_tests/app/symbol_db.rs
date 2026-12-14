@@ -11,13 +11,16 @@ fn invented_ids_follow_the_interned_constants() {
 }
 
 #[test]
-fn an_invented_symbol_is_named_by_its_number() {
+fn an_invented_symbol_has_a_number_and_no_name() {
     let symbols = &SymbolDB::new();
+    let constant = symbols.set_const("has_a_name");
     let first = symbols.next_inv();
     let second = symbols.next_inv();
 
-    assert_eq!(&*symbols.get_const(first), "pred_0");
-    assert_eq!(&*symbols.get_const(second), "pred_1");
+    assert_eq!(symbols.get_const(first), None);
+    assert_eq!(symbols.invented_number(first), Some(0));
+    assert_eq!(symbols.invented_number(second), Some(1));
+    assert_eq!(symbols.invented_number(constant), None);
 }
 
 #[test]
@@ -27,7 +30,7 @@ fn an_interned_constant_can_still_be_looked_up_after_inventing() {
     symbols.next_inv();
 
     assert_eq!(symbols.set_const("looked_up_after_inventing"), id);
-    assert_eq!(&*symbols.get_const(id), "looked_up_after_inventing");
+    assert_eq!(symbols.get_const(id), Some("looked_up_after_inventing"));
 }
 
 #[test]
@@ -44,7 +47,36 @@ fn a_variable_is_named_per_heap() {
     let symbols = &SymbolDB::new();
     symbols.set_var_symbol(0, 3, "X");
 
-    assert_eq!(symbols.var_symbol(0, 3).as_deref(), Some("X"));
+    assert_eq!(symbols.var_symbol(0, 3), Some("X"));
     assert_eq!(symbols.var_symbol(0, 4), None, "same id on another heap");
     assert_eq!(symbols.var_symbol(1, 3), None);
+}
+
+#[test]
+fn a_name_outlives_growth_and_replacement() {
+    let symbols = &SymbolDB::new();
+    let id = symbols.set_const("kept_constant");
+    let index = symbols.set_string("kept string");
+    symbols.set_arg_symbol(7, "Kept");
+    symbols.set_var_symbol(0, 9, "Old");
+    let held = (
+        symbols.get_const(id).unwrap(),
+        symbols.get_string(index),
+        symbols.arg_symbol(7).unwrap(),
+        symbols.var_symbol(0, 9).unwrap(),
+    );
+
+    // Enough to reallocate every collection, and both names are replaced.
+    for i in 0..1000 {
+        symbols.set_const(format!("growth_constant_{i}"));
+        symbols.set_string(format!("growth string {i}"));
+        symbols.set_arg_symbol(100 + i, "Other");
+        symbols.set_var_symbol(1 + i, 9, "Other");
+    }
+    symbols.set_arg_symbol(7, "Replaced");
+    symbols.set_var_symbol(0, 9, "New");
+
+    assert_eq!(held, ("kept_constant", "kept string", "Kept", "Old"));
+    assert_eq!(symbols.arg_symbol(7), Some("Replaced"));
+    assert_eq!(symbols.var_symbol(0, 9), Some("New"));
 }

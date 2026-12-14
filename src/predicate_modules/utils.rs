@@ -26,7 +26,7 @@
 
 use crate::app::SymbolDB;
 use crate::term_utils::*;
-use std::sync::Arc;
+use std::borrow::Cow;
 
 use crate::bindings::VarBind;
 use crate::{
@@ -141,10 +141,10 @@ pub fn read_structure_addrs(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>>
 ///
 /// Accepts either representation, so a predicate that works on text does not
 /// need to care which one it was handed.
-pub fn read_text(heap: &QueryHeap, addr: usize, symbols: &SymbolDB) -> Option<Arc<str>> {
+pub fn read_text<'s>(heap: &QueryHeap, addr: usize, symbols: &'s SymbolDB) -> Option<Cow<'s, str>> {
     match resolve_to_cell(heap, addr) {
-        (Con, id) => Some(symbols.get_const(id)),
-        (Stri, idx) => Some(symbols.get_string(idx)),
+        (Con, id) => Some(const_string(id, symbols)),
+        (Stri, idx) => Some(Cow::Borrowed(symbols.get_string(idx))),
         _ => None,
     }
 }
@@ -163,8 +163,8 @@ pub fn push_const(heap: &mut QueryHeap, text: &str, symbols: &SymbolDB) -> usize
 }
 
 /// Intern `text` as a string and push a `Stri` cell for it.
-pub fn push_string(heap: &mut QueryHeap, text: Arc<str>, symbols: &SymbolDB) -> usize {
-    let idx = symbols.set_string(text.to_string());
+pub fn push_string(heap: &mut QueryHeap, text: &str, symbols: &SymbolDB) -> usize {
+    let idx = symbols.set_string(text);
     heap.heap_push((Stri, idx))
 }
 
@@ -224,7 +224,7 @@ pub fn unify_with_const(
             let addr = push_const(heap, text, symbols);
             PredReturn::bind_addr(heap, var_id, addr)
         }
-        (Con, id) => (&*symbols.get_const(id) == text).into(),
+        (Con, id) => (const_string(id, symbols) == text).into(),
         _ => PredReturn::False,
     }
 }
@@ -233,7 +233,7 @@ pub fn unify_with_const(
 pub fn unify_with_string(
     heap: &mut QueryHeap,
     arg: usize,
-    text: Arc<str>,
+    text: &str,
     symbols: &SymbolDB,
 ) -> PredReturn {
     match resolve_to_cell(heap, arg) {

@@ -16,7 +16,7 @@ use std::{
     collections::HashMap,
     sync::{
         atomic::{AtomicUsize, Ordering},
-        Arc, RwLock,
+        RwLock,
     },
 };
 
@@ -45,13 +45,45 @@ const KNOWN_SYMBOLS: &[&str] = &[
     "to_radians", // indices 13-18
 ];
 
-/// Start of an invented symbol's name; its number follows.
-const INVENTED_PREFIX: &str = "pred_";
+/// Give `text` the lifetime of the table rather than of the lock guard it
+/// was read through.
+///
+/// # Safety
+///
+/// `text` must be the contents of a `Box<str>` the table owns. Those are
+/// never dropped or changed before the table is: [`Interned`] only appends
+/// and [`Names`] keeps what it replaces. The text does not move when the
+/// collection holding its box grows, so it stays valid for `'a`.
+unsafe fn outlive_guard<'a>(_table: &'a SymbolDB, text: &str) -> &'a str {
+    unsafe { &*(text as *const str) }
+}
 
+/// Names by key. A replaced name is kept, as it may still be borrowed.
+struct Names<K> {
+    current: HashMap<K, Box<str>>,
+    replaced: Vec<Box<str>>,
+}
+
+impl<K: std::hash::Hash + Eq> Names<K> {
+    fn new() -> Self {
+        Names {
+            current: HashMap::new(),
+            replaced: Vec::new(),
+        }
+    }
+
+    fn set(&mut self, key: K, symbol: Box<str>) {
+        if let Some(old) = self.current.insert(key, symbol) {
+            self.replaced.push(old);
+        }
+    }
+}
+
+/// Append only: an id is an index into `symbols`.
 #[derive(Default)]
 struct Interned {
-    symbols: Vec<Arc<str>>,
-    indexes: HashMap<Arc<str>, usize>,
+    symbols: Vec<Box<str>>,
+    indexes: HashMap<Box<str>, usize>,
 }
 
 /// Symbol table for one program.
@@ -67,7 +99,9 @@ struct Interned {
 ///
 /// Guards are never handed out, only taken and dropped inside a method, so
 /// no caller can hold a read lock across a write and deadlock the
-/// non-reentrant `RwLock`.
+/// non-reentrant `RwLock`. A name is handed out as a `&str` that lives as
+/// long as the table, which holds because no name is ever dropped before
+/// the table is.
 pub struct SymbolDB {
     /// Interned constants, and a reverse index so interning is not a scan.
     consts: RwLock<Interned>,
@@ -83,9 +117,9 @@ pub struct SymbolDB {
     /// Source names of clause variables, keyed by the address of the `Arg`
     /// cell: `Arg` ids are clause-local, so only the cell's position
     /// identifies a variable within the program.
-    arg_symbols: RwLock<HashMap<usize, Arc<str>>>,
+    arg_symbols: RwLock<Names<usize>>,
     /// Source names of query variables, keyed by `(var_id, heap_id)`.
-    var_symbols: RwLock<HashMap<(usize, usize), Arc<str>>>,
+    var_symbols: RwLock<Names<(usize, usize)>>,
 }
 
 impl Default for SymbolDB {
@@ -97,7 +131,7 @@ impl Default for SymbolDB {
 impl SymbolDB {
     /// A table holding only the preloaded symbols.
     pub fn new() -> Self {
-        let preloaded = KNOWN_SYMBOLS.iter().map(|&symbol| Arc::<str>::from(symbol));
+        let preloaded = KNOWN_SYMBOLS.iter().map(|&symbol| <Box<str>>::from(symbol));
 
         let mut symbols = Vec::new();
         let mut indexes = HashMap::new();
@@ -110,14 +144,14 @@ impl SymbolDB {
             consts: RwLock::new(Interned { symbols, indexes }),
             strings: RwLock::new(Interned::default()),
             next_inv: AtomicUsize::new(0),
-            arg_symbols: RwLock::new(HashMap::new()),
-            var_symbols: RwLock::new(HashMap::new()),
+            arg_symbols: RwLock::new(Names::new()),
+            var_symbols: RwLock::new(Names::new()),
         }
     }
 
     /// Intern a constant, returning its ID. Idempotent.
-    pub fn set_const(&self, symbol: impl Into<Arc<str>>) -> usize {
-        let symbol: Arc<str> = symbol.into();
+    pub fn set_const(&self, symbol: impl Into<Box<str>>) -> usize {
+        let symbol: Box<str> = symbol.into();
         if let Some(&id) = self.consts.read().unwrap().indexes.get(&symbol) {
             return id;
         }
@@ -137,7 +171,7 @@ impl SymbolDB {
     /// The id of a new invented symbol.
     ///
     /// An invented symbol has no stored name: its id is past the interned
-    /// constants, and [`Self::get_const`] writes its name out on request.
+    /// constants, and printing names it by [`Self::invented_number`].
     pub fn next_inv(&self) -> usize {
         let mut current = self.next_inv.load(Ordering::Relaxed);
         loop {
@@ -157,51 +191,58 @@ impl SymbolDB {
         }
     }
 
-    pub fn get_const(&self, id: usize) -> Arc<str> {
-        let symbols = &self.consts.read().unwrap().symbols;
-        match symbols.get(id) {
-            Some(symbol) => symbol.clone(),
-            None => format!("{INVENTED_PREFIX}{}", id - symbols.len()).into(),
-        }
+    /// The name of constant `id`, or `None` for an invented symbol, which
+    /// has no stored name: see [`Self::invented_number`].
+    pub fn get_const(&self, id: usize) -> Option<&str> {
+        let consts = self.consts.read().unwrap();
+        let symbol = consts.symbols.get(id)?;
+        // SAFETY: the text of a box the table owns.
+        Some(unsafe { outlive_guard(self, symbol) })
+    }
+
+    /// Which invented symbol `id` is, counting from 0, if it is one.
+    pub fn invented_number(&self, id: usize) -> Option<usize> {
+        id.checked_sub(self.consts.read().unwrap().symbols.len())
     }
 
     /// The source name of the `Arg` cell at program address `addr`.
-    pub fn arg_symbol(&self, addr: usize) -> Option<Arc<str>> {
-        self.arg_symbols.read().unwrap().get(&addr).cloned()
+    pub fn arg_symbol(&self, addr: usize) -> Option<&str> {
+        let names = self.arg_symbols.read().unwrap();
+        let symbol = names.current.get(&addr)?;
+        // SAFETY: the text of a box the table owns.
+        Some(unsafe { outlive_guard(self, symbol) })
     }
 
     /// Record the source name of the `Arg` cell at program address `addr`.
-    pub fn set_arg_symbol(&self, addr: usize, symbol: impl Into<Arc<str>>) {
-        self.arg_symbols
-            .write()
-            .unwrap()
-            .insert(addr, symbol.into());
+    pub fn set_arg_symbol(&self, addr: usize, symbol: impl Into<Box<str>>) {
+        self.arg_symbols.write().unwrap().set(addr, symbol.into());
     }
 
     /// The source name of variable `var_id` of heap `heap_id`.
-    pub fn var_symbol(&self, var_id: usize, heap_id: usize) -> Option<Arc<str>> {
-        self.var_symbols
-            .read()
-            .unwrap()
-            .get(&(var_id, heap_id))
-            .cloned()
+    pub fn var_symbol(&self, var_id: usize, heap_id: usize) -> Option<&str> {
+        let names = self.var_symbols.read().unwrap();
+        let symbol = names.current.get(&(var_id, heap_id))?;
+        // SAFETY: the text of a box the table owns.
+        Some(unsafe { outlive_guard(self, symbol) })
     }
 
     /// Record the source name of variable `var_id` of heap `heap_id`.
-    pub fn set_var_symbol(&self, var_id: usize, heap_id: usize, symbol: impl Into<Arc<str>>) {
+    pub fn set_var_symbol(&self, var_id: usize, heap_id: usize, symbol: impl Into<Box<str>>) {
         self.var_symbols
             .write()
             .unwrap()
-            .insert((var_id, heap_id), symbol.into());
+            .set((var_id, heap_id), symbol.into());
     }
 
-    pub fn get_string(&self, index: usize) -> Arc<str> {
-        self.strings.read().unwrap().symbols[index].clone()
+    pub fn get_string(&self, index: usize) -> &str {
+        let strings = self.strings.read().unwrap();
+        // SAFETY: the text of a box the table owns.
+        unsafe { outlive_guard(self, &strings.symbols[index]) }
     }
 
     /// Intern a string literal, returning its index. Idempotent.
-    pub fn set_string(&self, value: impl Into<Arc<str>>) -> usize {
-        let value: Arc<str> = value.into();
+    pub fn set_string(&self, value: impl Into<Box<str>>) -> usize {
+        let value: Box<str> = value.into();
         if let Some(&index) = self.strings.read().unwrap().indexes.get(&value) {
             return index;
         }

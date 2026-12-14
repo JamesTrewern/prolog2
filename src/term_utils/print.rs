@@ -4,7 +4,23 @@ use crate::app::SymbolDB;
 use crate::bindings::VarBind::*;
 use crate::heap::{Heap, Tag::*};
 use fsize::fsize;
-use std::{fmt::Write, mem};
+use std::{borrow::Cow, fmt::Write, mem};
+
+/// Start of an invented symbol's name; its number follows.
+const INVENTED_PREFIX: &str = "pred_";
+
+/// The name of constant `id`, written out if it is an invented symbol.
+pub fn const_string(id: usize, symbols: &SymbolDB) -> Cow<'_, str> {
+    match symbols.get_const(id) {
+        Some(symbol) => Cow::Borrowed(symbol),
+        None => {
+            let number = symbols
+                .invented_number(id)
+                .expect("a constant with no name is an invented symbol");
+            Cow::Owned(format!("{INVENTED_PREFIX}{number}"))
+        }
+    }
+}
 
 /// The term at an address as text, and the heap as a table for debugging.
 pub trait TermPrint: Heap {
@@ -34,7 +50,7 @@ pub trait TermPrint: Heap {
             let (tag, value) = self[i];
             match tag {
                 Con => {
-                    println!("[{i:3}]|{tag:w$}|{:w$}|", symbols.get_const(value))
+                    println!("[{i:3}]|{tag:w$}|{:w$}|", const_string(value, symbols))
                 }
                 Lis => println!("[{i:3}]|{tag:w$}|{value:w$}|"),
                 ELis => println!("[{i:3}]|{tag:w$}|{:w$}|", "[]"),
@@ -188,7 +204,7 @@ fn term_string_rec(
 ) -> Result<(), std::fmt::Error> {
     // println!("[{addr}]:{:?}", heap[addr]);
     match heap[*addr].0 {
-        Con => buf.write_str(&symbols.get_const(heap[*addr].1)),
+        Con => buf.write_str(&const_string(heap[*addr].1, symbols)),
         Comp => comp_string(heap, addr, buf, symbols),
         Lis => list_string(heap, addr, buf, symbols),
         ELis => write!(buf, "[]"),
@@ -197,7 +213,7 @@ fn term_string_rec(
             .then(|| symbols.arg_symbol(*addr))
             .flatten()
         {
-            Some(symbol) => buf.write_str(&symbol),
+            Some(symbol) => buf.write_str(symbol),
             None => buf.write_str(&arg_name(heap[*addr].1)),
         },
         Var => match heap.var_deref(heap[*addr].1) {

@@ -6,7 +6,8 @@
 //! Partial lists like `[a | T]` have a `Ref` cell as the tail.
 
 use crate::app::AppState;
-use std::sync::Arc;
+use crate::term_utils::*;
+use std::borrow::Cow;
 
 use super::{maths::Number, utils::*, PredReturn, PredicateModule};
 use crate::bindings::VarBind::Addr;
@@ -104,12 +105,12 @@ pub fn sort(
             {
                 return false.into();
             }
-            let mut indexed: Vec<(usize, Arc<str>)> = element_addrs
+            let mut indexed: Vec<(usize, Cow<str>)> = element_addrs
                 .into_iter()
                 .map(|a| {
                     let s = match heap[a] {
-                        (Stri, idx) => symbols.get_string(idx),
-                        (Con, id) => symbols.get_const(id),
+                        (Stri, idx) => Cow::Borrowed(symbols.get_string(idx)),
+                        (Con, id) => const_string(id, symbols),
                         _ => unreachable!("sort: tag changed unexpectedly"),
                     };
                     (a, s)

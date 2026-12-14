@@ -3,7 +3,7 @@ mod branch_tests {
     use crate::bindings::VarBind::{Addr, VarId};
     use crate::test_helpers::test_symbols;
 
-    fn name(heap: &QueryHeap, var_id: usize) -> Option<std::sync::Arc<str>> {
+    fn name(heap: &QueryHeap, var_id: usize) -> Option<&'static str> {
         test_symbols().var_symbol(var_id, heap.get_id())
     }
 
@@ -42,8 +42,8 @@ mod branch_tests {
         let heap = parent(prog);
         let branches = heap.branch_inherit(1);
 
-        assert_eq!(&*name(&branches[0], 0).unwrap(), "X");
-        assert_eq!(&*name(&branches[0], 1).unwrap(), "Y");
+        assert_eq!(name(&branches[0], 0).unwrap(), "X");
+        assert_eq!(name(&branches[0], 1).unwrap(), "Y");
     }
 
     #[test]
@@ -58,8 +58,8 @@ mod branch_tests {
         assert_eq!(fresh, 2);
         test_symbols().set_var_symbol(fresh, branch.get_id(), "Z");
 
-        assert_eq!(&*name(branch, fresh).unwrap(), "Z");
-        assert_eq!(&*name(branch, 0).unwrap(), "X", "inherited name intact");
+        assert_eq!(name(branch, fresh).unwrap(), "Z");
+        assert_eq!(name(branch, 0).unwrap(), "X", "inherited name intact");
     }
 
     #[test]

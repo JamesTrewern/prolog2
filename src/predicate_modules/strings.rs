@@ -12,7 +12,6 @@
 
 use crate::app::{AppState, SymbolDB};
 use crate::term_utils::*;
-use std::sync::Arc;
 
 use super::{utils::*, PredReturn, PredicateModule};
 use crate::bindings::VarBind::Addr;
@@ -62,14 +61,14 @@ pub fn atom_string_pred(
     let (con_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
     let (stri_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
     match (con_cell, stri_cell) {
-        ((Con, id), (Stri, idx)) => (symbols.get_const(id) == symbols.get_string(idx)).into(),
+        ((Con, id), (Stri, idx)) => (const_string(id, symbols) == symbols.get_string(idx)).into(),
         ((Con, id), (Var, var_id)) => {
-            let result = push_string(heap, symbols.get_const(id), symbols);
+            let result = push_string(heap, &const_string(id, symbols), symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
         ((Var, var_id), (Stri, idx)) => {
-            let result = push_const(heap, &symbols.get_string(idx), symbols);
+            let result = push_const(heap, symbols.get_string(idx), symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
@@ -94,7 +93,7 @@ pub fn atom_number_pred(
     let num_a = goal_arg(heap, goal, 1);
     match (heap[const_a], heap[num_a]) {
         ((Con, id), (Var, var_id)) => {
-            let text = symbols.get_const(id);
+            let text = const_string(id, symbols);
             match parse_and_push_number(heap, &text) {
                 Some(result) => {
                     heap.bind(var_id, Addr(result));
@@ -110,12 +109,12 @@ pub fn atom_number_pred(
             [var_id].into()
         }
         ((Con, id), (Int, v)) => {
-            let text = symbols.get_const(id);
+            let text = const_string(id, symbols);
             text.parse::<isize>()
                 .map_or(PredReturn::False, |n| (n == v as isize).into())
         }
         ((Con, id), (Flt, v)) => {
-            let text = symbols.get_const(id);
+            let text = const_string(id, symbols);
             text.parse::<f64>()
                 .map_or(PredReturn::False, |f| (f.to_bits() == v as u64).into())
         }
@@ -141,13 +140,13 @@ pub fn number_string_pred(
     match (heap[num_a], heap[str_a]) {
         ((Int, _) | (Flt, _), (Var, var_id)) => {
             let text = number_to_string(heap, num_a).unwrap();
-            let result = push_string(heap, text.into(), symbols);
+            let result = push_string(heap, &text, symbols);
             heap.bind(var_id, Addr(result));
             [var_id].into()
         }
         ((Var, var_id), (Stri, idx)) => {
             let text = symbols.get_string(idx);
-            match parse_and_push_number(heap, &text) {
+            match parse_and_push_number(heap, text) {
                 Some(result) => {
                     heap.bind(var_id, Addr(result));
                     [var_id].into()
@@ -185,7 +184,7 @@ pub fn term_string_pred(
         return false.into();
     };
     let text = heap.term_string(term_a, symbols);
-    let result = push_string(heap, text.into(), symbols);
+    let result = push_string(heap, &text, symbols);
     heap.bind(var_id, Addr(result));
     [var_id].into()
 }
@@ -211,7 +210,7 @@ pub fn char_code_pred(
         let (Con, id) = heap[addr] else {
             return None;
         };
-        let name = symbols.get_const(id);
+        let name = const_string(id, symbols);
         let mut iter = name.chars();
         match (iter.next(), iter.next()) {
             (Some(c), None) => Some(c),
@@ -366,12 +365,7 @@ pub fn string_concat_pred(
     state: AppState,
 ) -> PredReturn {
     let symbols = state.symbols;
-    concat_impl(
-        heap,
-        goal,
-        |h, s, symbols| push_string(h, Arc::from(s), symbols),
-        symbols,
-    )
+    concat_impl(heap, goal, push_string, symbols)
 }
 
 // ── Case-conversion predicates ────────────────────────────────────────────────
@@ -391,7 +385,7 @@ fn upcase_impl(
     match heap[out_a] {
         (Var, var_id) => {
             let result = if string_mode {
-                push_string(heap, upper.into(), symbols)
+                push_string(heap, &upper, symbols)
             } else {
                 push_const(heap, &upper, symbols)
             };
@@ -419,7 +413,7 @@ fn downcase_impl(
     match heap[out_a] {
         (Var, var_id) => {
             let result = if string_mode {
-                push_string(heap, lower.into(), symbols)
+                push_string(heap, &lower, symbols)
             } else {
                 push_const(heap, &lower, symbols)
             };
@@ -512,7 +506,7 @@ fn chars_impl(
                 let Con = tag else {
                     return false.into();
                 };
-                let name = symbols.get_const(v);
+                let name = const_string(v, symbols);
                 let mut iter = name.chars();
                 match (iter.next(), iter.next()) {
                     (Some(c), None) => buf.push(c),
@@ -538,7 +532,7 @@ fn chars_impl(
                 let Con = tag else {
                     return false.into();
                 };
-                let name = symbols.get_const(v);
+                let name = const_string(v, symbols);
                 let mut iter = name.chars();
                 match (iter.next(), iter.next()) {
                     (Some(c2), None) if c2 == c => {}
@@ -570,12 +564,7 @@ pub fn string_chars_pred(
     state: AppState,
 ) -> PredReturn {
     let symbols = state.symbols;
-    chars_impl(
-        heap,
-        goal,
-        |h, s, symbols| push_string(h, Arc::from(s), symbols),
-        symbols,
-    )
+    chars_impl(heap, goal, push_string, symbols)
 }
 
 /// Shared logic for `atom_codes` / `string_codes`.
@@ -662,12 +651,7 @@ pub fn string_codes_pred(
     state: AppState,
 ) -> PredReturn {
     let symbols = state.symbols;
-    codes_impl(
-        heap,
-        goal,
-        |h, s, symbols| push_string(h, Arc::from(s), symbols),
-        symbols,
-    )
+    codes_impl(heap, goal, push_string, symbols)
 }
 
 // ── Substring predicates ──────────────────────────────────────────────────────
@@ -794,7 +778,7 @@ pub fn string_codes_pred(
 //     _: &PredicateTable,
 //     _: ResolutionConfig,
 // ) -> PredReturn {
-//     sub_impl(heap, goal, |h, s| push_string(h, Arc::from(s), symbols))
+//     sub_impl(heap, goal, |h, s| push_string(h, s, symbols))
 // }
 
 // ── Module registration ───────────────────────────────────────────────────────

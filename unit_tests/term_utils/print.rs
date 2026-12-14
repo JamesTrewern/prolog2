@@ -61,3 +61,15 @@ fn dereference() {
     ];
     assert_eq!(heap.term_string(0, symbols), "[a,Ref_3]");
 }
+
+#[test]
+fn an_invented_symbol_is_named_by_its_number() {
+    let symbols = &crate::app::SymbolDB::new();
+    let constant = symbols.set_const("named");
+    let first = symbols.next_inv();
+    let second = symbols.next_inv();
+
+    assert_eq!(const_string(constant, symbols), "named");
+    assert_eq!(const_string(first, symbols), "pred_0");
+    assert_eq!(const_string(second, symbols), "pred_1");
+}
