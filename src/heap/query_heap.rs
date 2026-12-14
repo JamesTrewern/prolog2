@@ -193,14 +193,22 @@ impl<'a> QueryHeap<'a> {
     /// Whether the registers of `regs` flagged in `constrained` all hold
     /// different values. Each must be bound.
     pub fn check_constraints(&self, regs: &[VarReg], constrained: u64) -> bool {
-        let derefs: SmallVec<[VarBind; 8]> = constrained
+        let derefs: SmallVec<[VarBind; 8]> = regs
             .iter()
-            .map(|index| match regs[index].get_bind() {
-                Some(VarId(var_id)) => self.var_deref(var_id),
-                Some(addr) => addr,
-                None => unreachable!("a constrained register is bound"),
+            .enumerate()
+            .filter_map(|(index, reg)| {
+                if constrained.get(index) {
+                    match reg.get_bind() {
+                        Some(VarId(var_id)) => Some(self.var_deref(var_id)),
+                        Some(addr) => Some(addr),
+                        None => unreachable!("a constrained register is bound"),
+                    }
+                } else {
+                    None
+                }
             })
             .collect();
+
         for i in 0..derefs.len() {
             for j in (i + 1)..derefs.len() {
                 match (derefs[i], derefs[j]) {
