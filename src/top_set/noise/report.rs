@@ -45,7 +45,7 @@ use crate::{
     resolution::build,
     top_set::{
         coverage::{ExampleSet, HProfile},
-        SearchCtx,
+        pipeline::SearchCtx,
     },
 };
 

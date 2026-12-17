@@ -11,7 +11,7 @@ pub(super) mod fixture {
         program::PredicateTable,
         term_utils::*,
         top_set::pipeline::compile_examples,
-        top_set::{predicate_unification::PredDefTable, SearchCtx},
+        top_set::{pipeline::SearchCtx, predicate_unification::PredDefTable},
         ParallelConfig, ResolutionConfig,
     };
 

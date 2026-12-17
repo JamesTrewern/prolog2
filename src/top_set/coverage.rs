@@ -20,7 +20,7 @@ use std::{
 
 use rayon::prelude::*;
 
-use super::SearchCtx;
+use super::pipeline::SearchCtx;
 use crate::{
     heap::QueryHeap,
     hypothesis::{MetaSubTrait, PackedH},

@@ -25,7 +25,7 @@ use crate::{
     heap::{ProgramHeap, QueryHeap},
     hypothesis::{OwnedPackedH, PackedMetaSubGroups},
     sld::Proof,
-    top_set::{predicate_unification::PredDefTable, SearchCtx},
+    top_set::{pipeline::SearchCtx, predicate_unification::PredDefTable},
     utils::BitFlag,
     ResolutionConfig,
 };

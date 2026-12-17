@@ -15,7 +15,7 @@ use crate::{
     heap::QueryHeap,
     top_set::{
         coverage::{Coverage, ExampleSet, HProfile},
-        SearchCtx,
+        pipeline::SearchCtx,
     },
     utils::BitFlag,
 };
