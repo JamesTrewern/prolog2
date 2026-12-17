@@ -235,38 +235,12 @@ impl Clause {
         self.meta_data.is_some()
     }
 
-    pub fn meta_var(&self, arg_id: usize) -> Result<bool, &'static str> {
-        if let Some(meta_data) = &self.meta_data {
-            Ok(arg_id >= meta_data.meta_var_threshold)
-        } else {
-            Err("Clause is not a meta clause")
-        }
-    }
-
-    pub fn constrained_var(&self, arg_id: usize) -> bool {
-        if let Some(meta_data) = &self.meta_data {
-            arg_id
-                .checked_sub(meta_data.meta_var_threshold)
-                .is_some_and(|index| meta_data.constrained_meta_vars.get(index))
-        } else {
-            false
-        }
-    }
-
     /// The lowest arg id that is a meta variable, or `None` if this is not a
     /// meta clause. See [`MetaData::meta_var_threshold`].
     pub fn meta_threshold(&self) -> Option<usize> {
         self.meta_data
             .as_ref()
             .map(|meta_data| meta_data.meta_var_threshold)
-    }
-
-    /// See [`MetaData::constrained_meta_vars`]. `None` if this is not a
-    /// meta clause.
-    pub fn constrained_meta_vars(&self) -> Option<BitFlag64> {
-        self.meta_data
-            .as_ref()
-            .map(|meta_data| meta_data.constrained_meta_vars)
     }
 
     pub fn to_string(&self, heap: &impl Heap, symbols: &SymbolDB) -> String {

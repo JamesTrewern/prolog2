@@ -195,11 +195,6 @@ impl PackedMetaSubGroups {
             start,
         }
     }
-
-    #[cfg(test)]
-    pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = MetaSubGroup<'_>> {
-        (0..self.len()).map(|index| self.get(index))
-    }
 }
 
 /// Make room for `additional` more elements. A `Vec` doubles when full,

@@ -193,36 +193,6 @@ impl PredicateTable {
         }
     }
 
-    /// Account for the `count` clauses of an `arity` predicate that used to
-    /// sit at `at`.
-    ///
-    /// The owner's entry is expected to be gone from `predicates` already, so
-    /// every remaining range starting at or after `at` is strictly after the
-    /// hole and moves down.
-    fn shift_down(&mut self, at: usize, count: usize, arity: usize) {
-        for entry in &mut self.predicates {
-            if let Predicate::Clauses(range) = &mut entry.predicate {
-                if range.start >= at {
-                    range.start -= count;
-                    range.end -= count;
-                }
-            }
-        }
-        for block in &mut self.blocks {
-            if block.arity == arity {
-                block.range.end -= count;
-                if at < block.body_end {
-                    block.body_end -= count;
-                }
-            } else if block.range.start >= at {
-                block.range.start -= count;
-                block.range.end -= count;
-                block.body_end -= count;
-            }
-        }
-        self.blocks.retain(|block| !block.range.is_empty());
-    }
-
     /// Set the clause range of the entry at `idx`, which must be a clause
     /// predicate.
     fn set_range(&mut self, idx: usize, range: Range<usize>) {
@@ -352,18 +322,6 @@ impl PredicateTable {
 
     // ── removal and body designation ────────────────────────────────────
 
-    //Remove predicate by SymbolArity key
-    pub fn remove_predicate(&mut self, symbol_arity: SymbolArity) {
-        let Ok(predicate_idx) = self.find_predicate(symbol_arity) else {
-            return;
-        };
-        let removed = self.predicates.remove(predicate_idx).predicate;
-        if let Predicate::Clauses(range) = removed {
-            self.clauses.drain(range.clone());
-            self.shift_down(range.start, range.len(), symbol_arity.1);
-        }
-    }
-
     /// Add or remove a predicate from the body-predicate set.
     ///
     /// Body-ness is a position in the arena rather than a flag, so this
@@ -424,72 +382,6 @@ impl PredicateTable {
         }
         Ok(())
     }
-
-    /// Panics unless the arena layout invariants hold.
-    ///
-    /// Blocks tile the arena in ascending arity without gaps or overlap, each
-    /// block's body run is within it, and every predicate's range lies inside
-    /// the block for its own arity. Called from the tests, and cheap enough
-    /// to call from a `debug_assert` if a future change makes the
-    /// bookkeeping harder to trust.
-    #[cfg(test)]
-    pub(crate) fn assert_layout(&self) {
-        let mut expected_start = 0;
-        let mut last_arity = None;
-        for block in &self.blocks {
-            assert_eq!(
-                block.range.start, expected_start,
-                "blocks must tile the arena without gaps: {:?}",
-                self.blocks
-            );
-            assert!(
-                block.range.start <= block.body_end && block.body_end <= block.range.end,
-                "body run must lie inside its block: {block:?}"
-            );
-            assert!(
-                !block.range.is_empty(),
-                "an empty block should have been dropped: {block:?}"
-            );
-            if let Some(last) = last_arity {
-                assert!(last < block.arity, "blocks must ascend by arity");
-            }
-            last_arity = Some(block.arity);
-            expected_start = block.range.end;
-        }
-        assert_eq!(
-            expected_start,
-            self.clauses.len(),
-            "blocks must cover the whole arena"
-        );
-
-        let mut covered = vec![false; self.clauses.len()];
-        for entry in &self.predicates {
-            let Predicate::Clauses(range) = &entry.predicate else {
-                continue;
-            };
-            assert!(!range.is_empty(), "a clause predicate must own a clause");
-            assert!(
-                range.end <= self.clauses.len(),
-                "range {range:?} out of bounds"
-            );
-            let block = &self.blocks[self
-                .find_block(entry.symbol_arity.1)
-                .expect("every clause predicate has a block")];
-            assert!(
-                range.start >= block.range.start && range.end <= block.range.end,
-                "{:?}'s range {range:?} escapes its arity block {block:?}",
-                entry.symbol_arity
-            );
-            for slot in &mut covered[range.clone()] {
-                assert!(!*slot, "ranges overlap at {range:?}");
-                *slot = true;
-            }
-        }
-        assert!(
-            covered.iter().all(|c| *c),
-            "every clause in the arena must belong to some predicate"
-        );
-    }
 }
 
 /// Read-only access to the entries, so `len`, `iter` and indexing work as
@@ -497,7 +389,7 @@ impl PredicateTable {
 ///
 /// Deliberately not `DerefMut`: inserting or removing an entry through the
 /// `Vec` would bypass the arena bookkeeping in [`PredicateTable::shift_up`]
-/// and [`PredicateTable::shift_down`] and leave the ranges pointing at the
+/// and leave the ranges pointing at the
 /// wrong clauses.
 impl Deref for PredicateTable {
     type Target = Vec<PredicateEntry>;

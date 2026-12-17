@@ -10,30 +10,10 @@ pub(crate) struct DirGraph<T> {
     edges: T,
 }
 
-/// Up to 4 nodes.
-#[cfg(test)]
-pub(crate) type DirGraph4 = DirGraph<u16>;
-/// Up to 8 nodes.
-#[cfg(test)]
-pub(crate) type DirGraph8 = DirGraph<[u8; 8]>;
-/// Up to 16 nodes.
-#[cfg(test)]
-pub(crate) type DirGraph16 = DirGraph<[u16; 16]>;
-
 /// A set of nodes, or one for each of several groups of them.
 pub(crate) type Nodes<T> = SmallVec<[<T as BitTable>::Line; 16]>;
 
 impl<T: BitTable> DirGraph<T> {
-    /// A graph of the edges in each row, a node a row.
-    #[cfg(test)]
-    fn from_edges<const N: usize>(edge_rows: [T::Line; N]) -> Self {
-        let mut graph = Self::new(N);
-        for (from, row) in edge_rows.into_iter().enumerate() {
-            graph.edges.add_line(from, row);
-        }
-        graph
-    }
-
     /// A graph of `size` nodes and no edges.
     ///
     /// # Panics
@@ -94,23 +74,6 @@ impl<T: BitTable> DirGraph<T> {
             });
         }
         Some(groups)
-    }
-
-    /// One set of nodes per group bound together by cycles, with the edges
-    /// between the groups. `None` if no node is on a cycle.
-    #[cfg(test)]
-    pub(crate) fn cyclic_groups(&self) -> Option<(Self, Self)> {
-        let groups = self.groups()?;
-        let (mut members, mut edges) = (Self::new(groups.len()), Self::new(groups.len()));
-        for (from, group) in groups.iter().enumerate() {
-            members.edges.add_line(from, group.members);
-            for (to, other) in groups.iter().enumerate() {
-                if from != to && group.reach.get(other.representative) {
-                    edges.add_edge(from, to);
-                }
-            }
-        }
-        Some((members, edges))
     }
 
     /// One set of nodes per group bound together by cycles, or `None` if

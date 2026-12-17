@@ -451,15 +451,6 @@ fn find_pred_tokens(s: &str) -> Vec<String> {
     tokens
 }
 
-/// Convenience: produce a canonical key string from a hypothesis for deduplication.
-#[cfg(test)]
-fn hypothesis_canonical_key(clauses: &[String]) -> String {
-    normalise_hypothesis(clauses).join("|")
-}
-
 #[cfg(test)]
 #[path = "../unit_tests/lib.rs"]
 mod tests;
-
-// #[cfg(test)]
-// mod examples;

@@ -553,36 +553,6 @@ pub(super) trait PredDefLike {
         }
     }
 
-    /// Whether two ground definitions hold the same clauses, in any order.
-    #[cfg(test)]
-    fn same_clauses<O: PredDefLike>(&self, other: &O, heap: &QueryHeap) -> bool {
-        if self.signature_cmp(other) != Equal {
-            return false;
-        }
-        // Equality of ground clauses is an equivalence, so taking the first
-        // unused equal clause never rules out a later pairing.
-        let mut used = vec![false; self.clause_count()];
-        'clauses: for clause in other.clauses() {
-            for (j, stored) in self.clauses().enumerate() {
-                if used[j] || stored.clause_idx() != clause.clause_idx() {
-                    continue;
-                }
-                let equal = stored.bindings().zip(clause.bindings()).all(|(x, y)| {
-                    match (resolve(x, heap), resolve(y, heap)) {
-                        (Addr(x), Addr(y)) => heap.term_equal(x, y),
-                        _ => false,
-                    }
-                });
-                if equal {
-                    used[j] = true;
-                    continue 'clauses;
-                }
-            }
-            return false;
-        }
-        true
-    }
-
     /// Per-position canonical content profile, from which
     /// [`key_from_profile`] derives the bucket keys for definitions that
     /// could unify; `None` for a definition that cannot be keyed.
@@ -1028,35 +998,6 @@ impl PredDefTable {
             .or_default()
             .push(index);
         self.pred_defs.push(&pred_def.meta_subs);
-    }
-
-    /// Extract and insert a test hypothesis's definitions.
-    #[cfg(test)]
-    pub(super) fn extract_pred_defs_from_h(
-        &mut self,
-        meta_subs: &mut SmallVec<[MetaSub; crate::HYPOTHESIS_DEFAULT_SIZE]>,
-        predicate_table: &PredicateTable,
-        symbols: &SymbolDB,
-        heap: &mut QueryHeap,
-    ) {
-        for pred_def in PredDef::extract_from_test_hypothesis(meta_subs, predicate_table, heap) {
-            self.insert(pred_def, predicate_table, symbols, heap);
-        }
-    }
-}
-
-#[cfg(test)]
-impl PredDef {
-    /// [`Self::extract_pred_defs_from_h`] for a hypothesis the tests built.
-    pub(super) fn extract_from_test_hypothesis(
-        meta_subs: &mut SmallVec<[MetaSub; crate::HYPOTHESIS_DEFAULT_SIZE]>,
-        predicate_table: &PredicateTable,
-        heap: &impl Heap,
-    ) -> Vec<Self> {
-        let mut rest = std::mem::take(meta_subs).into_vec();
-        let pred_defs = Self::extract_pred_defs_from_h(&mut rest, predicate_table, heap);
-        *meta_subs = rest.into();
-        pred_defs
     }
 }
 
