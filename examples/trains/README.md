@@ -297,18 +297,18 @@ wheels(car_94,2).
 
 **Hypothesis 1**
 ```prolog
-e(Arg_0):-has_car(Arg_0,Arg_1),pred_1(Arg_1).
-pred_1(Arg_0):-closed(Arg_0),short(Arg_0).
+e(A):-has_car(A,B),pred_1(B).
+pred_1(A):-closed(A),short(A).
 ```
 
 **Hypothesis 2**
 ```prolog
-e(Arg_0):-pred_1(Arg_0,Arg_1),closed(Arg_1).
-pred_1(Arg_0,Arg_1):-has_car(Arg_0,Arg_1),short(Arg_1).
+e(A):-pred_1(A,B),closed(B).
+pred_1(A,B):-has_car(A,B),short(B).
 ```
 
 **Hypothesis 3**
 ```prolog
-e(Arg_0):-pred_1(Arg_0,Arg_1),short(Arg_1).
-pred_1(Arg_0,Arg_1):-has_car(Arg_0,Arg_1),closed(Arg_1).
+e(A):-pred_1(A,B),short(B).
+pred_1(A,B):-has_car(A,B),closed(B).
 ```

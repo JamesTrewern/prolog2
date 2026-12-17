@@ -210,7 +210,7 @@ move_up([4/3,G,4 - 4],[4/4,G,4 - 4]).
 
 ## Configuration
 
-<!-- embed-start: tpc_config.json -->
+<!-- embed-start: parallel_config.json -->
 ```json
 {
     "resolution": {
@@ -277,4 +277,4 @@ move_up([4/3,G,4 - 4],[4/4,G,4 - 4]).
     ]
 }
 ```
-<!-- embed-end: tpc_config.json -->
+<!-- embed-end: parallel_config.json -->

@@ -1,9 +1,30 @@
 # Prolog<sup>2</sup>
 
 [Prolog<sup>2</sup>](https://link.springer.com/chapter/10.1007/978-3-032-09087-4_3) is a machine learning and logic programming framework, that implements native second-order logic and SLD resolution. This is an extension of Meta-Interpretive Learning, which was first used in 
-[Meta-interpretive learning of higher-order dyadic datalog: predicate invention revisited](https://link.springer.com/article/10.1007/s10994-014-5471-y?fromPaywallRec=false)
+[Meta-interpretive learning of higher-order dyadic datalog: predicate invention revisited](https://link.springer.com/article/10.1007/s10994-014-5471-y)
 
 This project aims to allow for more complex formations of second-order clauses and resolution.
+
+# Installation
+
+Prolog<sup>2</sup> is a Rust crate and needs Rust 1.82 or later. The package is named `prolog-squared`; the binary and the library it provides are both named `prolog2`.
+
+```bash
+# Install the prolog2 binary from crates.io
+$ cargo install prolog-squared
+# or from inside a clone
+$ cargo install --path .
+```
+
+To use it as a library, add the package to your project and import it as `prolog2`:
+
+```bash
+$ cargo add prolog-squared
+```
+
+```rust
+use prolog2::app::App;
+```
 
 # Second Order Clauses
 
@@ -17,8 +38,8 @@ map([H1|T1],[H2|T2],P):- P(H1,H2).
 # Defining Meta-Clauses (Meta-Rules)
 
 Meta-clauses are second order clauses which when matched against a goal have the side effect of instantiating hypothesis clauses. 
-We must define which variables will remain as variables when a new clause is created from this higher-order clause.
-We define these existentially quantified variables using curly braces like so:  `{X,Y}` 
+We must define which variables are existentially quantified: those that are bound to constants in a clause created from this higher-order clause.
+We list them in curly braces like so: `{P,Q}`. Every other variable is universally quantified and remains a variable in the new clause.
 
 ```prolog
 P(X,Y):- Q(X,Y), {P,Q}. %Identity
@@ -33,7 +54,7 @@ This is intended to prevent unwanted recursion in meta-rules. If you want to rem
 
 ```prolog
 P(X,Y):- Q(X,A), R(Y,B), {P,Q,R}, [A,B].
-P(A,B), {P}, [A,B] % Meta fact
+P(A,B), {P}, [A,B]. % Meta fact
 ```
 
 With this notation we can create many interesting second-order/meta clauses </br> 
@@ -72,6 +93,8 @@ $ cargo run [CONFIG_FILE]
 $ prolog2 [CONFIG_FILE]
 ```
 
+Paths inside a config file (`files`, and `pos`/`neg` when they name a file) are resolved against the directory the command is run from, not the config file's own directory. The examples in this repository are written to be run from its root.
+
 ## Configuration Options
 Configured in a JSON file (default: `config.json`):
 ``` json
@@ -88,7 +111,7 @@ Configured in a JSON file (default: `config.json`):
         "pos" : ["ancestor(ken,james)", "ancestor(christine,james)"],
         "neg" : []
     },
-    "files" : ["examples/simple_family.pl"],
+    "files" : ["examples/ancestor/simple_family.pl"],
     "auto" : true,
     "approx_tolerance_pct" : 10
 }
@@ -179,6 +202,8 @@ To learn this way, add a `"parallel"` block to your config file. Its presence is
 `neg_noise`: how many negative examples a hypothesis may entail. Defaults to `0`.<br>
 `pos_noise`: how many positive examples may be left uncovered. Defaults to `0`.
 
+Learning this way needs every example to be ground and `max_clause` to be at most `16`; otherwise the run stops with an error.
+
 The hypotheses returned are those entailing the fewest negatives, so raising `neg_noise` does not make a noisy hypothesis preferred to one entailing no negative. Each hypothesis is printed with the negatives it entails, if any.
 
 When a positive example can only be entailed by going over `neg_noise`, it is left uncovered if `pos_noise` allows, and the output notes which. Otherwise the run stops with a noise report on each such positive: the negatives it comes with, example hypotheses that entail it, and how they compare with the hypotheses within the bound. The report is printed and also written to `noise_report_<time stamp>.md` in the working directory.
@@ -219,15 +244,15 @@ The number in an invented predicate's name, and the order of the body literals, 
 # Step by Step Demonstration of New Clause Generation
 
 1. First, we define a higher-order clause in our program
-        `P(X,Y):-Q(X,Y), {X}`
+        `P(X,Y):-Q(X,Y), {P,Q}.`
 2. Next, the prover reaches some goal that can match with the higher-order clause
         `p(a,b)`
 3. This creates the binding 
         `{P/p, X/a, Y/b}`
 4. From this binding a new goal is generated, Q becomes an unbound variable
         `_100(a,b)`
-5. Then, as this is a higher order clause, a new 1st order clause is created from the binding. The universally quantified variable X does not bind to a, but instead it transitions to an existentially quantified variable</br>
-`p(X,b):- _100(X,b) `
+5. Then, as this is a higher order clause, a new 1st order clause is created from the binding. The existentially quantified variables P and Q take their bindings, while the universally quantified variables X and Y are not bound to a and b and remain variables</br>
+`p(X,Y):- _100(X,Y)`
 6. Finally as the new clause has an unbound variable we add a constraint to our unification rules saying that _100 can not be bound to the value p
 
 # Example usage
@@ -276,35 +301,44 @@ We must then define our learning parameters in a config file
 Then we can execute the binary with an argument for the path of the config file
 
 ```
-$ target/debug/prolog2 examples/ancestor/config.json
+$ prolog2 examples/ancestor/config.json
 TRUE
-ancestor(Arg_1,Arg_2):-dad(Arg_1,Arg_4),ancestor(Arg_4,Arg_2).
-ancestor(Arg_1,Arg_2):-dad(Arg_1,Arg_2).
-ancestor(Arg_1,Arg_2):-mum(Arg_1,Arg_4),ancestor(Arg_4,Arg_2).
-ancestor(Arg_1,Arg_2):-mum(Arg_1,Arg_2).
+ancestor(A,B):-dad(A,B).
+ancestor(A,B):-mum(A,B).
+ancestor(A,B):-dad(A,C),ancestor(C,B).
+ancestor(A,B):-mum(A,C),ancestor(C,B).
 
 TRUE
-ancestor(Arg_1,Arg_2):-pred_1(Arg_1,Arg_4),ancestor(Arg_4,Arg_2).
-pred_1(Arg_1,Arg_2):-dad(Arg_1,Arg_2).
-ancestor(Arg_1,Arg_2):-pred_1(Arg_1,Arg_2).
-pred_1(Arg_1,Arg_2):-mum(Arg_1,Arg_2).
+pred_1(A,B):-dad(A,B).
+pred_1(A,B):-mum(A,B).
+ancestor(A,B):-pred_1(A,B).
+ancestor(A,B):-pred_1(A,C),ancestor(C,B).
 
 TRUE
-ancestor(Arg_1,Arg_2):-pred_1(Arg_1,Arg_2).
-pred_1(Arg_1,Arg_2):-ancestor(Arg_1,Arg_4),pred_1(Arg_4,Arg_2).
-pred_1(Arg_1,Arg_2):-dad(Arg_1,Arg_2).
-pred_1(Arg_1,Arg_2):-mum(Arg_1,Arg_2).
+ancestor(A,B):-dad(A,B).
+ancestor(A,B):-mum(A,B).
+pred_1(A,B):-ancestor(A,B).
+ancestor(A,B):-pred_1(A,C),ancestor(C,B).
+
+TRUE
+pred_1(A,B):-dad(A,B).
+pred_1(A,B):-mum(A,B).
+ancestor(A,B):-pred_1(A,B).
+pred_1(A,B):-ancestor(A,C),pred_1(C,B).
 
 FALSE
 ```
+
+After each `TRUE` the program waits for a key: Space or `;` looks for another proof, Enter stops.
+
 ## Map
 
 ``` prolog
-map([],[], P).
+map([],[], X).
 
 map([H1|T1], [H2|T2], P):-
     P(H1,H2),
-    map(T1,T2,P).
+    map(T1, T2, P).
 
 double(X,Y):-
     Y is X + X.
@@ -313,17 +347,21 @@ double(X,Y):-
 ``` json
 {
     "resolution" : {
-        "max_depth": 10,
+        "max_depth": 5,
         "max_clause": 0,
         "debug": false
     },
-    "body_predicates" : ["double/2"],
-    "files" : ["examples/map/learn_map_double.pl"]
+    "body_predicates" : [
+        "double/2"
+    ],
+    "files" : ["examples/map/map.pl"]
 }
 ```
 
+With no `examples` in the config, the interactive REPL starts:
+
 ```
-$ prolog2 "examples/map/bind_double.json"
+$ prolog2 examples/map/config.json
 ?- map([1,2],[2,4],double).
 TRUE
 FALSE
@@ -334,7 +372,6 @@ FALSE
 ?- 
 ```
 
-
 # Examples
 - [ancestor](examples/ancestor/README.md)
 - [parity](examples/parity/README.md)
@@ -342,3 +379,7 @@ FALSE
 - [odd_even](examples/odd_even/README.md)
 - [robots](examples/robots/README.md)
 - [trains](examples/trains/README.md)
+
+# Licence
+
+Prolog<sup>2</sup> is released under the [PolyForm Noncommercial License 1.0.0](LICENSE). It may be used, modified and shared for noncommercial purposes, such as research, teaching and personal projects; commercial use is not covered by this licence.

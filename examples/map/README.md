@@ -87,7 +87,7 @@ add(X,Y,Z):- Z is X + Y.
 ## Expected Hypothesis
 
 ```prolog
-map_double([Arg_0|Arg_1],[Arg_2|Arg_3],double):-double(Arg_0,Arg_2),map_double(Arg_1,Arg_3,double).
-double(Arg_0,Arg_1):-add(Arg_0,Arg_0,Arg_1).
-map_double([],[],Arg_0).
+map_double([A|B],[C|D],double):-double(A,C),map_double(B,D,double).
+double(A,B):-add(A,A,B).
+map_double([],[],A).
 ```

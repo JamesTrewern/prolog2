@@ -58,16 +58,16 @@ P(X,Y):-Q(X,Z),P(Z,Y), {P,Q}. % Tail Recursion
 
 **Hypothesis 1**
 ```prolog
-ancestor(Arg_0,Arg_1):-dad(Arg_0,Arg_2),ancestor(Arg_2,Arg_1).
-ancestor(Arg_0,Arg_1):-dad(Arg_0,Arg_1).
-ancestor(Arg_0,Arg_1):-mum(Arg_0,Arg_2),ancestor(Arg_2,Arg_1).
-ancestor(Arg_0,Arg_1):-mum(Arg_0,Arg_1).
+ancestor(A,B):-dad(A,C),ancestor(C,B).
+ancestor(A,B):-dad(A,B).
+ancestor(A,B):-mum(A,C),ancestor(C,B).
+ancestor(A,B):-mum(A,B).
 ```
 
 **Hypothesis 2** *(with invented predicate)*
 ```prolog
-ancestor(Arg_0,Arg_1):-pred_1(Arg_0,Arg_2),ancestor(Arg_2,Arg_1).
-ancestor(Arg_0,Arg_1):-pred_1(Arg_0,Arg_1).
-pred_1(Arg_0,Arg_1):-dad(Arg_0,Arg_1).
-pred_1(Arg_0,Arg_1):-mum(Arg_0,Arg_1).
+ancestor(A,B):-pred_1(A,C),ancestor(C,B).
+ancestor(A,B):-pred_1(A,B).
+pred_1(A,B):-dad(A,B).
+pred_1(A,B):-mum(A,B).
 ```

@@ -52,14 +52,14 @@ P(X):- Q(X,Y), R(Y), {P,Q,R}.
 
 **Hypothesis 1**
 ```prolog
-even(Arg_0):-prev(Arg_0,Arg_1),pred_1(Arg_1).
-pred_1(Arg_0):-prev(Arg_0,Arg_1),even(Arg_1).
-pred_1(Arg_0):-prev(Arg_0,Arg_1),zero(Arg_1).
+even(A):-prev(A,B),pred_1(B).
+pred_1(A):-prev(A,B),even(B).
+pred_1(A):-prev(A,B),zero(B).
 ```
 
 **Hypothesis 2**
 ```prolog
-even(Arg_0):-prev(Arg_0,Arg_1),pred_1(Arg_1).
-pred_1(Arg_0):-prev(Arg_0,Arg_1),even(Arg_1).
-even(Arg_0):-zero(Arg_0).
+even(A):-prev(A,B),pred_1(B).
+pred_1(A):-prev(A,B),even(B).
+even(A):-zero(A).
 ```
