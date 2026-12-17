@@ -16,8 +16,9 @@ use crate::{
 ///
 /// `H` is the form the hypothesis is held in, which also decides whether
 /// the proof learns: an owned [`ActiveHypothesis`] may be extended, while a
-/// borrowed one, or a borrowed list of ground clauses, is only tested.
-#[allow(private_bounds)]
+/// borrowed `&ActiveHypothesis` is only tested, as `not/1` does. Those are
+/// the two forms a predicate function can pass; the trait bounding `H` is
+/// internal.
 pub struct Proof<'a, H: Hypothesis = ActiveHypothesis> {
     stack: Vec<Env<'a>>,
     pointer: usize,
@@ -31,11 +32,10 @@ impl<'a> Proof<'a> {
     }
 }
 
-#[allow(private_bounds)]
 impl<'a, H: Hypothesis> Proof<'a, H> {
-    /// A proof over `hypothesis`. Passing a [`ActiveHypothesis`] by value lets
-    /// the proof extend it; `&Hypothesis` and `&PackedH` (packed
-    /// `MetaSub`s) are tested without learning.
+    /// A proof over `hypothesis`. Passing an [`ActiveHypothesis`] by value
+    /// lets the proof extend it; `&ActiveHypothesis` is tested without
+    /// learning, as is the crate's own `&PackedH` (packed `MetaSub`s).
     pub fn with_hypothesis(heap: &QueryHeap, goals: &[usize], hypothesis: H) -> Self {
         let stack = goals
             .iter()

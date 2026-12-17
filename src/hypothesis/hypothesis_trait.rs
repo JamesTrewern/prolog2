@@ -27,7 +27,10 @@ use crate::{
 /// Every form but the last holds its clauses as `MetaSub`s. A clause is
 /// resolved through its *template*: the meta clause it instantiates, with
 /// the meta variables' registers loaded from its substitution.
-pub(crate) trait Hypothesis {
+///
+/// Declared `pub` so it can bound the public `Proof`, but not exported: it
+/// cannot be named or implemented outside the crate.
+pub trait Hypothesis {
     /// Whether a proof over this may add clauses to it. The methods below
     /// the line are only called when it may.
     const LEARNS: bool = false;
