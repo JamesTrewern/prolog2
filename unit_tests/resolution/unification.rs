@@ -1,9 +1,239 @@
 use crate::app::SymbolDB;
 use crate::bindings::{Substitution, VarBind::*, VarReg};
+use crate::term_utils::*;
+use crate::test_helpers::{parse_clause, parse_term};
 use crate::{
-    heap::{ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
+    heap::{test_prog, Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
+    program::MAX_ARG,
     resolution::unification::unify,
 };
+
+//-----------------------------------------------------------
+//-------- Cases written as text ----------------------------
+//-----------------------------------------------------------
+//
+// Most tests here give the two terms as Prolog text and say what
+// unifying them does:
+//
+//     case("p(A,A)", "p(X,a)").given("X", "a").unifies(["a"], []);
+//     case("p(A,A)", "p(a,b)").fails();
+//
+// The tests from `needs_rebuild flag` on lay their cells out by hand
+// instead, so the unifier is also tested without the parser.
+
+/// Which kind of variable a term's variables are.
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    /// Clause variables, `Arg` cells: written `A`, `B`, ... in order of
+    /// first appearance, which is how they are printed.
+    Clause,
+    /// Query variables, `Var` cells.
+    Query,
+}
+
+/// What a successful unification did: what each clause variable holds, and
+/// each query variable it bound with its value.
+type Bindings = (Vec<String>, Vec<(String, String)>);
+
+/// One unification, with its terms given as text.
+struct Case {
+    sides: [(Side, &'static str); 2],
+    /// Query variables bound beforehand, each to a term.
+    givens: Vec<(&'static str, &'static str)>,
+    swapped: bool,
+}
+
+/// `head`, as a clause would have it, unified with the query term `goal`.
+fn case(head: &'static str, goal: &'static str) -> Case {
+    Case::new([(Side::Clause, head), (Side::Query, goal)])
+}
+
+/// Two terms of one clause, sharing its variables.
+fn clause_case(first: &'static str, second: &'static str) -> Case {
+    Case::new([(Side::Clause, first), (Side::Clause, second)])
+}
+
+/// Two terms of one query, sharing its variables.
+fn query_case(first: &'static str, second: &'static str) -> Case {
+    Case::new([(Side::Query, first), (Side::Query, second)])
+}
+
+impl Case {
+    fn new(sides: [(Side, &'static str); 2]) -> Self {
+        Case {
+            sides,
+            givens: Vec::new(),
+            swapped: false,
+        }
+    }
+
+    /// Bind the query variable `var` to `term` before unifying. Another
+    /// variable as the term makes `var` refer to it.
+    fn given(mut self, var: &'static str, term: &'static str) -> Self {
+        self.givens.push((var, term));
+        self
+    }
+
+    /// Unify the second term with the first.
+    fn swapped(mut self) -> Self {
+        self.swapped = true;
+        self
+    }
+
+    /// The terms unify. `args` is what each clause variable holds
+    /// afterwards, `_` for one left unbound; `binds` is each query variable
+    /// the unification bound, in the order bound, with its value.
+    fn unifies<const A: usize, const V: usize>(self, args: [&str; A], binds: [(&str, &str); V]) {
+        let text = self.text();
+        let (got_args, got_binds) = self.run().unwrap_or_else(|| panic!("{text} should unify"));
+        assert_eq!(got_args, args, "clause variables of {text}");
+        let got_binds: Vec<(&str, &str)> = got_binds
+            .iter()
+            .map(|(var, value)| (var.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(got_binds, binds, "query variables bound by {text}");
+    }
+
+    /// The terms do not unify, and trying leaves every variable as it was.
+    fn fails(self) {
+        let text = self.text();
+        assert!(self.run().is_none(), "{text} should not unify");
+    }
+
+    fn text(&self) -> String {
+        format!("{} with {}", self.sides[0].1, self.sides[1].1)
+    }
+
+    /// Build the terms and unify them, with registers for just the clause's
+    /// variables and again with as many as a clause may have.
+    fn run(self) -> Option<Bindings> {
+        let symbols = SymbolDB::new();
+        let mut heap = QueryHeap::new(test_prog());
+        let terms = |side| {
+            self.sides
+                .iter()
+                .filter(move |(of, _)| *of == side)
+                .map(|(_, term)| term.to_string())
+        };
+
+        // The clause terms as the arguments of one fact, so they share its
+        // variables; the query terms and the givens likewise.
+        let clause_terms: Vec<String> = terms(Side::Clause).collect();
+        let (clause_addr, n_args) = if clause_terms.is_empty() {
+            (0, 0)
+        } else {
+            let source = format!("t({}).", clause_terms.join(","));
+            let clause = parse_clause(&mut heap, &source, &symbols);
+            (clause.head(), clause.max_arg)
+        };
+        let query_terms: Vec<String> = terms(Side::Query)
+            .chain(
+                self.givens
+                    .iter()
+                    .map(|(var, term)| format!("v({var},{term})")),
+            )
+            .collect();
+        let query_addr = if query_terms.is_empty() {
+            0
+        } else {
+            parse_term(
+                &mut heap,
+                &format!("t({}).", query_terms.join(",")),
+                &symbols,
+            )
+        };
+
+        let mut next = [0, 0];
+        let mut addrs = self.sides.map(|(side, _)| {
+            let (of, addr) = match side {
+                Side::Clause => (0, clause_addr),
+                Side::Query => (1, query_addr),
+            };
+            next[of] += 1;
+            argument(&heap, addr, next[of] - 1)
+        });
+        for index in 0..self.givens.len() {
+            let given = argument(&heap, query_addr, next[1] + index);
+            let (Var, var_id) = heap[given + 2] else {
+                panic!("{} is not a variable", self.givens[index].0)
+            };
+            heap.var_regs[var_id] = match heap[given + 3] {
+                (Var, other) => VarId(other).into(),
+                _ => Addr(given + 3).into(),
+            };
+        }
+        if self.swapped {
+            addrs.swap(0, 1);
+        }
+
+        let exact = attempt(&mut heap, &symbols, addrs, n_args, n_args);
+        let widest = attempt(&mut heap, &symbols, addrs, n_args, MAX_ARG);
+        assert_eq!(exact, widest, "the outcome depends on the register count");
+        exact
+    }
+}
+
+/// Where argument `n` of the compound at `addr` starts.
+fn argument(heap: &QueryHeap, addr: usize, n: usize) -> usize {
+    (0..n).fold(addr + 2, |addr, _| addr + heap.term_len(addr))
+}
+
+/// Whether the term at `addr` holds a clause variable, reading through the
+/// query variables bound in it.
+fn holds_arg(heap: &QueryHeap, addr: usize) -> bool {
+    (addr..addr + heap.term_len(addr)).any(|addr| match heap[addr] {
+        (Arg, _) => true,
+        (Var, var_id) => matches!(heap.var_deref(var_id), Addr(to) if holds_arg(heap, to)),
+        _ => false,
+    })
+}
+
+/// Unify once and undo it, giving what it did as text.
+///
+/// Checked on the way: a failure leaves every variable as it was, and a
+/// query variable is flagged for rebuilding exactly when what it was bound
+/// to holds a clause variable.
+fn attempt(
+    heap: &mut QueryHeap,
+    symbols: &SymbolDB,
+    [first, second]: [usize; 2],
+    n_args: usize,
+    max_arg: usize,
+) -> Option<Bindings> {
+    let before = heap.var_regs.clone();
+    let Some(substitution) = unify(heap, first, second, max_arg) else {
+        assert_eq!(heap.var_regs, before, "a failed unification left a binding");
+        return None;
+    };
+    let value = |heap: &QueryHeap, var_id| match heap.var_deref(var_id) {
+        VarId(var_id) => heap.var_string(var_id, symbols),
+        Addr(addr) => heap.term_string(addr, symbols),
+    };
+    let args = (0..n_args)
+        .map(|arg_id| match substitution.get_arg(arg_id) {
+            None => "_".to_string(),
+            Some(VarId(var_id)) => value(heap, var_id),
+            Some(Addr(addr)) => heap.term_string(addr, symbols),
+        })
+        .collect();
+    let binds = substitution
+        .bound_vars
+        .iter()
+        .zip(&substitution.needs_rebuild)
+        .map(|(&var_id, &needs_rebuild)| {
+            let to_arg_term = matches!(
+                heap.var_regs[var_id].get_bind(),
+                Some(Addr(addr)) if holds_arg(heap, addr)
+            );
+            let name = heap.var_string(var_id, symbols);
+            assert_eq!(needs_rebuild, to_arg_term, "needs_rebuild of {name}");
+            (name, value(heap, var_id))
+        })
+        .collect();
+    heap.unbind(&substitution.bound_vars);
+    assert_eq!(heap.var_regs, before, "undoing the bindings");
+    Some((args, binds))
+}
 
 //-----------------------------------------------------------
 //-------- Comp/Tup Unification ----------------------------
@@ -11,238 +241,71 @@ use crate::{
 
 #[test]
 fn equal_comp() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
     //Constant Comp
-    heap.cells = vec![(Comp, 2), (Con, p), (Con, a), (Comp, 2), (Con, p), (Con, a)];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("p(a)", "p(a)").unifies([], []);
     //Same Ref Comp
-    heap.cells = vec![(Comp, 2), (Con, p), (Var, 0), (Comp, 2), (Con, p), (Var, 0)];
-    heap.var_regs.push(VarReg::UNBOUND);
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("p(X)", "p(X)").unifies([], []);
     //Same Arg Comp
-    heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0), (Comp, 2), (Con, p), (Arg, 0)];
-    heap.var_regs.clear();
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    clause_case("p(A)", "p(A)").unifies(["_"], []);
 }
 
 #[test]
 fn equal_tup() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
     //Constant Comp
-    heap.cells = vec![(Tup, 2), (Con, p), (Con, a), (Tup, 2), (Con, p), (Con, a)];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("(p,a)", "(p,a)").unifies([], []);
     //Same Ref Comp
-    heap.cells = vec![(Tup, 2), (Con, p), (Var, 0), (Tup, 2), (Con, p), (Var, 0)];
-    heap.var_regs.push(VarReg::UNBOUND);
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("(p,X)", "(p,X)").unifies([], []);
     //Same Arg Comp
-    heap.cells = vec![(Tup, 2), (Con, p), (Arg, 0), (Tup, 2), (Con, p), (Arg, 0)];
-    heap.var_regs.clear();
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    clause_case("(p,A)", "(p,A)").unifies(["_"], []);
 }
 
 #[test]
 fn equal_comp_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
     //Simple ref jump
-    heap.cells = vec![
-        (Comp, 2),
-        (Con, p),
-        (Con, a),
-        (Comp, 2),
-        (Con, p),
-        (Var, 0),
-        (Con, a),
-    ];
-    heap.var_regs = vec![Addr(6).into()];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("p(a)", "p(X)").given("X", "a").unifies([], []);
     //Ref chain jump
-    heap.var_regs = vec![VarId(1).into(), Addr(6).into()];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    query_case("p(a)", "p(X)")
+        .given("X", "Y")
+        .given("Y", "a")
+        .unifies([], []);
 }
 
 #[test]
 fn equal_comp_arg_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
     //Simple arg jump: p(A,A) vs p(a,a). The second A is read through its
     //binding to the first a.
-    heap.cells = vec![
-        (Comp, 3),
-        (Con, p),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: p(a,a)
-        (Comp, 3),
-        (Con, p),
-        (Con, a),
-        (Con, a),
-    ];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("p(A,A)", "p(a,a)").unifies(["a"], []);
     //The jump lands on a different constant: p(A,A) vs p(a,b)
-    heap.cells[7] = (Con, b);
-    assert!(unify(&mut heap, 0, 4, 15).is_none());
-
+    case("p(A,A)", "p(a,b)").fails();
     //Arg to ref jump: p(A,A) vs p(X,a), X -> a
-    heap.cells = vec![
-        (Comp, 3),
-        (Con, p),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: p(X,a)
-        (Comp, 3),
-        (Con, p),
-        (Var, 0),
-        (Con, a),
-        // 8
-        (Con, a),
-        (Con, b),
-    ];
-    heap.var_regs = vec![Addr(8).into()];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(8)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("p(A,A)", "p(X,a)").given("X", "a").unifies(["a"], []);
     //Arg to ref chain jump: X -> Y -> a
-    heap.var_regs = vec![VarId(1).into(), Addr(8).into()];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(8)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("p(A,A)", "p(X,a)")
+        .given("X", "Y")
+        .given("Y", "a")
+        .unifies(["a"], []);
     //The chain ends on a different constant: X -> Y -> b
-    heap.var_regs = vec![VarId(1).into(), Addr(9).into()];
-    assert!(unify(&mut heap, 0, 4, 15).is_none());
+    case("p(A,A)", "p(X,a)")
+        .given("X", "Y")
+        .given("Y", "b")
+        .fails();
 }
 
 #[test]
 fn equal_nested_comp() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let q = symbols.set_const("q");
-    let mut heap = QueryHeap::new(&prog);
-
     //Basic
-    heap.cells = vec![
-        // 0: p(q(a))
-        (Comp, 2),
-        (Con, p),
-        (Comp, 2),
-        (Con, q),
-        (Con, a),
-        // 5: p(q(a))
-        (Comp, 2),
-        (Con, p),
-        (Comp, 2),
-        (Con, q),
-        (Con, a),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("p(q(a))", "p(q(a))").unifies([], []);
     //Nested Ref jump
-    heap.cells = vec![
-        // 0: p(q(a))
-        (Comp, 2),
-        (Con, p),
-        (Comp, 2),
-        (Con, q),
-        (Con, a),
-        // 5: p(X)
-        (Comp, 2),
-        (Con, p),
-        (Var, 0), // X -> q(a)
-        // 8: q(a)
-        (Comp, 2),
-        (Con, q),
-        (Con, a),
-    ];
-    heap.var_regs = vec![Addr(8).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("p(q(a))", "p(X)")
+        .given("X", "q(a)")
+        .unifies([], []);
     //Nested Arg jump
-    heap.cells = vec![
-        // 0: (A,p(A))
-        (Tup, 2),
-        (Arg, 0),
-        (Comp, 2), // 2: p(A)
-        (Con, p),
-        (Arg, 0),
-        // 5: (q(a),p(q(a)))
-        (Tup, 2),
-        (Comp, 2), // 6: q(a)
-        (Con, q),
-        (Con, a),
-        (Comp, 2), // 9: p(q(a))
-        (Con, p),
-        (Comp, 2),
-        (Con, q),
-        (Con, a),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-
+    case("(A,p(A))", "(q(a),p(q(a)))").unifies(["q(a)"], []);
     //Nested both Ref Jump
-    //Nested Ref jump
-    heap.cells = vec![
-        // 0: p(X)
-        (Comp, 2),
-        (Con, p),
-        (Var, 0), // X -> q(a)
-        // 3: q(a)
-        (Comp, 2),
-        (Con, q),
-        (Con, a),
-        // 6: p(Y)
-        (Comp, 2),
-        (Con, p),
-        (Var, 1), // X -> q(a)
-        // 9: q(a)
-        (Comp, 2),
-        (Con, q),
-        (Con, a),
-    ];
-    heap.var_regs = vec![Addr(3).into(), Addr(9).into()];
-    let sub = unify(&mut heap, 0, 6, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    query_case("p(X)", "p(Y)")
+        .given("X", "q(a)")
+        .given("Y", "q(a)")
+        .unifies([], []);
 }
 
 //-----------------------------------------------------------
@@ -251,38 +314,9 @@ fn equal_nested_comp() {
 
 #[test]
 fn equal_set() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Same order
-    heap.cells = vec![
-        (Set, 3),
-        (Con, a),
-        (Con, b),
-        (Con, c),
-        (Set, 3),
-        (Con, a),
-        (Con, b),
-        (Con, c),
-    ];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-    heap.cells = vec![
-        (Set, 3),
-        (Con, a),
-        (Con, b),
-        (Con, c),
-        (Set, 3),
-        (Con, c),
-        (Con, a),
-        (Con, b),
-    ];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    query_case("{a,b,c}", "{a,b,c}").unifies([], []);
+    query_case("{a,b,c}", "{c,a,b}").unifies([], []);
 }
 
 /// Set elements may be longer than one cell: `{f(a),b}` against
@@ -290,45 +324,10 @@ fn equal_set() {
 /// walk has to resume in the right place after the set.
 #[test]
 fn set_with_compound_elements() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let [a, b, c, f, g, s, z] = ["a", "b", "c", "f", "g", "s", "z"].map(|x| symbols.set_const(x));
-    let mut heap = QueryHeap::new(&prog);
-    let left = vec![
-        (Comp, 3),
-        (Con, s),
-        (Set, 2),
-        (Comp, 2),
-        (Con, f),
-        (Con, a),
-        (Con, b),
-        (Con, z),
-    ];
-    let right = |set: [(crate::heap::Tag, usize); 4], last| {
-        let mut cells = left.clone();
-        cells.extend([(Comp, 3), (Con, s), (Set, 2)]);
-        cells.extend(set);
-        cells.push((Con, last));
-        cells
-    };
-
-    heap.cells = right([(Con, b), (Comp, 2), (Con, f), (Con, a)], z);
-    assert!(
-        unify(&mut heap, 0, 8, 15).is_some(),
-        "same elements reordered"
-    );
-
-    heap.cells = right([(Comp, 2), (Con, f), (Con, a), (Con, c)], z);
-    assert!(unify(&mut heap, 0, 8, 15).is_none(), "b against c");
-
-    heap.cells = right([(Comp, 2), (Con, g), (Con, a), (Con, b)], z);
-    assert!(unify(&mut heap, 0, 8, 15).is_none(), "f(a) against g(a)");
-
-    heap.cells = right([(Con, b), (Comp, 2), (Con, f), (Con, a)], a);
-    assert!(
-        unify(&mut heap, 0, 8, 15).is_none(),
-        "the argument after the set differs"
-    );
+    query_case("s({f(a),b},z)", "s({b,f(a)},z)").unifies([], []);
+    query_case("s({f(a),b},z)", "s({f(a),c},z)").fails();
+    query_case("s({f(a),b},z)", "s({g(a),b},z)").fails();
+    query_case("s({f(a),b},z)", "s({b,f(a)},a)").fails();
 }
 
 //-----------------------------------------------------------
@@ -337,94 +336,16 @@ fn set_with_compound_elements() {
 
 #[test]
 fn equal_list() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Proper List
-    heap.cells = vec![
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b,c]", "[a,b,c]").unifies([], []);
     //Const tail
-    heap.cells = vec![
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b|c]", "[a,b|c]").unifies([], []);
     //Nested List
     //[[a,b],c]
-    heap.cells = vec![
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 8, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[[a,b]|c]", "[[a,b]|c]").unifies([], []);
     //Nested List const tail
     //[[a,b],c]
-    heap.cells = vec![
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 8, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    query_case("[[a,b]|c]", "[[a,b]|c]").unifies([], []);
 }
 
 /// `[a,b,c]` vs `[a,b,c]` where the rhs reaches parts of the list through
@@ -432,348 +353,75 @@ fn equal_list() {
 /// succeed without creating any new bindings.
 #[test]
 fn equal_proper_list_with_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Jump at a head position: [a,b,c] vs [X,b,c] where X -> a
-    heap.cells = vec![
-        // 0: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: [X,b,c]
-        LIS,
-        (Var, 0),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 14: X -> a
-        (Con, a),
-    ];
-    heap.var_regs = vec![Addr(14).into()];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b,c]", "[X,b,c]")
+        .given("X", "a")
+        .unifies([], []);
     //Jump at a tail position: [a,b,c] vs [a,b|X] where X -> [c]
-    heap.cells = vec![
-        // 0: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 12: X -> [c]
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(12).into()];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b,c]", "[a,b|X]")
+        .given("X", "[c]")
+        .unifies([], []);
     //Same tail jump, but reached through a ref chain X -> Y -> [c]
-    heap.var_regs = vec![VarId(1).into(), Addr(12).into()];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b,c]", "[a,b|X]")
+        .given("X", "Y")
+        .given("Y", "[c]")
+        .unifies([], []);
     //Jump at the root: [a,b,c] vs X where X -> [a,b,c]
-    heap.cells = vec![
-        // 0: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: X
-        (Var, 0),
-        // 8: X -> [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(8).into()];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b,c]", "X")
+        .given("X", "[a,b,c]")
+        .unifies([], []);
     //A jump landing on the wrong constant must fail: [a,b,c] vs [X,b,c], X -> c
-    heap.cells = vec![
-        // 0: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: [X,b,c]
-        LIS,
-        (Var, 0),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 14: X -> c
-        (Con, c),
-    ];
-    heap.var_regs = vec![Addr(14).into()];
-    assert!(unify(&mut heap, 0, 7, 31).is_none());
+    query_case("[a,b,c]", "[X,b,c]").given("X", "c").fails();
 }
 
 /// Improper list `[a,b|c]` vs itself, with the rhs reaching the head, the
 /// partial tail and the constant tail through bound `Ref` cells.
 #[test]
 fn equal_con_tail_list_with_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Jump at a head position: [a,b|c] vs [X,b|c] where X -> a
-    heap.cells = vec![
-        // 0: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-        // 5: [X,b|c]
-        LIS,
-        (Var, 0),
-        LIS,
-        (Con, b),
-        (Con, c),
-        // 10: X -> a
-        (Con, a),
-    ];
-    heap.var_regs = vec![Addr(10).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b|c]", "[X,b|c]")
+        .given("X", "a")
+        .unifies([], []);
     //Jump at the constant tail: [a,b|c] vs [a,b|X] where X -> c
-    heap.cells = vec![
-        // 0: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-        // 5: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 10: X -> c
-        (Con, c),
-    ];
-    heap.var_regs = vec![Addr(10).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b|c]", "[a,b|X]")
+        .given("X", "c")
+        .unifies([], []);
     //Same, through a ref chain X -> Y -> c
-    heap.var_regs = vec![VarId(1).into(), Addr(10).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b|c]", "[a,b|X]")
+        .given("X", "Y")
+        .given("Y", "c")
+        .unifies([], []);
     //Jump at a partial tail: [a,b|c] vs [a|X] where X -> [b|c]
-    heap.cells = vec![
-        // 0: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-        // 5: [a|X]
-        LIS,
-        (Con, a),
-        (Var, 0),
-        // 8: X -> [b|c]
-        LIS,
-        (Con, b),
-        (Con, c),
-    ];
-    heap.var_regs = vec![Addr(8).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[a,b|c]", "[a|X]")
+        .given("X", "[b|c]")
+        .unifies([], []);
     //A jump landing on the wrong tail constant must fail
-    heap.cells = vec![
-        // 0: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-        // 5: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 10: X -> b
-        (Con, b),
-    ];
-    heap.var_regs = vec![Addr(10).into()];
-    assert!(unify(&mut heap, 0, 5, 31).is_none());
+    query_case("[a,b|c]", "[a,b|X]").given("X", "b").fails();
 }
 
 /// Nested list `[[a,b],c]` vs itself, with the rhs reaching the inner list,
 /// an element of the inner list, and the outer tail through bound `Ref`s.
 #[test]
 fn equal_nested_list_with_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Jump replacing the whole inner list: [[a,b],c] vs [X,c] where X -> [a,b]
-    heap.cells = vec![
-        // 0: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 9: [X,c]
-        LIS,
-        (Var, 0),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 14: X -> [a,b]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(14).into()];
-    let sub = unify(&mut heap, 0, 9, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[[a,b],c]", "[X,c]")
+        .given("X", "[a,b]")
+        .unifies([], []);
     //Same, through a ref chain X -> Y -> [a,b]
-    heap.var_regs = vec![VarId(1).into(), Addr(14).into()];
-    let sub = unify(&mut heap, 0, 9, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[[a,b],c]", "[X,c]")
+        .given("X", "Y")
+        .given("Y", "[a,b]")
+        .unifies([], []);
     //Jump inside the inner list: [[a,b],c] vs [[a,X],c] where X -> b
-    heap.cells = vec![
-        // 0: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 9: [[a,X],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Var, 0),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 18: X -> b
-        (Con, b),
-    ];
-    heap.var_regs = vec![Addr(18).into()];
-    let sub = unify(&mut heap, 0, 9, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[[a,b],c]", "[[a,X],c]")
+        .given("X", "b")
+        .unifies([], []);
     //Jump at the outer tail: [[a,b],c] vs [[a,b]|X] where X -> [c]
-    heap.cells = vec![
-        // 0: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 9: [[a,b]|X]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        (Var, 0),
-        // 16: X -> [c]
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(16).into()];
-    let sub = unify(&mut heap, 0, 9, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    query_case("[[a,b],c]", "[[a,b]|X]")
+        .given("X", "[c]")
+        .unifies([], []);
     //A jump landing on a differently shaped inner list must fail
-    heap.cells = vec![
-        // 0: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 9: [X,c]
-        LIS,
-        (Var, 0),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 14: X -> [a,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(14).into()];
-    assert!(unify(&mut heap, 0, 9, 31).is_none());
+    query_case("[[a,b],c]", "[X,c]").given("X", "[a,c]").fails();
 }
 
 /// An `Arg` bound earlier in the same unification must be dereferenced when
@@ -781,311 +429,40 @@ fn equal_nested_list_with_ref_jump() {
 /// first tuple slot, then re-uses `A` at a head / tail position of a list.
 #[test]
 fn equal_proper_list_with_arg_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Arg jump at a head position: (A,[A,b,c]) vs (a,[a,b,c])
-    heap.cells = vec![
-        // 0: (A,[A,b,c])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Arg, 0),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 9: (a,[a,b,c])
-        (Tup, 2),
-        (Con, a),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 9, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(10)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,[A,b,c])", "(a,[a,b,c])").unifies(["a"], []);
     //Arg jump at a tail position: (A,[a,b|A]) vs ([c],[a,b,c])
-    heap.cells = vec![
-        // 0: (A,[a,b|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 7: ([c],[a,b,c])
-        (Tup, 2),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(8)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,[a,b|A])", "([c],[a,b,c])").unifies(["[c]"], []);
     //Arg jump at the root of a list: (A,A) vs ([a,b,c],[a,b,c])
-    heap.cells = vec![
-        // 0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        // 3: ([a,b,c],[a,b,c])
-        (Tup, 2),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(4)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,A)", "([a,b,c],[a,b,c])").unifies(["[a,b,c]"], []);
     //An arg jump onto a conflicting element must fail: (A,[A,b,c]) vs (a,[c,b,c])
-    heap.cells = vec![
-        // 0: (A,[A,b,c])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Arg, 0),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 9: (a,[c,b,c])
-        (Tup, 2),
-        (Con, a),
-        LIS,
-        (Con, c),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    assert!(unify(&mut heap, 0, 9, 31).is_none());
+    case("(A,[A,b,c])", "(a,[c,b,c])").fails();
 }
 
 /// As `equal_proper_list_with_arg_jump`, but the list is improper so the
 /// re-used `Arg` sits in a constant-tail position.
 #[test]
 fn equal_con_tail_list_with_arg_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Arg jump at the constant tail: (A,[a|A]) vs (c,[a|c])
-    heap.cells = vec![
-        // 0: (A,[a|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 5: (c,[a|c])
-        (Tup, 2),
-        (Con, c),
-        LIS,
-        (Con, a),
-        (Con, c),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,[a|A])", "(c,[a|c])").unifies(["c"], []);
     //Arg jump at a head position: (A,[A|c]) vs (a,[a|c])
-    heap.cells = vec![
-        // 0: (A,[A|c])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Arg, 0),
-        (Con, c),
-        // 5: (a,[a|c])
-        (Tup, 2),
-        (Con, a),
-        LIS,
-        (Con, a),
-        (Con, c),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,[A|c])", "(a,[a|c])").unifies(["a"], []);
     //Arg bound to a partial improper list: (A,[a,b|c]) vs ([b|c],[a,b|c])
-    heap.cells = vec![
-        // 0: (A,[a,b|c])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 5: ([b|c],[a,b|c])
-        (Tup, 2),
-        LIS,
-        (Con, b),
-        (Con, c),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,[a|A])", "([b|c],[a,b|c])").unifies(["[b|c]"], []);
     //A conflicting tail must fail: (A,[a|A]) vs (c,[a|b])
-    heap.cells = vec![
-        // 0: (A,[a|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 5: (c,[a|b])
-        (Tup, 2),
-        (Con, c),
-        LIS,
-        (Con, a),
-        (Con, b),
-    ];
-    assert!(unify(&mut heap, 0, 5, 31).is_none());
+    case("(A,[a|A])", "(c,[a|b])").fails();
 }
 
 /// As `equal_proper_list_with_arg_jump`, but the `Arg` stands for a nested
 /// list, so the jump target is itself a list.
 #[test]
 fn equal_nested_list_with_arg_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Arg standing for the inner list: (A,[A,c]) vs ([a,b],[[a,b],c])
-    heap.cells = vec![
-        // 0: (A,[A,c])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Arg, 0),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: ([a,b],[[a,b],c])
-        (Tup, 2),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(8)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,[A,c])", "([a,b],[[a,b],c])").unifies(["[a,b]"], []);
     //Arg nested inside the inner list: (A,[[a,A],c]) vs (b,[[a,b],c])
-    heap.cells = vec![
-        // 0: (A,[[a,A],c])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Arg, 0),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 11: (b,[[a,b],c])
-        (Tup, 2),
-        (Con, b),
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 11, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(12)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("(A,[[a,A],c])", "(b,[[a,b],c])").unifies(["b"], []);
     //A conflicting nested element must fail: (A,[A,c]) vs ([a,b],[[a,c],c])
-    heap.cells = vec![
-        // 0: (A,[A,c])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Arg, 0),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: ([a,b],[[a,c],c])
-        (Tup, 2),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    assert!(unify(&mut heap, 0, 7, 31).is_none());
+    case("(A,[A,c])", "([a,b],[[a,c],c])").fails();
 }
 
 /// Two-hop jump: `Arg` -> `Ref` -> list.
@@ -1100,220 +477,25 @@ fn equal_nested_list_with_arg_jump() {
 /// ref it was bound to and land on the list.
 #[test]
 fn equal_proper_list_with_arg_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        // 0: (A,A,A)
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: (X,[a,b,c],[a,b,c])
-        (Tup, 3),
-        (Var, 0),
-        // 6: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 13: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(6).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-
+    case("(A,A,A)", "(X,[a,b,c],[a,b,c])").unifies(["[a,b,c]"], [("X", "[a,b,c]")]);
     //Same shape, but the second list differs so the jump must expose the clash
-    heap.cells = vec![
-        // 0: (A,A,A)
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: (X,[a,b,c],[a,b,b])
-        (Tup, 3),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    assert!(unify(&mut heap, 0, 4, 31).is_none());
+    case("(A,A,A)", "(X,[a,b,c],[a,b,b])").fails();
 }
 
 /// `Arg` -> `Ref` -> improper list, see `equal_proper_list_with_arg_ref_jump`.
 #[test]
 fn equal_con_tail_list_with_arg_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        // 0: (A,A,A)
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: (X,[a,b|c],[a,b|c])
-        (Tup, 3),
-        (Var, 0),
-        // 6: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-        // 11: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(6).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-
+    case("(A,A,A)", "(X,[a,b|c],[a,b|c])").unifies(["[a,b|c]"], [("X", "[a,b|c]")]);
     //A proper list cannot unify with an improper one of the same prefix
-    heap.cells = vec![
-        // 0: (A,A,A)
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: (X,[a,b|c],[a,b,c])
-        (Tup, 3),
-        (Var, 0),
-        // 6: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-        // 11: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    assert!(unify(&mut heap, 0, 4, 31).is_none());
+    case("(A,A,A)", "(X,[a,b|c],[a,b,c])").fails();
 }
 
 /// `Arg` -> `Ref` -> nested list, see `equal_proper_list_with_arg_ref_jump`.
 #[test]
 fn equal_nested_list_with_arg_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        // 0: (A,A,A)
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: (X,[[a,b],c],[[a,b],c])
-        (Tup, 3),
-        (Var, 0),
-        // 6: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 15: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(6).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-
+    case("(A,A,A)", "(X,[[a,b],c],[[a,b],c])").unifies(["[[a,b],c]"], [("X", "[[a,b],c]")]);
     //A differing inner element must be caught after the jump
-    heap.cells = vec![
-        // 0: (A,A,A)
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Arg, 0),
-        // 4: (X,[[a,b],c],[[a,c],c])
-        (Tup, 3),
-        (Var, 0),
-        // 6: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 15: [[a,c],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    assert!(unify(&mut heap, 0, 4, 31).is_none());
+    case("(A,A,A)", "(X,[[a,b],c],[[a,c],c])").fails();
 }
 
 /// Both tails are the *same* `Arg`, so nothing needs binding — the two
@@ -1321,64 +503,12 @@ fn equal_nested_list_with_arg_ref_jump() {
 /// over the prefixes.
 #[test]
 fn unify_tail_same_arg() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let mut heap = QueryHeap::new(&prog);
-
     //[a,b|A] vs [a,b|A]
-    heap.cells = vec![
-        // 0: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 5: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-
+    clause_case("[a,b|A]", "[a,b|A]").unifies(["_"], []);
     //Same tail arg but a clashing prefix must still fail: [a|A] vs [b|A]
-    heap.cells = vec![
-        // 0: [a|A]
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 3: [b|A]
-        LIS,
-        (Con, b),
-        (Arg, 0),
-    ];
-    assert!(unify(&mut heap, 0, 3, 31).is_none());
-
+    clause_case("[a|A]", "[b|A]").fails();
     //A shared tail arg nested one list deep: [[a|A],b] vs [[a|A],b]
-    heap.cells = vec![
-        // 0: [[a|A],b]
-        LIS,
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        // 7: [[a|A],b]
-        LIS,
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    clause_case("[[a|A],b]", "[[a|A],b]").unifies(["_"], []);
 }
 
 /// A list tail that is an `Arg` meeting a list tail that is an (ultimately
@@ -1386,140 +516,38 @@ fn unify_tail_same_arg() {
 /// is bound.
 #[test]
 fn unify_tail_arg_to_ref() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let mut heap = QueryHeap::new(&prog);
-
     //arg to unbound ref: [a,b|A] vs [a,b|X]
-    heap.cells = vec![
-        // 0: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 5: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(0)));
-    assert!(sub.bound_vars.is_empty());
-    assert_eq!(heap.var_regs[0], VarReg::UNBOUND);
-
+    case("[a,b|A]", "[a,b|X]").unifies(["X"], []);
     //Same, with the arg on the right hand side
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 5, 0, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(0)));
-    assert!(sub.bound_vars.is_empty());
-    assert_eq!(heap.var_regs[0], VarReg::UNBOUND);
-
+    case("[a,b|A]", "[a,b|X]").swapped().unifies(["X"], []);
     //arg to ref bound to other ref: X -> Y, so A must record the end of the chain
-    heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(1)));
-    assert!(sub.bound_vars.is_empty());
-    assert_eq!(heap.var_regs, [VarId(1).into(), VarReg::UNBOUND]);
-
+    case("[a,b|A]", "[a,b|X]")
+        .given("X", "Y")
+        .unifies(["Y"], []);
     //Longer chain X -> Y -> Z
-    heap.var_regs = vec![VarId(1).into(), VarId(2).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(2)));
-    assert!(sub.bound_vars.is_empty());
+    case("[a,b|A]", "[a,b|X]")
+        .given("X", "Y")
+        .given("Y", "Z")
+        .unifies(["Z"], []);
 }
 
 /// Two unbound `Ref` tails meeting: one variable is bound to the other.
 #[test]
 fn unify_ref_tails() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let mut heap = QueryHeap::new(&prog);
-
     //[a,b|X] vs [a,b|Y]
-    heap.cells = vec![
-        // 0: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 5: [a,b|Y]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 1),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs, [VarId(1).into(), VarReg::UNBOUND]);
-
+    query_case("[a,b|X]", "[a,b|Y]").unifies([], [("X", "Y")]);
     //The same variable on both tails needs no binding: [a,b|X] vs [a,b|X]
-    heap.cells = vec![
-        // 0: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 5: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
-    assert_eq!(heap.var_regs, [VarReg::UNBOUND]);
-
+    query_case("[a,b|X]", "[a,b|X]").unifies([], []);
     //Through chains on both sides: X -> Z, Y -> W
-    heap.cells = vec![
-        // 0: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 5: [a,b|Y]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 1),
-    ];
-    heap.var_regs = vec![
-        VarId(2).into(),
-        VarId(3).into(),
-        VarReg::UNBOUND,
-        VarReg::UNBOUND,
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[2]);
-    assert_eq!(
-        heap.var_regs,
-        [
-            VarId(2).into(),
-            VarId(3).into(),
-            VarId(3).into(),
-            VarReg::UNBOUND
-        ]
-    );
-
+    query_case("[a,b|X]", "[a,b|Y]")
+        .given("X", "Z")
+        .given("Y", "W")
+        .unifies([], [("Z", "W")]);
     //Two chains that already meet at the same variable need no binding
-    heap.var_regs = vec![VarId(2).into(), VarId(2).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub, Substitution::default());
+    query_case("[a,b|X]", "[a,b|Y]")
+        .given("X", "Z")
+        .given("Y", "Z")
+        .unifies([], []);
 }
 
 /// The list tails are `Arg`s on the clause side, both bound to query
@@ -1528,778 +556,181 @@ fn unify_ref_tails() {
 /// two variables together must be reflected back into the arg register.
 #[test]
 fn unify_ref_tails_through_arg() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let mut heap = QueryHeap::new(&prog);
-
     //([a|A],[a|A]) vs ([a|X],[a|Y])
-    heap.cells = vec![
-        // 0: ([a|A],[a|A])
-        (Tup, 2),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 7: ([a|X],[a|Y])
-        (Tup, 2),
-        LIS,
-        (Con, a),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        (Var, 1),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(1)));
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs, [VarId(1).into(), VarReg::UNBOUND]);
-
+    case("([a|A],[a|A])", "([a|X],[a|Y])").unifies(["Y"], [("X", "Y")]);
     //Same, but the second query variable is behind a chain Y -> Z
-    heap.var_regs = vec![VarReg::UNBOUND, VarId(2).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(2)));
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], VarId(2).into());
-
+    case("([a|A],[a|A])", "([a|X],[a|Y])")
+        .given("Y", "Z")
+        .unifies(["Z"], [("X", "Z")]);
     //Both tails meet the same variable, so nothing is bound
-    heap.cells = vec![
-        // 0: ([a|A],[a|A])
-        (Tup, 2),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 7: ([a|X],[a|X])
-        (Tup, 2),
-        LIS,
-        (Con, a),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        (Var, 0),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(0)));
-    assert!(sub.bound_vars.is_empty());
-    assert_eq!(heap.var_regs, [VarReg::UNBOUND]);
+    case("([a|A],[a|A])", "([a|X],[a|X])").unifies(["X"], []);
 }
 
 /// `[a,b|X]` vs `[a,b]` — the open tail `X` must bind to the `[]` cell.
 #[test]
 fn bind_ref_tail_to_empty_list() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 5: [a,b]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert!(!sub.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(9).into());
-
+    query_case("[a,b|X]", "[a,b]").unifies([], [("X", "[]")]);
     //Switch lhs/rhs
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 5, 0, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(9).into());
-
+    query_case("[a,b]", "[a,b|X]").unifies([], [("X", "[]")]);
     //Through Ref Chain: X -> Y, so the end of the chain is what binds
-    heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[1]);
-    assert_eq!(heap.var_regs, [VarId(1).into(), Addr(9).into()]);
-
+    query_case("[a,b|X]", "[a,b]")
+        .given("X", "Y")
+        .unifies([], [("Y", "[]")]);
     //Through Arg: (A,[a,b|A]) vs (X,[a,b])
     //  A = X, then A (i.e. X) meets [] and must bind to it.
-    heap.cells = vec![
-        // 0: (A,[a,b|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 7: (X,[a,b])
-        (Tup, 2),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(13).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(13)));
-
+    case("(A,[a,b|A])", "(X,[a,b])").unifies(["[]"], [("X", "[]")]);
     //An open tail must not paper over a short rhs: [a,b|X] vs [a].
     //`b` has no counterpart, so this has to fail.
     //
     //Regression: `LIS` is `(Lis, 0)` and `EMPTY_LIS` is `(ELis, 0)`, so
     //comparing only the cell values once took a cons cell and `[]` as
     //equal, and `[a]` unified with `[a,b]`.
-    heap.cells = vec![
-        // 0: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 5: [a]
-        LIS,
-        (Con, a),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    assert!(unify(&mut heap, 0, 5, 31).is_none());
+    query_case("[a,b|X]", "[a]").fails();
 }
 
 /// `[a|X]` vs `[a,b,c]` — the open tail `X` must bind to the remaining
 /// list `[b,c]`, i.e. to the cons cell that starts it.
 #[test]
 fn bind_ref_tail_to_other_list() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a|X]
-        LIS,
-        (Con, a),
-        (Var, 0),
-        // 3: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert!(!sub.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(5).into());
-
+    query_case("[a|X]", "[a,b,c]").unifies([], [("X", "[b,c]")]);
     //Switch lhs/rhs
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 3, 0, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(5).into());
-
+    query_case("[a,b,c]", "[a|X]").unifies([], [("X", "[b,c]")]);
     //Through Ref Chain: X -> Y
-    heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[1]);
-    assert_eq!(heap.var_regs, [VarId(1).into(), Addr(5).into()]);
-
+    query_case("[a|X]", "[a,b,c]")
+        .given("X", "Y")
+        .unifies([], [("Y", "[b,c]")]);
     //Through Arg: (A,[a|A]) vs (X,[a,b,c])
-    heap.cells = vec![
-        // 0: (A,[a|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 5: (X,[a,b,c])
-        (Tup, 2),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(9).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(9)));
-
+    case("(A,[a|A])", "(X,[a,b,c])").unifies(["[b,c]"], [("X", "[b,c]")]);
     //Two open tails that are already the same variable: (A,[a|A]) vs (X,[a|X]).
     //A = X makes the second components identical, so this succeeds and binds
     //nothing beyond the arg register.
-    heap.cells = vec![
-        // 0: (A,[a|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 5: (X,[a|X])
-        (Tup, 2),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        (Var, 0),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(VarId(0)));
-    assert!(sub.bound_vars.is_empty());
-    assert_eq!(heap.var_regs, [VarReg::UNBOUND]);
-
+    case("(A,[a|A])", "(X,[a|X])").unifies(["X"], []);
     //Occurs check: (A,A) vs (X,[a|X]) would make X = [a|X]
-    heap.cells = vec![
-        // 0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        // 3: (X,[a|X])
-        (Tup, 2),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        (Var, 0),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    assert!(unify(&mut heap, 0, 3, 31).is_none());
+    case("(A,A)", "(X,[a|X])").fails();
     //The failed binding must be rolled back
-    assert_eq!(heap.var_regs, [VarReg::UNBOUND]);
-
     //A distinct tail variable is fine: (A,A) vs (X,[a|Y])
-    heap.cells = vec![
-        // 0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        // 3: (X,[a|Y])
-        (Tup, 2),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        (Var, 1),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(5).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(5)));
+    case("(A,A)", "(X,[a|Y])").unifies(["[a|Y]"], [("X", "[a|Y]")]);
 }
 
 /// `[a,b|X]` vs `[a,b|c]` — the open tail binds to a plain constant,
 /// producing the improper list `[a,b|c]`.
 #[test]
 fn bind_ref_tail_to_con() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 5: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert!(!sub.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(9).into());
-
+    query_case("[a,b|X]", "[a,b|c]").unifies([], [("X", "c")]);
     //Switch lhs/rhs
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 5, 0, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(9).into());
-
+    query_case("[a,b|c]", "[a,b|X]").unifies([], [("X", "c")]);
     //Through Ref Chain: X -> Y
-    heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[1]);
-    assert_eq!(heap.var_regs, [VarId(1).into(), Addr(9).into()]);
-
+    query_case("[a,b|X]", "[a,b|c]")
+        .given("X", "Y")
+        .unifies([], [("Y", "c")]);
     //Through Arg: (A,[a,b|A]) vs (X,[a,b|c])
-    heap.cells = vec![
-        // 0: (A,[a,b|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 7: (X,[a,b|c])
-        (Tup, 2),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(13).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(13)));
+    case("(A,[a,b|A])", "(X,[a,b|c])").unifies(["c"], [("X", "c")]);
 }
 
 /// `[a|X]` vs `[a,[b,c]]` — the open tail binds to the remaining list,
 /// whose single element is itself a list.
 #[test]
 fn bind_ref_tail_to_mested_list() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a|X]
-        LIS,
-        (Con, a),
-        (Var, 0),
-        // 3: [a,[b,c]]
-        LIS,
-        (Con, a),
-        LIS,
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert!(!sub.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(5).into());
-
+    query_case("[a|X]", "[a,[b,c]]").unifies([], [("X", "[[b,c]]")]);
     //Switch lhs/rhs
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 3, 0, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(5).into());
-
+    query_case("[a,[b,c]]", "[a|X]").unifies([], [("X", "[[b,c]]")]);
     //Through Ref Chain: X -> Y
-    heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[1]);
-    assert_eq!(heap.var_regs, [VarId(1).into(), Addr(5).into()]);
-
+    query_case("[a|X]", "[a,[b,c]]")
+        .given("X", "Y")
+        .unifies([], [("Y", "[[b,c]]")]);
     //Binding the head of a nested list: [[a|X],c] vs [[a,b],c]
-    heap.cells = vec![
-        // 0: [[a|X],c]
-        LIS,
-        LIS,
-        (Con, a),
-        (Var, 0),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(10).into());
-
+    query_case("[[a|X],c]", "[[a,b],c]").unifies([], [("X", "[b]")]);
     //Through Arg: (A,[a|A]) vs (X,[a,[b,c]])
-    heap.cells = vec![
-        // 0: (A,[a|A])
-        (Tup, 2),
-        (Arg, 0),
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 5: (X,[a,[b,c]])
-        (Tup, 2),
-        (Var, 0),
-        LIS,
-        (Con, a),
-        LIS,
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], Addr(9).into());
-    assert_eq!(sub.get_arg(0), Some(Addr(9)));
+    case("(A,[a|A])", "(X,[a,[b,c]])").unifies(["[[b,c]]"], [("X", "[[b,c]]")]);
 }
 
 /// `[a,b|A]` vs `[a,b]` — the clause's open tail records `[]` in its arg
 /// register. No query variable is touched.
 #[test]
 fn bind_arg_tail_to_empty_list() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 5: [a,b]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(9)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a,b|A]", "[a,b]").unifies(["[]"], []);
     //Switch lhs/rhs
-    let sub = unify(&mut heap, 5, 0, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(9)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a,b|A]", "[a,b]").swapped().unifies(["[]"], []);
     //Through Ref Chain: [a,b|A] vs [a,b|X] where X -> []
-    heap.cells = vec![
-        // 0: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 5: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 10: X -> []
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(10).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(10)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a,b|A]", "[a,b|X]")
+        .given("X", "[]")
+        .unifies(["[]"], []);
     //Longer chain X -> Y -> []
-    heap.var_regs = vec![VarId(1).into(), Addr(10).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(10)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a,b|A]", "[a,b|X]")
+        .given("X", "Y")
+        .given("Y", "[]")
+        .unifies(["[]"], []);
     //An open arg tail must not paper over a short rhs: [a,b|A] vs [a].
     //Regression: see the matching note in `bind_ref_tail_to_empty_list`.
-    heap.cells = vec![
-        // 0: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 5: [a]
-        LIS,
-        (Con, a),
-        EMPTY_LIS,
-    ];
-    assert!(unify(&mut heap, 0, 5, 31).is_none());
+    case("[a,b|A]", "[a]").fails();
 }
 
 /// `[a|A]` vs `[a,b,c]` — the arg register records the remaining list.
 #[test]
 fn bind_arg_tail_to_other_list() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a|A]
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 3: [a,b,c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(5)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a|A]", "[a,b,c]").unifies(["[b,c]"], []);
     //Switch lhs/rhs
-    let sub = unify(&mut heap, 3, 0, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(5)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a|A]", "[a,b,c]").swapped().unifies(["[b,c]"], []);
     //Through Ref Chain: [a|A] vs [a|X] where X -> [b,c]
-    heap.cells = vec![
-        // 0: [a|A]
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 3: [a|X]
-        LIS,
-        (Con, a),
-        (Var, 0),
-        // 6: X -> [b,c]
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(6).into()];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a|A]", "[a|X]")
+        .given("X", "[b,c]")
+        .unifies(["[b,c]"], []);
     //Longer chain X -> Y -> [b,c]
-    heap.var_regs = vec![VarId(1).into(), Addr(6).into()];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a|A]", "[a|X]")
+        .given("X", "Y")
+        .given("Y", "[b,c]")
+        .unifies(["[b,c]"], []);
     //Occurs check: A vs [a|A] would need A = [a|A]
-    heap.cells = vec![
-        // 0: A
-        (Arg, 0),
-        // 1: [a|A]
-        LIS,
-        (Con, a),
-        (Arg, 0),
-    ];
-    assert!(unify(&mut heap, 0, 1, 31).is_none());
-
+    clause_case("A", "[a|A]").fails();
     //A different arg in the tail is fine: A vs [a|B]
-    heap.cells = vec![
-        // 0: A
-        (Arg, 0),
-        // 1: [a|B]
-        LIS,
-        (Con, a),
-        (Arg, 1),
-    ];
-    let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(1)));
+    clause_case("A", "[a|B]").unifies(["[a|B]", "_"], []);
 }
 
 /// `[a,b|A]` vs `[a,b|c]` — the arg register records the constant tail.
 #[test]
 fn bind_arg_tail_to_con() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 5: [a,b|c]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Con, c),
-    ];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(9)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a,b|A]", "[a,b|c]").unifies(["c"], []);
     //Switch lhs/rhs
-    let sub = unify(&mut heap, 5, 0, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(9)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a,b|A]", "[a,b|c]").swapped().unifies(["c"], []);
     //Through Ref Chain: [a,b|A] vs [a,b|X] where X -> c
-    heap.cells = vec![
-        // 0: [a,b|A]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Arg, 0),
-        // 5: [a,b|X]
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        (Var, 0),
-        // 10: X -> c
-        (Con, c),
-    ];
-    heap.var_regs = vec![Addr(10).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(10)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a,b|A]", "[a,b|X]")
+        .given("X", "c")
+        .unifies(["c"], []);
     //Longer chain X -> Y -> c
-    heap.var_regs = vec![VarId(1).into(), Addr(10).into()];
-    let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(10)));
-    assert!(sub.bound_vars.is_empty());
+    case("[a,b|A]", "[a,b|X]")
+        .given("X", "Y")
+        .given("Y", "c")
+        .unifies(["c"], []);
 }
 
 /// `[a|A]` vs `[a,[b,c]]` — the arg register records the remaining list,
 /// whose single element is itself a list.
 #[test]
 fn bind_arg_tail_to_mested_list() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let mut heap = QueryHeap::new(&prog);
-
     //Standard
-    heap.cells = vec![
-        // 0: [a|A]
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 3: [a,[b,c]]
-        LIS,
-        (Con, a),
-        LIS,
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(5)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a|A]", "[a,[b,c]]").unifies(["[[b,c]]"], []);
     //Switch lhs/rhs
-    let sub = unify(&mut heap, 3, 0, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(5)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a|A]", "[a,[b,c]]")
+        .swapped()
+        .unifies(["[[b,c]]"], []);
     //Binding the tail of a nested list: [[a|A],c] vs [[a,b],c]
-    heap.cells = vec![
-        // 0: [[a|A],c]
-        LIS,
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        // 7: [[a,b],c]
-        LIS,
-        LIS,
-        (Con, a),
-        LIS,
-        (Con, b),
-        EMPTY_LIS,
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-    ];
-    let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(10)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[[a|A],c]", "[[a,b],c]").unifies(["[b]"], []);
     //Through Ref Chain: [a|A] vs [a|X] where X -> [[b,c]]
-    heap.cells = vec![
-        // 0: [a|A]
-        LIS,
-        (Con, a),
-        (Arg, 0),
-        // 3: [a|X]
-        LIS,
-        (Con, a),
-        (Var, 0),
-        // 6: X -> [[b,c]]
-        LIS,
-        LIS,
-        (Con, b),
-        LIS,
-        (Con, c),
-        EMPTY_LIS,
-        EMPTY_LIS,
-    ];
-    heap.var_regs = vec![Addr(6).into()];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
-
+    case("[a|A]", "[a|X]")
+        .given("X", "[[b,c]]")
+        .unifies(["[[b,c]]"], []);
     //Longer chain X -> Y -> [[b,c]]
-    heap.var_regs = vec![VarId(1).into(), Addr(6).into()];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
-    assert!(sub.bound_vars.is_empty());
+    case("[a|A]", "[a|X]")
+        .given("X", "Y")
+        .given("Y", "[[b,c]]")
+        .unifies(["[[b,c]]"], []);
 }
 
 //-----------------------------------------------------------
@@ -2308,117 +739,44 @@ fn bind_arg_tail_to_mested_list() {
 
 #[test]
 fn unify_refs() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![(Var, 0), (Var, 1)];
-
     //Simplest
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(heap.var_regs[0], VarId(1).into());
-    assert_eq!(heap.var_regs[1], VarReg::UNBOUND);
-
+    query_case("X", "Y").unifies([], [("X", "Y")]);
     //Through chain on rhs
-    heap.var_regs = vec![VarReg::UNBOUND, VarId(2).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[0]);
-    assert_eq!(
-        heap.var_regs,
-        [VarId(2).into(), VarId(2).into(), VarReg::UNBOUND]
-    );
-
+    query_case("X", "Y")
+        .given("Y", "Z")
+        .unifies([], [("X", "Z")]);
     //Through chain on lhs
-    heap.var_regs = vec![VarId(2).into(), VarReg::UNBOUND, VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[2]);
-    assert_eq!(
-        heap.var_regs,
-        [VarId(2).into(), VarReg::UNBOUND, VarId(1).into(),]
-    );
-
+    query_case("X", "Y")
+        .given("X", "Z")
+        .unifies([], [("Z", "Y")]);
     //Through chain on lhs & rhs
-    heap.var_regs = vec![
-        VarId(2).into(),
-        VarId(3).into(),
-        VarReg::UNBOUND,
-        VarReg::UNBOUND,
-    ];
-    let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert_eq!(sub.bound_vars.as_slice(), &[2]);
-    assert_eq!(
-        heap.var_regs,
-        [
-            VarId(2).into(),
-            VarId(3).into(),
-            VarId(3).into(),
-            VarReg::UNBOUND
-        ]
-    );
+    query_case("X", "Y")
+        .given("X", "Z")
+        .given("Y", "W")
+        .unifies([], [("Z", "W")]);
 }
 
 #[test]
 fn arg_to_ref() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
     //Bind arg to ref
-    heap.cells = vec![(Arg, 0), (Var, 0)];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert!(sub.bound_vars.is_empty());
-    assert_eq!(sub.get_arg(0).unwrap(), VarId(0));
-
+    case("A", "X").unifies(["X"], []);
     //Bind arg to ref through chain
-    heap.cells = vec![(Arg, 0), (Var, 0)];
-    heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert!(sub.bound_vars.is_empty());
-    assert_eq!(sub.get_arg(0).unwrap(), VarId(1));
+    case("A", "X").given("X", "Y").unifies(["Y"], []);
 }
 
 #[test]
 fn unify_ref_through_arg() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
     // Unify through arg
-    heap.cells = vec![(Tup, 2), (Arg, 0), (Arg, 0), (Tup, 2), (Var, 0), (Var, 1)];
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0).unwrap(), VarId(1));
-    assert_eq!(sub.bound_vars.as_slice(), [0]);
-    assert_eq!(heap.var_regs[0], VarId(1).into());
-
+    case("(A,A)", "(X,Y)").unifies(["Y"], [("X", "Y")]);
     //unify through arg + chain
-    heap.cells = vec![(Tup, 2), (Arg, 0), (Arg, 0), (Tup, 2), (Var, 0), (Var, 1)];
-    heap.var_regs = vec![VarReg::UNBOUND, VarId(2).into(), VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(sub.get_arg(0).unwrap(), VarId(2));
-    assert_eq!(sub.bound_vars.as_slice(), [0]);
-    assert_eq!(heap.var_regs[0], VarId(2).into());
-
+    case("(A,A)", "(X,Y)")
+        .given("Y", "Z")
+        .unifies(["Z"], [("X", "Z")]);
     //(A,A,B) / (X,Y,X)
     // A -> X
     // A -> X -> Y
     // B -> X -> Y
-    heap.cells = vec![
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Arg, 1),
-        (Tup, 3),
-        (Var, 0),
-        (Var, 1),
-        (Var, 0),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND];
-    let sub = unify(&mut heap, 0, 4, 15).unwrap();
-    assert_eq!(sub.get_arg(0).unwrap(), VarId(1));
-    assert_eq!(sub.get_arg(1).unwrap(), VarId(1));
-    assert_eq!(sub.bound_vars.as_slice(), [0]);
-    assert_eq!(heap.var_regs[0], VarId(1).into());
+    case("(A,A,B)", "(X,Y,X)").unifies(["Y", "Y"], [("X", "Y")]);
 }
 
 //-----------------------------------------------------------
@@ -2427,158 +785,46 @@ fn unify_ref_through_arg() {
 
 #[test]
 fn ref_to_con_comp() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![(Var, 0), (Comp, 2), (Con, p), (Con, a)];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let binding = unify(&mut heap, 0, 1, 15).unwrap();
-    assert!(binding.bound(0));
-    assert!(!binding.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(1).into());
+    query_case("X", "p(a)").unifies([], [("X", "p(a)")]);
     // switch lhs rhs
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let binding = unify(&mut heap, 1, 0, 15).unwrap();
-    assert!(binding.bound(0));
-    assert!(!binding.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(1).into());
+    query_case("p(a)", "X").unifies([], [("X", "p(a)")]);
 }
 
 #[test]
 fn ref_to_con_lis() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![(Var, 0), LIS, (Con, p), LIS, (Con, a), EMPTY_LIS];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let binding = unify(&mut heap, 0, 1, 15).unwrap();
-    assert!(binding.bound(0));
-    assert!(!binding.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(1).into());
+    query_case("X", "[p,a]").unifies([], [("X", "[p,a]")]);
 }
 
 #[test]
 fn ref_to_con_tup_through_ref_jump() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        //0: (p,a)
-        (Tup, 2),
-        (Con, p),
-        (Con, a),
-        (Var, 0), // Var(1) -> Addr(0)
-        (Var, 2),
-    ];
-    heap.var_regs = vec![VarId(1).into(), Addr(0).into(), VarReg::UNBOUND];
-    let binding = unify(&mut heap, 3, 4, 15).unwrap();
-    assert!(binding.bound(2));
-    assert!(!binding.bound(0));
-    assert!(!binding.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[2], Addr(0).into());
+    query_case("X", "Y")
+        .given("X", "Z")
+        .given("Z", "(p,a)")
+        .unifies([], [("Y", "(p,a)")]);
     // Switch lhs rhs
-    heap.var_regs = vec![VarId(1).into(), Addr(0).into(), VarReg::UNBOUND];
-    let binding = unify(&mut heap, 4, 3, 15).unwrap();
-    assert!(binding.bound(2));
-    assert!(!binding.bound(0));
-    assert!(!binding.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[2], Addr(0).into());
+    query_case("X", "Y")
+        .given("Y", "Z")
+        .given("Z", "(p,a)")
+        .unifies([], [("X", "(p,a)")]);
 }
 
 #[test]
 fn ref_to_con_tup_through_arg() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        //0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        //3: ((p,a),X)
-        (Tup, 2),
-        (Tup, 2),
-        (Con, p),
-        (Con, a),
-        (Var, 0),
-    ];
-    heap.var_regs = vec![VarReg::UNBOUND];
-    let binding = unify(&mut heap, 0, 3, 15).unwrap();
-    assert!(binding.bound(0));
-    assert!(!binding.needs_rebuild[0]);
-    assert_eq!(heap.var_regs[0], Addr(4).into());
+    case("(A,A)", "((p,a),X)").unifies(["(p,a)"], [("X", "(p,a)")]);
 }
 
 #[test]
 fn bind_arg_to_con_comp() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        //0: f(A)
-        (Comp, 2),
-        (Con, f),
-        (Arg, 0),
-        //3: f(p(a))
-        (Comp, 2),
-        (Con, f),
-        (Comp, 2),
-        (Con, p),
-        (Con, a),
-    ];
-    let binding = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(binding.get_arg(0), Some(Addr(5)));
-    assert!(binding.bound_vars.is_empty());
+    case("f(A)", "f(p(a))").unifies(["p(a)"], []);
     // Switch lhs rhs
-    let binding = unify(&mut heap, 3, 0, 15).unwrap();
-    assert_eq!(binding.get_arg(0), Some(Addr(5)));
-    assert!(binding.bound_vars.is_empty());
+    case("f(A)", "f(p(a))").swapped().unifies(["p(a)"], []);
 }
 
 #[test]
 fn bind_arg_to_con_tup() {
-    let prog = ProgramHeap::new();
-    let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        //0: f(A)
-        (Comp, 2),
-        (Con, f),
-        (Arg, 0),
-        //3: f((p,a))
-        (Comp, 2),
-        (Con, f),
-        (Tup, 2),
-        (Con, p),
-        (Con, a),
-    ];
-    let binding = unify(&mut heap, 0, 3, 15).unwrap();
-    assert_eq!(binding.get_arg(0), Some(Addr(5)));
-    assert!(binding.bound_vars.is_empty());
+    case("f(A)", "f((p,a))").unifies(["(p,a)"], []);
     // Switch lhs rhs
-    let binding = unify(&mut heap, 3, 0, 15).unwrap();
-    assert_eq!(binding.get_arg(0), Some(Addr(5)));
-    assert!(binding.bound_vars.is_empty());
+    case("f(A)", "f((p,a))").swapped().unifies(["(p,a)"], []);
 }
 
 //-----------------------------------------------------------
@@ -2587,203 +833,38 @@ fn bind_arg_to_con_tup() {
 
 #[test]
 fn arg_occurs() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.cells = vec![
-        // 0: A
-        (Arg, 0),
-        // 1: (A, B)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 1),
-    ];
-    assert!(unify(&mut heap, 0, 1, 31).is_none());
-
-    heap.cells = vec![
-        // 0: A
-        (Arg, 0),
-        // 1: (B, C)
-        (Tup, 2),
-        (Arg, 1),
-        (Arg, 2),
-    ];
-    assert!(unify(&mut heap, 0, 1, 31).is_some());
+    clause_case("A", "(A,B)").fails();
+    clause_case("A", "(B,C)").unifies(["(B,C)", "_", "_"], []);
 }
 
 #[test]
 fn ref_occurs() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND, VarReg::UNBOUND];
-    heap.cells = vec![
-        // 0: X
-        (Var, 0),
-        // 1: (X, Y)
-        (Tup, 2),
-        (Var, 0),
-        (Var, 1),
-    ];
-    assert!(unify(&mut heap, 0, 1, 31).is_none());
-
-    heap.cells = vec![
-        // 0: X
-        (Var, 0),
-        // 1: (Y, Z)
-        (Tup, 2),
-        (Var, 1),
-        (Var, 2),
-    ];
-    assert!(unify(&mut heap, 0, 1, 31).is_some());
+    query_case("X", "(X,Y)").fails();
+    query_case("X", "(Y,Z)").unifies([], [("X", "(Y,Z)")]);
 }
 
 #[test]
 fn arg_occurs_in_bound_ref() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.var_regs.push(VarReg::UNBOUND);
-
-    heap.cells = vec![
-        // 0: (A,(A,B))
-        (Tup, 2),
-        (Arg, 0),
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 1),
-        // 5: (X,X)
-        (Tup, 2),
-        (Var, 0),
-        (Var, 0),
-    ];
-    assert!(unify(&mut heap, 0, 5, 31).is_none());
-
-    heap.cells = vec![
-        // 0: (A,(B,C))
-        (Tup, 2),
-        (Arg, 0),
-        (Tup, 2),
-        (Arg, 1),
-        (Arg, 2),
-        // 5: (X,X)
-        (Tup, 2),
-        (Var, 0),
-        (Var, 0),
-    ];
-    assert!(unify(&mut heap, 0, 5, 31).is_some());
+    case("(A,(A,B))", "(X,X)").fails();
+    case("(A,(B,C))", "(X,X)").unifies(["(B,C)", "_", "_"], [("X", "(B,C)")]);
 }
 
 #[test]
 fn ref_occurs_in_bound_arg() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND, VarReg::UNBOUND];
-
-    heap.cells = vec![
-        // 0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        // 3: (X,(X,Y))
-        (Tup, 2),
-        (Var, 0),
-        (Tup, 2),
-        (Var, 0),
-        (Var, 1),
-    ];
-    assert!(unify(&mut heap, 0, 3, 31).is_none());
-
-    heap.cells = vec![
-        // 0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        // 3: (X,(Y,Z))
-        (Tup, 2),
-        (Var, 0),
-        (Tup, 2),
-        (Var, 1),
-        (Var, 2),
-    ];
-    assert!(unify(&mut heap, 0, 3, 31).is_some());
+    case("(A,A)", "(X,(X,Y))").fails();
+    case("(A,A)", "(X,(Y,Z))").unifies(["(Y,Z)"], [("X", "(Y,Z)")]);
 }
 
 #[test]
 fn occurs_two_args_bound_to_same_var() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.var_regs = vec![VarReg::UNBOUND];
-
-    heap.cells = vec![
-        // 0: (A,B,(A,B))
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 1),
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 1),
-        // 6: (X,X,X)
-        (Tup, 3),
-        (Var, 0),
-        (Var, 0),
-        (Var, 0),
-    ];
-    assert!(unify(&mut heap, 0, 6, 31).is_none());
-
-    heap.cells = vec![
-        // 0: (A,B,(C,D))
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 1),
-        (Tup, 2),
-        (Arg, 2),
-        (Arg, 3),
-        // 6: (X,X,X)
-        (Tup, 3),
-        (Var, 0),
-        (Var, 0),
-        (Var, 0),
-    ];
-    assert!(unify(&mut heap, 0, 6, 31).is_some());
+    case("(A,B,(A,B))", "(X,X,X)").fails();
+    case("(A,B,(C,D))", "(X,X,X)").unifies(["(C,D)", "(C,D)", "_", "_"], [("X", "(C,D)")]);
 }
 
 #[test]
 fn occurs_arg_bound_to_structure_then_var() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND, VarReg::UNBOUND];
-
-    heap.cells = vec![
-        // 0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        // 3: ((X,Y),X)
-        (Tup, 2),
-        (Var, 0),
-        (Tup, 2),
-        (Var, 0),
-        (Var, 1),
-    ];
-    assert!(unify(&mut heap, 0, 3, 31).is_none());
-
-    heap.cells = vec![
-        // 0: (A,A)
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 0),
-        // 3: ((X,Y),Z)
-        (Tup, 2),
-        (Var, 0),
-        (Tup, 2),
-        (Var, 1),
-        (Var, 2),
-    ];
-    assert!(unify(&mut heap, 0, 3, 31).is_some());
+    case("(A,A)", "(X,(X,Y))").fails();
+    case("(A,A)", "(X,(Y,Z))").unifies(["(Y,Z)"], [("X", "(Y,Z)")]);
 }
 
 /// clause `(A,A,(A,B))`  vs  goal `(X,Y,Y)`
@@ -2804,52 +885,12 @@ fn occurs_arg_bound_to_structure_then_var() {
 /// A correct occurs check should return `None`.
 #[test]
 fn arg_occurs_arg_ref_chain() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND, VarReg::UNBOUND];
-
-    heap.cells = vec![
-        // 0: (A, A, (A,B))
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 0),
-        (Tup, 2),
-        (Arg, 0),
-        (Arg, 1),
-        // 6: (X, Y, Y)
-        (Tup, 3),
-        (Var, 0),
-        (Var, 1),
-        (Var, 1),
-    ];
-
-    assert!(unify(&mut heap, 0, 6, 31).is_none());
+    case("(A,A,(A,B))", "(X,Y,Y)").fails();
 }
 
 #[test]
 fn ref_occurs_arg_ref_chain() {
-    let prog = ProgramHeap::new();
-    let mut heap = QueryHeap::new(&prog);
-
-    heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND, VarReg::UNBOUND];
-
-    heap.cells = vec![
-        // 0: (A, B, B)
-        (Tup, 3),
-        (Arg, 0),
-        (Arg, 1),
-        (Arg, 1),
-        // 4: (X, X, (X,Y))
-        (Tup, 3),
-        (Var, 0),
-        (Var, 0),
-        (Tup, 2),
-        (Var, 0),
-        (Var, 1),
-    ];
-
-    assert!(unify(&mut heap, 0, 4, 31).is_none());
+    case("(A,B,B)", "(X,X,(X,Y))").fails();
 }
 
 //-----------------------------------------------------------
