@@ -109,6 +109,50 @@ fn char_code_check() {
     tw().assert_false("char_code(a, 98).");
 }
 
+/// A code that is not a character fails. The second once wrapped round to
+/// `a` (97), read as the low 32 bits of the cell.
+#[test]
+fn char_code_rejects_a_code_that_is_no_character() {
+    // A negative integer does parse, so the failures below are the predicate's.
+    assert_eq!(
+        tw().binding("atom_number(A, -5).", "A").as_deref(),
+        Some("-5")
+    );
+    tw().assert_false("char_code(Ch, -1).");
+    tw().assert_false("char_code(Ch, -4294967199).");
+    tw().assert_false("char_code(a, -4294967199).");
+    tw().assert_false("char_code(Ch, 1114112).");
+}
+
+#[test]
+fn codes_reject_a_code_that_is_no_character() {
+    tw().assert_false("atom_codes(A, [104, -1]).");
+    tw().assert_false("atom_codes(a, [-4294967199]).");
+    tw().assert_false("string_codes(S, [-4294967199]).");
+}
+
+#[test]
+fn chars_and_codes_check_a_given_list() {
+    tw().assert_true("atom_chars(hi, [h, i]).");
+    tw().assert_false("atom_chars(hi, [h]).");
+    tw().assert_false("atom_chars(hi, [h, ii]).");
+    tw().assert_true("string_codes(\"hi\", [104, 105]).");
+    tw().assert_false("string_codes(\"hi\", [104, 106]).");
+}
+
+/// A float is not the integer its text also reads as, and each predicate
+/// keeps to its own kind of text.
+#[test]
+fn number_text_checks() {
+    tw().assert_true("atom_number('5', 5).");
+    tw().assert_true("atom_number('5', 5.0).");
+    tw().assert_false("atom_number('5.5', 5).");
+    tw().assert_false("atom_number(abc, 5).");
+    tw().assert_true("number_string(2.5, \"2.5\").");
+    tw().assert_false("number_string(5, hello).");
+    tw().assert_false("atom_number(\"5\", N).");
+}
+
 // ── atom_length/2 ─────────────────────────────────────────────────────
 
 #[test]

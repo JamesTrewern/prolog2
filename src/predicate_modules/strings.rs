@@ -16,7 +16,10 @@ use crate::term_utils::*;
 use super::{utils::*, FnChoice, PredReturn, PredicateModule};
 use crate::bindings::VarBind::Addr;
 use crate::{
-    heap::{flt_cell, flt_value, int_value, Cell, Heap, QueryHeap, Tag::*},
+    heap::{
+        flt_cell, flt_value, int_cell, int_value, Cell, QueryHeap,
+        Tag::{self, *},
+    },
     hypothesis::ActiveHypothesis,
 };
 use fsize::fsize;
@@ -35,14 +38,48 @@ fn parse_and_push_number(heap: &mut QueryHeap, s: &str) -> Option<usize> {
     }
 }
 
-/// Format a numeric heap cell as a `String`, or `None` for non-numeric cells.
-fn number_to_string(heap: &QueryHeap, addr: usize) -> Option<String> {
-    match resolve_to_cell(heap, addr) {
+/// A numeric cell as text, or `None` for any other cell.
+fn number_to_string(cell: Cell) -> Option<String> {
+    match cell {
         (Int, v) => Some(int_value(v).to_string()),
         (Flt, v) => Some(flt_value(v).to_string()),
         _ => None,
     }
 }
+
+/// The character of a constant whose name is exactly one character.
+fn single_char(cell: Cell, symbols: &SymbolDB) -> Option<char> {
+    let (Con, id) = cell else {
+        return None;
+    };
+    let name = const_string(id, symbols);
+    let mut chars = name.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => Some(c),
+        _ => None,
+    }
+}
+
+/// The character an integer cell is the code point of. `None` for a
+/// negative or out of range code.
+fn code_char(cell: Cell, _: &SymbolDB) -> Option<char> {
+    let (Int, v) = cell else {
+        return None;
+    };
+    char::from_u32(u32::try_from(int_value(v)).ok()?)
+}
+
+fn char_cell(c: char, symbols: &SymbolDB) -> Cell {
+    (Con, symbols.set_const(c.to_string()))
+}
+
+fn code_cell(c: char, _: &SymbolDB) -> Cell {
+    int_cell(c as isize)
+}
+
+/// Pushes a text result as a constant or as a string: [`push_const`] or
+/// [`push_string`].
+type MakeResult = fn(&mut QueryHeap, &str, &SymbolDB) -> usize;
 
 // ── Conversion predicates ─────────────────────────────────────────────────────
 
@@ -65,14 +102,47 @@ pub fn atom_string_pred(
         ((Con, id), (Stri, idx)) => (const_string(id, symbols) == symbols.get_string(idx)).into(),
         ((Con, id), (Var, var_id)) => {
             let result = push_string(heap, &const_string(id, symbols), symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
+            PredReturn::bind_addr(heap, var_id, result)
         }
         ((Var, var_id), (Stri, idx)) => {
             let result = push_const(heap, symbols.get_string(idx), symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
+            PredReturn::bind_addr(heap, var_id, result)
         }
+        _ => PredReturn::False,
+    }
+}
+
+/// Shared logic for `atom_number` / `number_string`: the argument at
+/// `number_index` is the number, the other is text held as `text_tag`.
+fn number_text_impl(
+    heap: &mut QueryHeap,
+    goal: usize,
+    number_index: usize,
+    text_tag: Tag,
+    make_result: MakeResult,
+    symbols: &SymbolDB,
+) -> PredReturn {
+    let number = resolve_to_cell(heap, goal_arg(heap, goal, number_index));
+    let text_arg = goal_arg(heap, goal, 1 - number_index);
+    let text_cell = resolve_to_cell(heap, text_arg);
+    let text = (text_cell.0 == text_tag)
+        .then(|| read_text(heap, text_arg, symbols))
+        .flatten();
+    match (number, text_cell, text) {
+        ((Var, var_id), _, Some(text)) => match parse_and_push_number(heap, &text) {
+            Some(result) => PredReturn::bind_addr(heap, var_id, result),
+            None => PredReturn::False,
+        },
+        ((Int | Flt, _), (Var, var_id), _) => {
+            let text = number_to_string(number).unwrap();
+            let result = make_result(heap, &text, symbols);
+            PredReturn::bind_addr(heap, var_id, result)
+        }
+        ((Int, v), _, Some(text)) => (text.parse() == Ok(int_value(v))).into(),
+        ((Flt, v), _, Some(text)) => text
+            .parse()
+            .is_ok_and(|float| flt_cell(float).1 == v)
+            .into(),
         _ => PredReturn::False,
     }
 }
@@ -89,38 +159,7 @@ pub fn atom_number_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    let const_a = goal_arg(heap, goal, 0);
-    let num_a = goal_arg(heap, goal, 1);
-    match (resolve_to_cell(heap, const_a), resolve_to_cell(heap, num_a)) {
-        ((Con, id), (Var, var_id)) => {
-            let text = const_string(id, symbols);
-            match parse_and_push_number(heap, &text) {
-                Some(result) => {
-                    heap.bind(var_id, Addr(result));
-                    [var_id].into()
-                }
-                None => PredReturn::False,
-            }
-        }
-        ((Var, var_id), (Int, _) | (Flt, _)) => {
-            let text = number_to_string(heap, num_a).unwrap();
-            let result = push_const(heap, &text, symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
-        }
-        ((Con, id), (Int, v)) => {
-            let text = const_string(id, symbols);
-            text.parse::<isize>()
-                .map_or(PredReturn::False, |n| (n == int_value(v)).into())
-        }
-        ((Con, id), (Flt, v)) => {
-            let text = const_string(id, symbols);
-            text.parse::<fsize>()
-                .map_or(PredReturn::False, |f| (flt_cell(f).1 == v).into())
-        }
-        _ => PredReturn::False,
-    }
+    number_text_impl(heap, goal, 1, Con, push_const, state.symbols)
 }
 
 /// `number_string/2`: convert between a number and a string.
@@ -135,38 +174,7 @@ pub fn number_string_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    let num_a = goal_arg(heap, goal, 0);
-    let str_a = goal_arg(heap, goal, 1);
-    match (resolve_to_cell(heap, num_a), resolve_to_cell(heap, str_a)) {
-        ((Int, _) | (Flt, _), (Var, var_id)) => {
-            let text = number_to_string(heap, num_a).unwrap();
-            let result = push_string(heap, &text, symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
-        }
-        ((Var, var_id), (Stri, idx)) => {
-            let text = symbols.get_string(idx);
-            match parse_and_push_number(heap, text) {
-                Some(result) => {
-                    heap.bind(var_id, Addr(result));
-                    [var_id].into()
-                }
-                None => PredReturn::False,
-            }
-        }
-        ((Int, v), (Stri, idx)) => {
-            let text = symbols.get_string(idx);
-            text.parse::<isize>()
-                .map_or(PredReturn::False, |n| (n == int_value(v)).into())
-        }
-        ((Flt, v), (Stri, idx)) => {
-            let text = symbols.get_string(idx);
-            text.parse::<fsize>()
-                .map_or(PredReturn::False, |f| (flt_cell(f).1 == v).into())
-        }
-        _ => PredReturn::False,
-    }
+    number_text_impl(heap, goal, 0, Stri, push_string, state.symbols)
 }
 
 /// `term_string/2`: convert any ground term to its Prolog text representation.
@@ -186,8 +194,7 @@ pub fn term_string_pred(
     };
     let text = heap.term_string(term_a, symbols);
     let result = push_string(heap, &text, symbols);
-    heap.bind(var_id, Addr(result));
-    [var_id].into()
+    PredReturn::bind_addr(heap, var_id, result)
 }
 
 /// `char_code/2`: bidirectional conversion between a single-character constant
@@ -207,39 +214,27 @@ pub fn char_code_pred(
     let char_a = goal_arg(heap, goal, 0);
     let code_a = goal_arg(heap, goal, 1);
 
-    fn single_char(heap: &QueryHeap, addr: usize, symbols: &SymbolDB) -> Option<char> {
-        let (Con, id) = resolve_to_cell(heap, addr) else {
-            return None;
-        };
-        let name = const_string(id, symbols);
-        let mut iter = name.chars();
-        match (iter.next(), iter.next()) {
-            (Some(c), None) => Some(c),
-            _ => None,
-        }
-    }
-
-    match (resolve_to_cell(heap, char_a), resolve_to_cell(heap, code_a)) {
-        ((Con, _), (Var, var_id)) => match single_char(heap, char_a, symbols) {
+    let (char_cell, code_cell) = (resolve_to_cell(heap, char_a), resolve_to_cell(heap, code_a));
+    let (c, coded) = (
+        single_char(char_cell, symbols),
+        code_char(code_cell, symbols),
+    );
+    match (char_cell, code_cell) {
+        ((Con, _), (Var, var_id)) => match c {
             Some(c) => {
-                let int_addr = push_int(heap, c as isize);
-                heap.bind(var_id, Addr(int_addr));
-                [var_id].into()
+                let result = push_int(heap, c as isize);
+                PredReturn::bind_addr(heap, var_id, result)
             }
             None => PredReturn::False,
         },
-        ((Var, var_id), (Int, v)) => match char::from_u32(v as u32) {
+        ((Var, var_id), (Int, _)) => match coded {
             Some(c) => {
                 let result = push_const(heap, &c.to_string(), symbols);
-                heap.bind(var_id, Addr(result));
-                [var_id].into()
+                PredReturn::bind_addr(heap, var_id, result)
             }
             None => PredReturn::False,
         },
-        ((Con, _), (Int, v)) => match single_char(heap, char_a, symbols) {
-            Some(c) => (c as usize == v).into(),
-            None => PredReturn::False,
-        },
+        ((Con, _), (Int, _)) => (c.is_some() && c == coded).into(),
         _ => PredReturn::False,
     }
 }
@@ -294,7 +289,7 @@ fn length_impl(
 fn concat_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
+    make_result: MakeResult,
     symbols: &SymbolDB,
 ) -> PredReturn {
     let a = goal_arg(heap, goal, 0);
@@ -313,8 +308,7 @@ fn concat_impl(
                 return false.into();
             };
             let result = make_result(heap, &format!("{at}{bt}"), symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
+            PredReturn::bind_addr(heap, var_id, result)
         }
         (Some(at), Some(bt), Some(ct)) => (format!("{at}{bt}").as_str() == ct.as_ref()).into(),
         (Some(at), None, Some(ct)) => {
@@ -324,8 +318,7 @@ fn concat_impl(
             match ct.strip_prefix(at.as_ref()) {
                 Some(suffix) => {
                     let result = make_result(heap, suffix, symbols);
-                    heap.bind(var_id, Addr(result));
-                    [var_id].into()
+                    PredReturn::bind_addr(heap, var_id, result)
                 }
                 None => PredReturn::False,
             }
@@ -337,8 +330,7 @@ fn concat_impl(
             match ct.strip_suffix(bt.as_ref()) {
                 Some(prefix) => {
                     let result = make_result(heap, prefix, symbols);
-                    heap.bind(var_id, Addr(result));
-                    [var_id].into()
+                    PredReturn::bind_addr(heap, var_id, result)
                 }
                 None => PredReturn::False,
             }
@@ -371,10 +363,12 @@ pub fn string_concat_pred(
 
 // ── Case-conversion predicates ────────────────────────────────────────────────
 
-fn upcase_impl(
+/// Shared logic for the four case predicates.
+fn case_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    string_mode: bool,
+    convert: fn(&str) -> String,
+    make_result: MakeResult,
     symbols: &SymbolDB,
 ) -> PredReturn {
     let in_a = goal_arg(heap, goal, 0);
@@ -382,48 +376,15 @@ fn upcase_impl(
     let Some(text) = read_text(heap, in_a, symbols) else {
         return false.into();
     };
-    let upper = text.to_uppercase();
+    let converted = convert(&text);
     match resolve_to_cell(heap, out_a) {
         (Var, var_id) => {
-            let result = if string_mode {
-                push_string(heap, &upper, symbols)
-            } else {
-                push_const(heap, &upper, symbols)
-            };
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
+            let result = make_result(heap, &converted, symbols);
+            PredReturn::bind_addr(heap, var_id, result)
         }
-        _ => read_text(heap, out_a, symbols).map_or(PredReturn::False, |existing| {
-            (existing.as_ref() == upper.as_str()).into()
-        }),
-    }
-}
-
-fn downcase_impl(
-    heap: &mut QueryHeap,
-    goal: usize,
-    string_mode: bool,
-    symbols: &SymbolDB,
-) -> PredReturn {
-    let in_a = goal_arg(heap, goal, 0);
-    let out_a = goal_arg(heap, goal, 1);
-    let Some(text) = read_text(heap, in_a, symbols) else {
-        return false.into();
-    };
-    let lower = text.to_lowercase();
-    match resolve_to_cell(heap, out_a) {
-        (Var, var_id) => {
-            let result = if string_mode {
-                push_string(heap, &lower, symbols)
-            } else {
-                push_const(heap, &lower, symbols)
-            };
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
-        }
-        _ => read_text(heap, out_a, symbols).map_or(PredReturn::False, |existing| {
-            (existing.as_ref() == lower.as_str()).into()
-        }),
+        _ => read_text(heap, out_a, symbols)
+            .is_some_and(|existing| existing == converted)
+            .into(),
     }
 }
 
@@ -434,8 +395,7 @@ pub fn upcase_atom_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    upcase_impl(heap, goal, false, symbols)
+    case_impl(heap, goal, str::to_uppercase, push_const, state.symbols)
 }
 
 /// `downcase_atom/2`: convert a constant to lower case.
@@ -445,8 +405,7 @@ pub fn downcase_atom_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    downcase_impl(heap, goal, false, symbols)
+    case_impl(heap, goal, str::to_lowercase, push_const, state.symbols)
 }
 
 /// `upcase_string/2`: convert a string to upper case.
@@ -456,8 +415,7 @@ pub fn upcase_string_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    upcase_impl(heap, goal, true, symbols)
+    case_impl(heap, goal, str::to_uppercase, push_string, state.symbols)
 }
 
 /// `downcase_string/2`: convert a string to lower case.
@@ -467,81 +425,51 @@ pub fn downcase_string_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    downcase_impl(heap, goal, true, symbols)
+    case_impl(heap, goal, str::to_lowercase, push_string, state.symbols)
 }
 
 // ── Character-list predicates ─────────────────────────────────────────────────
 
-/// Shared logic for `atom_chars` / `string_chars`.
-fn chars_impl(
+/// Shared logic for the `_chars` and `_codes` predicates: text against a
+/// list with one element per character, each made by `to_cell` and read
+/// back by `to_char`.
+fn char_list_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
+    to_cell: fn(char, &SymbolDB) -> Cell,
+    to_char: fn(Cell, &SymbolDB) -> Option<char>,
+    make_result: MakeResult,
     symbols: &SymbolDB,
 ) -> PredReturn {
     let text_a = goal_arg(heap, goal, 0);
     let ((list_tag, list_value), list_addr) =
         resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
 
+    // The text the list spells, if it is a proper list of such elements.
+    let listed = |heap: &QueryHeap| -> Option<String> {
+        read_list_addrs(heap, list_addr)?
+            .into_iter()
+            .map(|addr| to_char(resolve_to_cell(heap, addr), symbols))
+            .collect()
+    };
+
     match (read_text(heap, text_a, symbols), list_tag) {
         (Some(text), Var) => {
-            let var_id = list_value;
-            let cells: Vec<Cell> = text
-                .chars()
-                .map(|c| (Con, symbols.set_const(c.to_string())))
-                .collect();
+            let cells: Vec<Cell> = text.chars().map(|c| to_cell(c, symbols)).collect();
             let result = build_list(heap, &cells, symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
+            PredReturn::bind_addr(heap, list_value, result)
         }
         (None, Lis) => {
             let (Var, var_id) = resolve_to_cell(heap, text_a) else {
                 return false.into();
             };
-            let Some(addrs) = read_list_addrs(heap, list_addr) else {
+            let Some(text) = listed(heap) else {
                 return false.into();
             };
-            let mut buf = String::new();
-            for (tag, v) in addrs.into_iter().map(|addr| resolve_to_cell(heap, addr)) {
-                let Con = tag else {
-                    return false.into();
-                };
-                let name = const_string(v, symbols);
-                let mut iter = name.chars();
-                match (iter.next(), iter.next()) {
-                    (Some(c), None) => buf.push(c),
-                    _ => return false.into(),
-                }
-            }
-            let result = make_result(heap, &buf, symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
+            let result = make_result(heap, &text, symbols);
+            PredReturn::bind_addr(heap, var_id, result)
         }
-        (Some(text), Lis) => {
-            let Some(addrs) = read_list_addrs(heap, list_addr) else {
-                return false.into();
-            };
-            let chars: Vec<char> = text.chars().collect();
-            if chars.len() != addrs.len() {
-                return false.into();
-            }
-            for (c, (tag, v)) in chars
-                .into_iter()
-                .zip(addrs.into_iter().map(|addr| resolve_to_cell(heap, addr)))
-            {
-                let Con = tag else {
-                    return false.into();
-                };
-                let name = const_string(v, symbols);
-                let mut iter = name.chars();
-                match (iter.next(), iter.next()) {
-                    (Some(c2), None) if c2 == c => {}
-                    _ => return false.into(),
-                }
-            }
-            PredReturn::True
-        }
+        (Some(text), Lis) => listed(heap).is_some_and(|listed| listed == text).into(),
         _ => PredReturn::False,
     }
 }
@@ -553,8 +481,14 @@ pub fn atom_chars_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    chars_impl(heap, goal, push_const, symbols)
+    char_list_impl(
+        heap,
+        goal,
+        char_cell,
+        single_char,
+        push_const,
+        state.symbols,
+    )
 }
 
 /// `string_chars/2`: convert between a string and a list of single-character constants.
@@ -564,73 +498,14 @@ pub fn string_chars_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    chars_impl(heap, goal, push_string, symbols)
-}
-
-/// Shared logic for `atom_codes` / `string_codes`.
-fn codes_impl(
-    heap: &mut QueryHeap,
-    goal: usize,
-    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
-    symbols: &SymbolDB,
-) -> PredReturn {
-    let text_a = goal_arg(heap, goal, 0);
-    let ((list_tag, list_value), list_addr) =
-        resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
-
-    match (read_text(heap, text_a, symbols), list_tag) {
-        (Some(text), Var) => {
-            let var_id = list_value;
-            let cells: Vec<Cell> = text.chars().map(|c| (Int, c as usize)).collect();
-            let result = build_list(heap, &cells, symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
-        }
-        (None, Lis) => {
-            let (Var, var_id) = resolve_to_cell(heap, text_a) else {
-                return false.into();
-            };
-            let Some(addrs) = read_list_addrs(heap, list_addr) else {
-                return false.into();
-            };
-            let mut buf = String::new();
-            for (tag, v) in addrs.into_iter().map(|addr| resolve_to_cell(heap, addr)) {
-                let Int = tag else {
-                    return false.into();
-                };
-                match char::from_u32(v as u32) {
-                    Some(c) => buf.push(c),
-                    None => return false.into(),
-                }
-            }
-            let result = make_result(heap, &buf, symbols);
-            heap.bind(var_id, Addr(result));
-            [var_id].into()
-        }
-        (Some(text), Lis) => {
-            let Some(addrs) = read_list_addrs(heap, list_addr) else {
-                return false.into();
-            };
-            let chars: Vec<char> = text.chars().collect();
-            if chars.len() != addrs.len() {
-                return false.into();
-            }
-            for (c, (tag, v)) in chars
-                .into_iter()
-                .zip(addrs.into_iter().map(|addr| resolve_to_cell(heap, addr)))
-            {
-                let Int = tag else {
-                    return false.into();
-                };
-                if c as usize != v {
-                    return false.into();
-                }
-            }
-            PredReturn::True
-        }
-        _ => PredReturn::False,
-    }
+    char_list_impl(
+        heap,
+        goal,
+        char_cell,
+        single_char,
+        push_string,
+        state.symbols,
+    )
 }
 
 /// `atom_codes/2`: convert between a constant and a list of Unicode code points.
@@ -640,8 +515,7 @@ pub fn atom_codes_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    codes_impl(heap, goal, push_const, symbols)
+    char_list_impl(heap, goal, code_cell, code_char, push_const, state.symbols)
 }
 
 /// `string_codes/2`: convert between a string and a list of Unicode code points.
@@ -651,8 +525,7 @@ pub fn string_codes_pred(
     goal: usize,
     state: AppState,
 ) -> PredReturn {
-    let symbols = state.symbols;
-    codes_impl(heap, goal, push_string, symbols)
+    char_list_impl(heap, goal, code_cell, code_char, push_string, state.symbols)
 }
 
 // ── Substring predicates ──────────────────────────────────────────────────────
@@ -711,7 +584,7 @@ fn bind_position(bindings: &mut Vec<(usize, usize)>, var_id: usize, value: usize
 fn sub_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
+    make_result: MakeResult,
     symbols: &SymbolDB,
 ) -> PredReturn {
     let Some(whole) = read_text(heap, goal_arg(heap, goal, 0), symbols) else {
