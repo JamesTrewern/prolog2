@@ -82,11 +82,7 @@ pub trait Heap:
 
     fn heap_len(&self) -> usize;
 
-    fn heap_last(&mut self) -> &mut Cell;
-
     fn set_var(&mut self, var_id: Option<usize>) -> usize;
-
-    fn bound(&self, var_id: usize) -> Option<VarBind>;
 
     /// Return VarBind for a given var_id
     /// If var_id unbound return Unbound

@@ -28,16 +28,8 @@ impl Heap for ProgramHeap {
         self.len()
     }
 
-    fn heap_last(&mut self) -> &mut Cell {
-        self.last_mut().unwrap()
-    }
-
     fn set_var(&mut self, _: Option<usize>) -> usize {
         unreachable!("Shouldn't set var in program heap");
-    }
-
-    fn bound(&self, _var_id: usize) -> Option<VarBind> {
-        unreachable!("Should not consult program heap for variable binding")
     }
 
     fn var_deref(&self, _: usize) -> VarBind {

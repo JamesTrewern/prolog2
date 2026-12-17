@@ -187,10 +187,6 @@ impl Heap for QueryHeap<'_> {
         addr < self.prog_cells.len()
     }
 
-    fn heap_last(&mut self) -> &mut Cell {
-        self.cells.last_mut().unwrap()
-    }
-
     #[inline(always)]
     fn var_deref(&self, mut var_id: usize) -> VarBind {
         loop {
@@ -228,10 +224,6 @@ impl Heap for QueryHeap<'_> {
 
         self.heap_push((Var, var_id));
         var_id
-    }
-
-    fn bound(&self, var_id: usize) -> Option<VarBind> {
-        self.var_regs[var_id].get_bind()
     }
 }
 

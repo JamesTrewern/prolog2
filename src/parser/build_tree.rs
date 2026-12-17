@@ -249,7 +249,6 @@ impl TokenStream {
                     op_stack.push(operator.into());
                     self.next();
                 }
-                // Some(token) => {println!("Token: {token}");break;}
                 _ => break,
             }
         }
