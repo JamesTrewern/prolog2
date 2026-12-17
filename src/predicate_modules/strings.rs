@@ -13,7 +13,7 @@
 use crate::app::{AppState, SymbolDB};
 use crate::term_utils::*;
 
-use super::{utils::*, PredReturn, PredicateModule};
+use super::{utils::*, FnChoice, PredReturn, PredicateModule};
 use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Cell, Heap, QueryHeap, Tag::*},
@@ -656,130 +656,182 @@ pub fn string_codes_pred(
 
 // ── Substring predicates ──────────────────────────────────────────────────────
 
-// /// Shared logic for `sub_atom` / `sub_string`.
-// fn sub_impl(
-//     heap: &mut QueryHeap,
-//     goal: usize,
-//     make_result: fn(&mut QueryHeap, &str) -> usize,
-// ) -> PredReturn {
-//     let whole_a = goal_arg(heap, goal, 0);
-//     let before_a = goal_arg(heap, goal, 1);
-//     let length_a = goal_arg(heap, goal, 2);
-//     let after_a = goal_arg(heap, goal, 3);
-//     let sub_a = goal_arg(heap, goal, 4);
+/// One of the position arguments of `sub_atom` / `sub_string`.
+enum Position {
+    Known(usize),
+    /// An unbound variable, to bind to the position.
+    Unbound(usize),
+    /// `_`: any position, and nothing to bind.
+    Any,
+}
 
-//     let Some(whole_text) = read_text(heap, whole_a, symbols) else {
-//         return false.into();
-//     };
-//     let total_chars: Vec<char> = whole_text.chars().collect();
-//     let total = total_chars.len();
+impl Position {
+    /// `None` if the argument is neither a variable nor a non-negative
+    /// integer, so cannot be a position.
+    fn read(heap: &QueryHeap, addr: usize) -> Option<Self> {
+        match resolve_to_cell(heap, addr) {
+            (Int, value) => usize::try_from(value as isize).ok().map(Self::Known),
+            (Var, var_id) => Some(Self::Unbound(var_id)),
+            (AVar, _) => Some(Self::Any),
+            _ => None,
+        }
+    }
 
-//     let before_val = match heap[before_a] {
-//         (Int, v) => Some(v),
-//         _ => None,
-//     };
-//     let length_val = match heap[length_a] {
-//         (Int, v) => Some(v),
-//         _ => None,
-//     };
-//     let sub_text = read_text(heap, sub_a, symbols);
+    fn known(&self) -> Option<usize> {
+        match self {
+            Self::Known(value) => Some(*value),
+            _ => None,
+        }
+    }
 
-//     // Extract mode: Whole + Before + Length are all bound.
-//     if let (Some(before), Some(length)) = (before_val, length_val) {
-//         if before + length > total {
-//             return false.into();
-//         }
-//         let sub_str: String = total_chars[before..before + length].iter().collect();
-//         let after = total - before - length;
+    fn allows(&self, value: usize) -> bool {
+        self.known().is_none_or(|known| known == value)
+    }
+}
 
-//         if !is_var(heap, sub_a) && !is_var(heap, after_a) {
-//             let after_ok = matches!(heap[after_a], (Int, v) if v == after);
-//             let sub_ok = sub_text.map_or(false, |t| t.as_ref() == sub_str.as_str());
-//             return (after_ok && sub_ok).into();
-//         }
+/// Add `var_id = value` to `bindings`. False if the variable is already
+/// there with another value, as when one variable is given for two positions.
+fn bind_position(bindings: &mut Vec<(usize, usize)>, var_id: usize, value: usize) -> bool {
+    match bindings.iter().find(|(bound, _)| *bound == var_id) {
+        Some((_, held)) => *held == value,
+        None => {
+            bindings.push((var_id, value));
+            true
+        }
+    }
+}
 
-//         let mut bindings = Vec::new();
-//         if is_var(heap, sub_a) {
-//             let (Ref, var_id) = heap[sub_a] else {
-//                 return false.into();
-//             };
-//             bindings.push((var_id, make_result(heap, &sub_str, symbols)));
-//         } else if sub_text.map_or(true, |t| t.as_ref() != sub_str.as_str()) {
-//             return false.into();
-//         }
-//         if is_var(heap, after_a) {
-//             let (Ref, var_id) = heap[after_a] else {
-//                 return false.into();
-//             };
-//             bindings.push((var_id, push_int(heap, after as isize)));
-//         } else if !matches!(heap[after_a], (Int, v) if v == after) {
-//             return false.into();
-//         }
-//         return PredReturn::Success(bindings, vec![]);
-//     }
+/// Shared logic for `sub_atom` / `sub_string`.
+///
+/// `Sub` is the `Length` characters of `Whole` that have `Before` characters
+/// before them and `After` after. `Whole` has to be bound; any of the others
+/// may be, and every way of filling in the rest is an alternative, earliest
+/// and then shortest first.
+fn sub_impl(
+    heap: &mut QueryHeap,
+    goal: usize,
+    make_result: fn(&mut QueryHeap, &str, &SymbolDB) -> usize,
+    symbols: &SymbolDB,
+) -> PredReturn {
+    let Some(whole) = read_text(heap, goal_arg(heap, goal, 0), symbols) else {
+        return PredReturn::False;
+    };
+    let whole: Vec<char> = whole.chars().collect();
+    let total = whole.len();
 
-//     // Find-first mode: Whole + Sub are bound, position arguments unbound.
-//     if let Some(sub_t) = sub_text {
-//         if let Some(byte_pos) = whole_text.find(sub_t.as_ref()) {
-//             let before = whole_text[..byte_pos].chars().count();
-//             let length = sub_t.chars().count();
-//             let after = total - before - length;
+    let position = |n| Position::read(heap, goal_arg(heap, goal, n));
+    let (Some(before), Some(length), Some(after)) = (position(1), position(2), position(3)) else {
+        return PredReturn::False;
+    };
+    let sub_addr = goal_arg(heap, goal, 4);
+    let sub_cell = resolve_to_cell(heap, sub_addr);
+    let sub: Option<Vec<char>> = match sub_cell {
+        (Var | AVar, _) => None,
+        _ => match read_text(heap, sub_addr, symbols) {
+            Some(text) => Some(text.chars().collect()),
+            None => return PredReturn::False,
+        },
+    };
 
-//             let mut bindings = Vec::new();
-//             if is_var(heap, before_a) {
-//                 let (Ref, var_id) = heap[before_a] else {
-//                     return false.into();
-//                 };
-//                 bindings.push((var_id, push_int(heap, before as isize)));
-//             } else if !matches!(heap[before_a], (Int, v) if v == before) {
-//                 return false.into();
-//             }
-//             if is_var(heap, length_a) {
-//                 let (Ref, var_id) = heap[length_a] else {
-//                     return false.into();
-//                 };
-//                 bindings.push((var_id, push_int(heap, length as isize)));
-//             } else if !matches!(heap[length_a], (Int, v) if v == length) {
-//                 return false.into();
-//             }
-//             if is_var(heap, after_a) {
-//                 let (Ref, var_id) = heap[after_a] else {
-//                     return false.into();
-//                 };
-//                 bindings.push((var_id, push_int(heap, after as isize)));
-//             } else if !matches!(heap[after_a], (Int, v) if v == after) {
-//                 return false.into();
-//             }
-//             // return PredReturn::Success(bindings, vec![]);
-//             todo!()
-//         }
-//         return false.into();
-//     }
+    // The length is fixed by `Sub`, by `Length`, or by the other two.
+    let fixed_length = sub.as_ref().map(Vec::len).or(length.known());
+    let starts = match (before.known(), fixed_length, after.known()) {
+        (Some(start), _, _) => start..=start,
+        (None, Some(len), Some(after)) => match total.checked_sub(len + after) {
+            Some(start) => start..=start,
+            None => return PredReturn::False,
+        },
+        _ => 0..=total,
+    };
 
-//     PredReturn::False
-// }
+    let mut solutions = Vec::new();
+    for start in starts.filter(|start| *start <= total) {
+        let rest = total - start;
+        let lengths = match (fixed_length, after.known()) {
+            (Some(len), _) => len..=len,
+            (None, Some(after)) if after <= rest => rest - after..=rest - after,
+            (None, Some(_)) => continue,
+            (None, None) => 0..=rest,
+        };
+        for len in lengths.filter(|len| *len <= rest) {
+            let found = &whole[start..start + len];
+            if length.allows(len)
+                && after.allows(rest - len)
+                && sub.as_ref().is_none_or(|sub| sub == found)
+            {
+                solutions.push((start, len));
+            }
+        }
+    }
 
-// /// `sub_atom/5`: extract or check a sub-constant.
-// pub fn sub_atom_pred(
-//     heap: &mut QueryHeap,
-//     _: &Hypothesis,
-//     goal: usize,
-//     _: &PredicateTable,
-//     _: ResolutionConfig,
-// ) -> PredReturn {
-//     sub_impl(heap, goal, |h, s| push_const(h, s, symbols))
-// }
+    let mut alternatives = Vec::new();
+    // Last first: the alternatives are taken from the end.
+    for (start, len) in solutions.into_iter().rev() {
+        let mut positions = Vec::new();
+        let consistent = [
+            (&before, start),
+            (&length, len),
+            (&after, total - start - len),
+        ]
+        .into_iter()
+        .all(|(position, value)| match position {
+            Position::Unbound(var_id) => bind_position(&mut positions, *var_id, value),
+            _ => true,
+        });
+        // `Sub` may be one of the position variables, which no text is.
+        let sub_var = match sub_cell {
+            (Var, var_id) if positions.iter().any(|(bound, _)| *bound == var_id) => continue,
+            (Var, var_id) => Some(var_id),
+            _ => None,
+        };
+        if !consistent {
+            continue;
+        }
+        let mut bindings: FnChoice = positions
+            .into_iter()
+            .map(|(var_id, value)| (var_id, Addr(push_int(heap, value as isize))))
+            .collect();
+        if let Some(var_id) = sub_var {
+            let text: String = whole[start..start + len].iter().collect();
+            bindings.push((var_id, Addr(make_result(heap, &text, symbols))));
+        }
+        if bindings.is_empty() {
+            // Nothing to bind, so one way of holding is as good as any.
+            return PredReturn::True;
+        }
+        alternatives.push((bindings, Vec::new()));
+    }
 
-// /// `sub_string/5`: extract or check a sub-string.
-// pub fn sub_string_pred(
-//     heap: &mut QueryHeap,
-//     _: &Hypothesis,
-//     goal: usize,
-//     _: &PredicateTable,
-//     _: ResolutionConfig,
-// ) -> PredReturn {
-//     sub_impl(heap, goal, |h, s| push_string(h, s, symbols))
-// }
+    if alternatives.is_empty() {
+        PredReturn::False
+    } else {
+        PredReturn::Choices(alternatives)
+    }
+}
+
+/// `sub_atom(+Whole, ?Before, ?Length, ?After, ?Sub)`: `Sub` is a part of
+/// `Whole`, given as a constant. `Whole` has to be bound; every way of
+/// filling in the rest is an alternative on backtracking.
+pub fn sub_atom_pred(
+    heap: &mut QueryHeap,
+    _: &ActiveHypothesis,
+    goal: usize,
+    state: AppState,
+) -> PredReturn {
+    sub_impl(heap, goal, push_const, state.symbols)
+}
+
+/// `sub_string(+Whole, ?Before, ?Length, ?After, ?Sub)`: `Sub` is a part of
+/// `Whole`, given as a string. `Whole` has to be bound; every way of
+/// filling in the rest is an alternative on backtracking.
+pub fn sub_string_pred(
+    heap: &mut QueryHeap,
+    _: &ActiveHypothesis,
+    goal: usize,
+    state: AppState,
+) -> PredReturn {
+    sub_impl(heap, goal, push_string, state.symbols)
+}
 
 // ── Module registration ───────────────────────────────────────────────────────
 
@@ -808,8 +860,8 @@ pub static STRINGS: PredicateModule = (
         ("string_chars", 2, string_chars_pred),
         ("string_codes", 2, string_codes_pred),
         // Substring
-        // ("sub_atom", 5, sub_atom_pred),
-        // ("sub_string", 5, sub_string_pred),
+        ("sub_atom", 5, sub_atom_pred),
+        ("sub_string", 5, sub_string_pred),
     ],
     &[include_str!("../../builtins/strings.pl")],
 );

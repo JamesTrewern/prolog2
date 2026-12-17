@@ -275,40 +275,134 @@ fn string_chars_forward() {
 
 // ── sub_atom/5 ───────────────────────────────────────────────────────
 
-// #[test]
-// fn sub_atom_check() {
-//     tw().assert_true("sub_atom(abcde, 1, 3, 1, bcd).");
-//     tw().assert_false("sub_atom(abcde, 1, 3, 1, xyz).");
-//     tw().assert_false("sub_atom(abcde, 1, 3, 2, bcd).");
-// }
+#[test]
+fn sub_atom_check() {
+    tw().assert_true("sub_atom(abcde, 1, 3, 1, bcd).");
+    tw().assert_false("sub_atom(abcde, 1, 3, 1, xyz).");
+    tw().assert_false("sub_atom(abcde, 1, 3, 2, bcd).");
+}
 
-// #[test]
-// fn sub_atom_extract() {
-//     assert_eq!(
-//         tw().binding("sub_atom(abcde, 1, 3, After, Sub).", "Sub")
-//             .as_deref(),
-//         Some("bcd")
-//     );
-//     assert_eq!(
-//         tw().binding("sub_atom(abcde, 1, 3, After, Sub).", "After")
-//             .as_deref(),
-//         Some("1")
-//     );
-// }
+#[test]
+fn sub_atom_extract() {
+    assert_eq!(
+        tw().binding("sub_atom(abcde, 1, 3, After, Sub).", "Sub")
+            .as_deref(),
+        Some("bcd")
+    );
+    assert_eq!(
+        tw().binding("sub_atom(abcde, 1, 3, After, Sub).", "After")
+            .as_deref(),
+        Some("1")
+    );
+}
 
-// #[test]
-// fn sub_atom_find_first() {
-//     assert_eq!(
-//         tw().binding("sub_atom(abcabc, B, L, A, bc).", "B")
-//             .as_deref(),
-//         Some("1")
-//     );
-//     assert_eq!(
-//         tw().binding("sub_atom(abcabc, B, L, A, bc).", "L")
-//             .as_deref(),
-//         Some("2")
-//     );
-// }
+#[test]
+fn sub_atom_find_first() {
+    assert_eq!(
+        tw().binding("sub_atom(abcabc, B, L, A, bc).", "B")
+            .as_deref(),
+        Some("1")
+    );
+    assert_eq!(
+        tw().binding("sub_atom(abcabc, B, L, A, bc).", "L")
+            .as_deref(),
+        Some("2")
+    );
+}
+
+#[test]
+fn sub_atom_enumerates_every_occurrence() {
+    assert_eq!(
+        tw().all_bindings("sub_atom(abcabc, B, L, A, bc).", "B"),
+        ["1", "4"]
+    );
+    // Overlapping occurrences are each found.
+    assert_eq!(
+        tw().all_bindings("sub_atom(aaa, B, 2, A, aa).", "B"),
+        ["0", "1"]
+    );
+    tw().assert_false("sub_atom(abc, B, L, A, x).");
+}
+
+#[test]
+fn sub_atom_enumerates_every_part() {
+    // Earliest first, and shortest first from each start.
+    assert_eq!(
+        tw().all_bindings("sub_atom(ab, B, L, A, Sub).", "Sub"),
+        ["", "a", "ab", "", "b", ""]
+    );
+    assert_eq!(
+        tw().all_bindings("sub_atom(abc, B, 2, A, Sub).", "Sub"),
+        ["ab", "bc"]
+    );
+    // Prefixes and suffixes.
+    assert_eq!(
+        tw().all_bindings("sub_atom(abc, 0, L, A, Sub).", "Sub"),
+        ["", "a", "ab", "abc"]
+    );
+    assert_eq!(
+        tw().all_bindings("sub_atom(abc, B, L, 0, Sub).", "Sub"),
+        ["abc", "bc", "c", ""]
+    );
+}
+
+#[test]
+fn sub_atom_out_of_range_fails() {
+    tw().assert_false("sub_atom(abc, 2, 2, A, Sub).");
+    tw().assert_false("sub_atom(abc, 4, L, A, Sub).");
+    tw().assert_false("sub_atom(abc, B, 2, 2, Sub).");
+    tw().assert_false("sub_atom(abc, -1, L, A, Sub).");
+    tw().assert_false("sub_atom(abc, a, L, A, Sub).");
+    tw().assert_false("sub_atom(W, 0, 1, A, Sub).");
+}
+
+#[test]
+fn sub_atom_with_one_variable_for_two_positions() {
+    // Before and After equal: all of it, or the middle character.
+    assert_eq!(
+        tw().all_bindings("sub_atom(abc, N, L, N, Sub).", "Sub"),
+        ["abc", "b"]
+    );
+    assert_eq!(
+        tw().all_bindings("sub_atom(abcd, N, N, A, Sub).", "Sub"),
+        ["", "b", "cd"]
+    );
+}
+
+#[test]
+fn sub_atom_counts_characters_not_bytes() {
+    assert_eq!(
+        tw().binding("sub_atom('héllo', 1, 3, A, Sub).", "Sub")
+            .as_deref(),
+        Some("éll")
+    );
+    assert_eq!(
+        tw().binding("sub_atom('héllo', B, L, A, llo).", "B")
+            .as_deref(),
+        Some("2")
+    );
+}
+
+#[test]
+fn sub_string_gives_a_string() {
+    assert_eq!(
+        tw().binding("sub_string(\"abcde\", 1, 3, A, Sub).", "Sub")
+            .as_deref(),
+        Some("\"bcd\"")
+    );
+    // Either kind of text is read.
+    tw().assert_true("sub_string(abcde, 1, 3, 1, \"bcd\").");
+    tw().assert_true("sub_atom(\"abcde\", 1, 3, 1, bcd).");
+}
+
+#[test]
+fn sub_atom_with_anonymous_positions() {
+    assert_eq!(
+        tw().all_bindings("sub_atom(hello, _, 2, _, Sub).", "Sub"),
+        ["he", "el", "ll", "lo"]
+    );
+    tw().assert_true("sub_atom(hello, _, _, _, ell).");
+}
 
 // ── Prolog-source predicates ──────────────────────────────────────────
 
