@@ -254,15 +254,7 @@ impl<'a> Env<'a> {
                 }
                 PredReturn::Success(bound_vars, goals) => {
                     self.bound_vars = bound_vars;
-                    // Set even when there are none: an earlier try of this
-                    // goal may have left a count behind.
-                    self.children = goals.len();
-                    return Some(
-                        goals
-                            .into_iter()
-                            .map(|g| Env::new(g, self.depth + 1, heap.heap_point()))
-                            .collect(),
-                    );
+                    return Some(self.spawn_children(heap, goals));
                 }
                 PredReturn::Choices(alts) => {
                     *alternatives = alts;
@@ -287,13 +279,7 @@ impl<'a> Env<'a> {
         // tried; without this the second attempt would bind an already-bound
         // variable.
         self.bound_vars = bound_vars;
-        self.children = goals.len();
-        Some(
-            goals
-                .into_iter()
-                .map(|g| Env::new(g, self.depth + 1, heap.heap_point()))
-                .collect(),
-        )
+        Some(self.spawn_children(heap, goals))
     }
 
     // ── clause-based resolution ─────────────────────────────────────────
@@ -479,11 +465,18 @@ impl<'a> Env<'a> {
         debug: bool,
     ) -> Vec<Env<'a>> {
         self.bound_vars = substitution.bound_vars;
-        self.children = new_goals.len();
         if debug {
             eprintln!("Bound vars: {:?}", self.bound_vars);
         }
-        new_goals
+        self.spawn_children(heap, new_goals)
+    }
+
+    /// Open a child environment for each of `goals`, and record how many
+    /// there are. The count is set even when there are none: an earlier try
+    /// of this goal may have left one behind.
+    fn spawn_children(&mut self, heap: &QueryHeap, goals: Vec<usize>) -> Vec<Env<'a>> {
+        self.children = goals.len();
+        goals
             .into_iter()
             .map(|goal| Env::new(goal, self.depth + 1, heap.heap_point()))
             .collect()
@@ -497,13 +490,10 @@ impl<'a> Env<'a> {
             None
         } else {
             *expanded = true;
-            self.children = goals.len();
-            Some(
-                goals
-                    .iter()
-                    .map(|goal| Env::new(*goal, self.depth + 1, heap.heap_point()))
-                    .collect(),
-            )
+            // Taken, not copied: an expanded conjunction is not read again
+            // before `get_choices` replaces the strategy.
+            let goals = std::mem::take(goals);
+            Some(self.spawn_children(heap, goals))
         }
     }
 }
