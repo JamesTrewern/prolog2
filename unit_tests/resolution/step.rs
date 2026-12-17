@@ -90,14 +90,14 @@ fn a_constant_headed_template_is_not_invented() {
 mod fixture {
     pub(super) use crate::{
         app::App,
-        heap::{Heap, QueryHeap, Tag},
+        heap::{Heap, QueryHeap},
         hypothesis::ActiveHypothesis,
-        parser::{build_clause, tokenise, TokenStream},
         program::Clause,
         resolution::step::{
             call, expand, expand_hypothesis, try_clause, try_hypothesis, Call, Learned,
         },
         term_utils::*,
+        test_helpers::{parse_goals, parse_term_vars},
     };
 
     pub(super) const META: &str = "P(X):-Q(X).";
@@ -116,22 +116,11 @@ mod fixture {
 
     /// Build `query` onto the query heap, one goal per literal.
     pub(super) fn goals(app: &App, heap: &mut QueryHeap, query: &str) -> Vec<usize> {
-        let literals = TokenStream::new(tokenise(query).expect("query should tokenise"))
-            .parse_goals()
-            .expect("query should parse");
-        build_clause(literals, None, heap, true, &app.symbols).to_vec()
+        parse_goals(heap, query, &app.symbols)
     }
 
     pub(super) fn goal(app: &App, heap: &mut QueryHeap, query: &str) -> usize {
         goals(app, heap, query)[0]
-    }
-
-    /// The id of the query variable in the cell at `addr`.
-    pub(super) fn var_at(heap: &QueryHeap, addr: usize) -> usize {
-        match heap[addr] {
-            (Tag::Var, var_id) => var_id,
-            cell => panic!("expected a variable at {addr}, found {cell:?}"),
-        }
     }
 
     /// The program clauses of `name/arity`.
@@ -327,8 +316,7 @@ mod try_tests {
     fn a_matching_clause_gives_the_variables_it_bound() {
         let app = app();
         let mut heap = QueryHeap::new(&app.prog_heap);
-        let goal = goal(&app, &mut heap, "r(X).");
-        let var_id = var_at(&heap, goal + 2);
+        let (goal, [var_id]) = parse_term_vars(&mut heap, "r(X).", &app.symbols);
 
         let substitution = try_clause(
             &mut heap,
@@ -347,8 +335,7 @@ mod try_tests {
         let app = app();
         let mut heap = QueryHeap::new(&app.prog_heap);
         // X is bound to `a` before the second argument fails.
-        let goal = goal(&app, &mut heap, "s(X,b).");
-        let var_id = var_at(&heap, goal + 2);
+        let (goal, [var_id]) = parse_term_vars(&mut heap, "s(X,b).", &app.symbols);
 
         let result = try_clause(
             &mut heap,
@@ -373,8 +360,7 @@ mod try_tests {
         let q_var = heap.pred_var(body_goal).expect("the body goal is Q(a)");
 
         // same(Q, t), sharing the body goal's predicate variable.
-        let goal = goal(&app, &mut heap, "same(Y,t).");
-        let y_var = var_at(&heap, goal + 2);
+        let (goal, [y_var]) = parse_term_vars(&mut heap, "same(Y,t).", &app.symbols);
         heap.bind(y_var, VarId(q_var));
         let same = &clauses(&app, "same", 2)[0];
 

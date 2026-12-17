@@ -1,6 +1,16 @@
 //! Helpers shared by unit tests across the crate.
 
-use crate::{app::App, app::Solution, predicate_modules::PredicateModule, ResolutionConfig};
+use crate::{
+    app::{App, Solution, SymbolDB},
+    heap::{Heap, QueryHeap},
+    parser::{
+        build_clause, extract_meta_rule_vars, extract_var_names_from_set, tokenise, TokenStream,
+        TreeClause,
+    },
+    predicate_modules::PredicateModule,
+    program::Clause,
+    ResolutionConfig,
+};
 
 /// Runs queries against an `App` loaded with the given predicate modules.
 pub(crate) struct TestWrapper {
@@ -94,7 +104,84 @@ impl TestWrapper {
 }
 
 /// One symbol table shared by the tests that do not need their own.
-pub(crate) fn test_symbols() -> &'static crate::app::SymbolDB {
-    static SYMBOLS: std::sync::OnceLock<crate::app::SymbolDB> = std::sync::OnceLock::new();
-    SYMBOLS.get_or_init(crate::app::SymbolDB::new)
+pub(crate) fn test_symbols() -> &'static SymbolDB {
+    static SYMBOLS: std::sync::OnceLock<SymbolDB> = std::sync::OnceLock::new();
+    SYMBOLS.get_or_init(SymbolDB::new)
+}
+
+/// Build the one clause in `source` onto `heap`, without adding it to a
+/// predicate table. Its variables are `Arg` cells, as in a program.
+pub(crate) fn parse_clause(heap: &mut impl Heap, source: &str, symbols: &SymbolDB) -> Clause {
+    let clause = TokenStream::new(tokenise(source).expect("clause should tokenise"))
+        .parse_clause()
+        .expect("clause should parse")
+        .expect("source should hold a clause");
+    match clause {
+        TreeClause::Fact(term) => build_clause(vec![term], None, heap, false, symbols),
+        TreeClause::Rule(terms) => build_clause(terms, None, heap, false, symbols),
+        TreeClause::MetaRule(mut terms) => {
+            let vars = extract_meta_rule_vars(&mut terms).unwrap();
+            build_clause(terms, Some(vars), heap, false, symbols)
+        }
+        TreeClause::MetaFact(head, meta_data) => {
+            let meta_vars = extract_var_names_from_set(meta_data).unwrap();
+            build_clause(
+                vec![head],
+                Some((meta_vars.clone(), meta_vars)),
+                heap,
+                false,
+                symbols,
+            )
+        }
+    }
+}
+
+/// Build the terms of `query`, written as `p(X), q(X).`, onto `heap` and
+/// return where each starts. Their variables are query variables, shared
+/// between the terms.
+pub(crate) fn parse_goals(heap: &mut QueryHeap, query: &str, symbols: &SymbolDB) -> Vec<usize> {
+    let literals = TokenStream::new(tokenise(query).expect("query should tokenise"))
+        .parse_goals()
+        .expect("query should parse");
+    build_clause(literals, None, heap, true, symbols).to_vec()
+}
+
+/// Build one term, written as `f(X, a).`, onto `heap` as [`parse_goals`]
+/// does, and return where it starts.
+pub(crate) fn parse_term(heap: &mut QueryHeap, term: &str, symbols: &SymbolDB) -> usize {
+    let goals = parse_goals(heap, term, symbols);
+    assert_eq!(goals.len(), 1, "{term:?} is not one term");
+    goals[0]
+}
+
+/// [`parse_goals`], also returning the id of every variable of `query` in
+/// order of first appearance. How many there are is taken from the pattern
+/// the result is bound to, and has to be how many the query has:
+///
+/// ```ignore
+/// let (goals, [x, y]) = parse_goals_vars(&mut heap, "p(X), q(X,Y).", symbols);
+/// ```
+pub(crate) fn parse_goals_vars<const N: usize>(
+    heap: &mut QueryHeap,
+    query: &str,
+    symbols: &SymbolDB,
+) -> (Vec<usize>, [usize; N]) {
+    // Variables are made as they are met, so their ids run on from here.
+    let first_var = heap.var_regs.len();
+    let goals = parse_goals(heap, query, symbols);
+    let found = heap.var_regs.len() - first_var;
+    assert_eq!(found, N, "{query:?} has {found} variables, not {N}");
+    (goals, std::array::from_fn(|index| first_var + index))
+}
+
+/// [`parse_term`], also returning the id of each of the term's variables
+/// as [`parse_goals_vars`] does.
+pub(crate) fn parse_term_vars<const N: usize>(
+    heap: &mut QueryHeap,
+    term: &str,
+    symbols: &SymbolDB,
+) -> (usize, [usize; N]) {
+    let (goals, var_ids) = parse_goals_vars(heap, term, symbols);
+    assert_eq!(goals.len(), 1, "{term:?} is not one term");
+    (goals[0], var_ids)
 }

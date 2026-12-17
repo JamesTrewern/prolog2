@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     heap::Heap,
-    parser::{tokenise, ParserError, TokenStream},
+    parser::ParserError,
     program::{
         PredicateTable, {Clause, MAX_ARG},
     },
@@ -103,7 +103,7 @@ fn malformed(detail: impl Into<String>) -> ParserError {
 }
 
 /// Extract variable names from a Set
-fn extract_var_names_from_set(term: Term) -> Result<Vec<String>, ParserError> {
+pub(crate) fn extract_var_names_from_set(term: Term) -> Result<Vec<String>, ParserError> {
     let Str(Set, set_terms) = term else {
         return Err(malformed("expected a set of meta variables, as in `{P,Q}`"));
     };
@@ -148,7 +148,7 @@ fn extract_var_names_from_list(term: Term) -> Result<Vec<String>, ParserError> {
 /// - `...{P,Q,R}.` → meta_vars = {P,Q,R}, constrained_vars = None (defaults to all)
 /// - `...{P},[Q1,Q2].` → meta_vars = {P,Q1,Q2}, constrained_vars = Some({P})
 /// - `...[Q1,Q2].` → meta_vars = {Q1,Q2}, constrained_vars = Some({}) (empty)
-pub(super) fn extract_meta_rule_vars(
+pub(crate) fn extract_meta_rule_vars(
     terms: &mut Vec<Term>,
 ) -> Result<(Vec<String>, Vec<String>), ParserError> {
     let Some(last) = terms.pop() else {
@@ -464,33 +464,6 @@ pub(crate) fn execute_tree(
         }
     }
     Ok(())
-}
-
-/// Testing helper
-/// Build a single clause on heap without adding to a predicate table
-pub(crate) fn _build_clause(heap: &mut impl Heap, clause: &str, symbols: &SymbolDB) -> Clause {
-    let clause = TokenStream::new(tokenise(clause).unwrap())
-        .parse_clause()
-        .unwrap()
-        .unwrap();
-    match clause {
-        TreeClause::Fact(term) => build_clause(vec![term], None, heap, false, symbols),
-        TreeClause::Rule(terms) => build_clause(terms, None, heap, false, symbols),
-        TreeClause::MetaRule(mut terms) => {
-            let vars = extract_meta_rule_vars(&mut terms).unwrap();
-            build_clause(terms, Some(vars), heap, false, symbols)
-        }
-        TreeClause::MetaFact(head, meta_data) => {
-            let meta_vars = extract_var_names_from_set(meta_data).unwrap();
-            build_clause(
-                vec![head],
-                Some((meta_vars.clone(), meta_vars)),
-                heap,
-                false,
-                symbols,
-            )
-        }
-    }
 }
 
 #[cfg(test)]

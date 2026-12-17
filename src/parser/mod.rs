@@ -15,8 +15,11 @@ pub(crate) use build_tree::TokenStream;
 pub(crate) use execute_tree::{build_clause, execute_tree, Namespaces};
 pub(crate) use tokeniser::tokenise;
 
+// What the test helpers build a clause from source with.
 #[cfg(test)]
-pub(crate) use execute_tree::_build_clause;
+pub(crate) use build_tree::TreeClause;
+#[cfg(test)]
+pub(crate) use execute_tree::{extract_meta_rule_vars, extract_var_names_from_set};
 
 use std::fmt;
 

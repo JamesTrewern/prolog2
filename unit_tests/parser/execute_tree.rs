@@ -608,12 +608,12 @@ mod namespace_tests {
 }
 
 mod symmetry_tests {
-    use super::super::_build_clause;
     use crate::app::SymbolDB;
+    use crate::test_helpers::parse_clause;
     use crate::{heap::ProgramHeap, program::MetaBox};
 
     fn symmetries(code: &str) -> Vec<Vec<u8>> {
-        let clause = _build_clause(&mut ProgramHeap::new(), code, &SymbolDB::new());
+        let clause = parse_clause(&mut ProgramHeap::new(), code, &SymbolDB::new());
         clause.symmetries().map(<[u8]>::to_vec).collect()
     }
 

@@ -277,7 +277,7 @@ impl TokenStream {
         Ok(body)
     }
 
-    pub(super) fn parse_clause(&mut self) -> Result<Option<TreeClause>, ParserError> {
+    pub(crate) fn parse_clause(&mut self) -> Result<Option<TreeClause>, ParserError> {
         match self.peek() {
             None => Ok(None),
             Some(_) => {

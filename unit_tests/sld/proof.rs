@@ -136,7 +136,9 @@ fn tuple_goal_shares_bindings_between_elements() {
 
 mod learning_switch_tests {
     use super::super::Proof;
-    use crate::{app::App, heap::QueryHeap, hypothesis::ActiveHypothesis, parser::_build_clause};
+    use crate::{
+        app::App, heap::QueryHeap, hypothesis::ActiveHypothesis, test_helpers::parse_clause,
+    };
 
     /// A goal that is only provable by learning: `t(a)` has no clause, but
     /// the meta rule `P(X):-Q(X)` can invent one over the fact `q(a)`.
@@ -151,7 +153,7 @@ mod learning_switch_tests {
     #[test]
     fn a_learning_proof_invents_a_clause_and_a_non_learning_one_does_not() {
         let mut app = app();
-        let goal = _build_clause(&mut app.prog_heap, "t(a).", &app.symbols)[0];
+        let goal = parse_clause(&mut app.prog_heap, "t(a).", &app.symbols)[0];
 
         let mut heap = QueryHeap::new(&app.prog_heap);
         let mut learning = Proof::new(&heap, &[goal]);
@@ -197,7 +199,7 @@ mod hypothesis_resolution_tests {
         app::App,
         heap::QueryHeap,
         hypothesis::{OwnedPackedH, PackedH, PackedMetaSubGroups},
-        parser::_build_clause,
+        test_helpers::parse_clause,
     };
 
     /// `t/1` has no clauses, so a goal on it is provable only by learning
@@ -213,7 +215,7 @@ mod hypothesis_resolution_tests {
     }
 
     fn goal(app: &mut App, src: &str) -> usize {
-        _build_clause(&mut app.prog_heap, src, &app.symbols)[0]
+        parse_clause(&mut app.prog_heap, src, &app.symbols)[0]
     }
 
     #[test]
@@ -343,7 +345,7 @@ mod hypothesis_resolution_tests {
 /// A proof that leaves a meta constant unbound is not a solution.
 mod unbound_meta_constant_tests {
     use super::super::Proof;
-    use crate::{app::App, heap::QueryHeap, parser::_build_clause};
+    use crate::{app::App, heap::QueryHeap, test_helpers::parse_clause};
 
     /// `eq(Z,A)` holds with `Z` and `A` left as one unbound variable.
     const UNBOUND: &str = "P(X):- eq(Z,A), r(X), {P,A}.";
@@ -356,7 +358,7 @@ mod unbound_meta_constant_tests {
             .load_code(&code)
             .expect("test program should load");
         app.resolution.max_clause = 1;
-        let goal = _build_clause(&mut app.prog_heap, "t(a).", &app.symbols)[0];
+        let goal = parse_clause(&mut app.prog_heap, "t(a).", &app.symbols)[0];
 
         let mut heap = QueryHeap::new(&app.prog_heap);
         let mut proof = Proof::new(&heap, &[goal]);

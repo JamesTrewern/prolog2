@@ -9,10 +9,10 @@ use crate::term_utils::*;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*},
     hypothesis::{ActiveHypothesis, MetaSub, MetaSubTrait, PackedMetaSubGroups},
-    parser::_build_clause,
     program::{Clause, PredicateTable},
     resolution::build,
     sld::Proof,
+    test_helpers::parse_clause,
     top_set::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };
@@ -134,8 +134,8 @@ fn assert_table_has_no_duplicates(pdt: &PredDefTable, heap: &mut QueryHeap) {
 fn identical_definitions_collapse_to_one_entry() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -175,8 +175,8 @@ fn identical_definitions_collapse_to_one_entry() {
 fn differing_definitions_stay_separate() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -218,8 +218,8 @@ fn differing_definitions_stay_separate() {
 fn clause_order_within_a_definition_does_not_matter() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -286,8 +286,8 @@ fn definition_heads(defs: &[PredDef]) -> Vec<usize> {
 fn dependencies_are_defined_before_their_dependents() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -329,7 +329,7 @@ fn dependencies_are_defined_before_their_dependents() {
 fn a_recursive_dependency_is_still_defined_first() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
     let meta_rules = [(&meta0, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -370,8 +370,8 @@ fn a_recursive_dependency_is_still_defined_first() {
 fn more_than_eight_invented_predicates_are_ordered() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -412,8 +412,8 @@ fn more_than_eight_invented_predicates_are_ordered() {
 fn more_than_eight_invented_predicates_all_ground() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -459,8 +459,8 @@ fn more_than_eight_invented_predicates_all_ground() {
 fn inserting_in_order_grounds_the_shared_variable() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -511,8 +511,8 @@ fn one_clause_pred() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -563,8 +563,8 @@ fn two_clause_pred() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -616,8 +616,8 @@ fn dependent_pred() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -685,12 +685,12 @@ fn pack_grounded(h: &mut ActiveHypothesis, heap: &QueryHeap, packed: &mut Packed
 fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
-    let q_fact = _build_clause(&mut prog_heap, "q(a).", symbols);
-    let r_fact = _build_clause(&mut prog_heap, "r(b).", symbols);
-    let p_a_b = _build_clause(&mut prog_heap, "p(a,b).", symbols)[0];
-    let p_b_a = _build_clause(&mut prog_heap, "p(b,a).", symbols)[0];
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let q_fact = parse_clause(&mut prog_heap, "q(a).", symbols);
+    let r_fact = parse_clause(&mut prog_heap, "r(b).", symbols);
+    let p_a_b = parse_clause(&mut prog_heap, "p(a,b).", symbols)[0];
+    let p_b_a = parse_clause(&mut prog_heap, "p(b,a).", symbols)[0];
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &[&meta0, &meta1, &q_fact, &r_fact]);
 
@@ -772,8 +772,8 @@ fn dependend_different() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -824,7 +824,7 @@ fn simple_mutual() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
     let meta_rules = [(&meta0, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -885,8 +885,8 @@ fn mutual_dependent() {
     // Create meta rules
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
     let meta_rules = [(&meta0, 2), (&meta1, 2)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -947,8 +947,8 @@ fn mutual_dependent() {
 fn a_mutual_pair_is_not_one_predicate() {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta0 = _build_clause(&mut prog_heap, "P(X):-Q(X),{P,Q}.", symbols);
-    let meta1 = _build_clause(&mut prog_heap, "P(X):-Q(X),R(X),[P,Q,R].", symbols);
+    let meta0 = parse_clause(&mut prog_heap, "P(X):-Q(X),{P,Q}.", symbols);
+    let meta1 = parse_clause(&mut prog_heap, "P(X):-Q(X),R(X),[P,Q,R].", symbols);
     let meta_rules = [(&meta0, 1), (&meta1, 1)];
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
@@ -996,7 +996,7 @@ fn table_len(
 ) -> (usize, Vec<VarBind>) {
     let mut prog_heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta = _build_clause(&mut prog_heap, meta_rule, symbols);
+    let meta = parse_clause(&mut prog_heap, meta_rule, symbols);
     let offset = meta.meta_threshold().unwrap();
     let table = table_of(&prog_heap, &[&meta]);
 

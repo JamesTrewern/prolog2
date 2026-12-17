@@ -7,9 +7,9 @@ pub(super) mod fixture {
     use crate::{
         heap::{Heap, ProgramHeap, Tag::Con},
         hypothesis::{MetaSub, PackedMetaSubGroups},
-        parser::_build_clause,
         program::PredicateTable,
         term_utils::*,
+        test_helpers::parse_clause,
         top_set::pipeline::compile_examples,
         top_set::{pipeline::SearchCtx, predicate_unification::PredDefTable},
         ParallelConfig, ResolutionConfig,
@@ -56,7 +56,7 @@ pub(super) mod fixture {
         let symbols = &symbol_db;
         let mut predicate_table = PredicateTable::new();
         for src in ["P(X):-Q(X),{P,Q}."].iter().chain(facts) {
-            let clause = _build_clause(&mut prog_heap, src, symbols);
+            let clause = parse_clause(&mut prog_heap, src, symbols);
             let symbol_arity = prog_heap.symbol_arity(clause.head());
             predicate_table
                 .add_clause_to_predicate(clause, symbol_arity)

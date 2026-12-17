@@ -4,9 +4,9 @@ use crate::term_utils::*;
 use crate::{
     heap::{ProgramHeap, QueryHeap},
     hypothesis::{ClauseH, Hypothesis},
-    parser::_build_clause,
     program::{Clause, PredicateTable},
     resolution::build,
+    test_helpers::parse_clause,
 };
 
 /// `source` inlined with `t/2` kept, a clause to a string.
@@ -19,7 +19,7 @@ fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String
     let symbols = &SymbolDB::new();
     let parsed: ClauseH = source
         .iter()
-        .map(|clause| _build_clause(&mut prog, clause, symbols))
+        .map(|clause| parse_clause(&mut prog, clause, symbols))
         .collect();
     let t = symbols.set_const("t");
     let mut heap = QueryHeap::new(&prog);
@@ -166,7 +166,7 @@ fn a_predicate_the_program_also_defines_is_left() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let mut predicate_table = PredicateTable::new();
-    let clause = _build_clause(&mut prog, "inv(a,b).", symbols);
+    let clause = parse_clause(&mut prog, "inv(a,b).", symbols);
     let key = prog.symbol_arity(clause.head());
     predicate_table
         .add_clause_to_predicate(clause, key)

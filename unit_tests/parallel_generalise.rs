@@ -19,7 +19,7 @@ fn proof_with_hypothesis<'a>(proof_heap: &QueryHeap, meta_subs: Vec<MetaSub>) ->
 fn prog_with_meta_rule() -> (ProgramHeap, PredicateTable, usize) {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let meta = crate::parser::_build_clause(&mut prog, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+    let meta = crate::test_helpers::parse_clause(&mut prog, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
     let id = meta.meta_data.as_ref().unwrap().id;
     let mut table = PredicateTable::new();
     let symbol_arity = prog.symbol_arity(meta.head());
@@ -230,7 +230,7 @@ fn a_search_stops_once_the_collector_has_hung_up() {
     // `p` has a proof at every depth, so the search only ends early if the
     // failed send ends it.
     let mut app = App::default().load_code("p.\np:-p.").unwrap();
-    let goal = crate::parser::_build_clause(&mut app.prog_heap, "p.", &app.symbols).head();
+    let goal = crate::test_helpers::parse_clause(&mut app.prog_heap, "p.", &app.symbols).head();
     let config = ResolutionConfig::default().max_depth(1_000_000);
     let state = AppState::new(&app.predicate_table, &app.symbols, config);
 

@@ -296,13 +296,13 @@ fn merge_panics_if_a_hypothesis_stays_unbound() {
 /// chain, which has no symmetry, they are two.
 #[test]
 fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
-    use crate::{parser::_build_clause, program::Clause};
+    use crate::{program::Clause, test_helpers::parse_clause};
 
     let mut prog = ProgramHeap::new();
     let symbol_db = &SymbolDB::new();
     let rules = [
-        _build_clause(&mut prog, "P(X):-Q(X),R(X),{P,Q,R}.", symbol_db),
-        _build_clause(&mut prog, "P(X,Y):-Q(X,Z),R(Z,Y),{P,Q,R}.", symbol_db),
+        parse_clause(&mut prog, "P(X):-Q(X),R(X),{P,Q,R}.", symbol_db),
+        parse_clause(&mut prog, "P(X,Y):-Q(X,Z),R(Z,Y),{P,Q,R}.", symbol_db),
     ];
     let symbols = ["p", "q", "r"].map(|name| symbol_db.set_const(name));
     let prog: &'static ProgramHeap = Box::leak(Box::new(prog));

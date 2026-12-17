@@ -71,8 +71,8 @@ mod template_tests {
     use crate::bindings::VarReg;
     use crate::{
         heap::{Heap, ProgramHeap, Tag::*},
-        parser::_build_clause,
         program::{Clause, PredicateTable},
+        test_helpers::parse_clause,
     };
 
     /// A table holding the meta clause `P(X,Y):-Q(X,Y)` under `(0, 2)`, and
@@ -81,7 +81,7 @@ mod template_tests {
         prog_heap: &mut ProgramHeap,
         symbols: &SymbolDB,
     ) -> (PredicateTable, Clause, MetaSub) {
-        let meta = _build_clause(prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+        let meta = parse_clause(prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
         let mut predicate_table = PredicateTable::new();
         predicate_table
             .add_clause_to_predicate(meta.clone(), (0, 2))
@@ -118,7 +118,7 @@ mod template_tests {
             table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         // (0, 1) sorts before (0, 2), so this moves the meta clause along.
-        let fact = _build_clause(&mut prog_heap, "a(X).", symbols);
+        let fact = parse_clause(&mut prog_heap, "a(X).", symbols);
         predicate_table
             .add_clause_to_predicate(fact, (0, 1))
             .unwrap();
@@ -137,7 +137,7 @@ mod template_tests {
 
         // Put a three-variable meta clause where the two-variable one was.
         predicate_table.remove_predicate((0, 2));
-        let wider = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+        let wider = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
         predicate_table
             .add_clause_to_predicate(wider, (0, 2))
             .unwrap();
@@ -152,8 +152,8 @@ mod template_tests {
         // symbol_arity precisely so that this does not disturb it.
         let mut prog_heap = ProgramHeap::new();
         let symbols = &SymbolDB::new();
-        let first = _build_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
-        let second = _build_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
+        let first = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
+        let second = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
         let (first_id, second_id) = (
             first.meta_data.as_ref().unwrap().id,
             second.meta_data.as_ref().unwrap().id,
@@ -170,7 +170,7 @@ mod template_tests {
             .unwrap();
 
         // (0, 1) sorts before (0, 2) and so shifts that entry along.
-        let fact = _build_clause(&mut prog_heap, "a(X).", symbols);
+        let fact = parse_clause(&mut prog_heap, "a(X).", symbols);
         predicate_table
             .add_clause_to_predicate(fact, (0, 1))
             .unwrap();
