@@ -166,16 +166,6 @@ pub fn is_string(
 }
 
 /// `is_compound/1`: succeeds if the argument is a compound term (functor + args).
-pub fn is_atomic(
-    heap: &mut QueryHeap,
-    _: &ActiveHypothesis,
-    goal: usize,
-    _: AppState,
-) -> PredReturn {
-    (![Comp, Tup, Set, Lis].contains(&resolve_to_cell(heap, goal_arg(heap, goal, 0)).0)).into()
-}
-
-/// `is_compound/1`: succeeds if the argument is a compound term (functor + args).
 pub fn is_compound(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
