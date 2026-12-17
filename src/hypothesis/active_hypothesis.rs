@@ -205,17 +205,19 @@ impl Hypothesis for ActiveHypothesis {
     }
 }
 
+/// Read through to the owned form, but not learning and without its check
+/// for unbound meta constants: a borrowed hypothesis is only tested.
 impl Hypothesis for &ActiveHypothesis {
     fn len(&self) -> usize {
-        self.meta_subs.len()
+        Hypothesis::len(*self)
     }
 
     fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause {
-        self.meta_subs[index].template(predicate_table)
+        Hypothesis::template(*self, index, predicate_table)
     }
 
     fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
-        meta_regs.copy_from_slice(&self.meta_subs[index].bindings);
+        Hypothesis::load_sub(*self, index, meta_regs)
     }
 
     fn constraints_hold(&self, heap: &QueryHeap) -> bool {

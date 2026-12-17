@@ -69,3 +69,14 @@ pub fn int_value(bits: usize) -> isize {
 pub fn flt_value(bits: usize) -> fsize {
     fsize::from_bits(bits as _)
 }
+
+/// How many cells follow `cell` inline as its children: the functor and
+/// arguments of a compound, the elements of a tuple or set, the head and
+/// tail of a list.
+pub fn child_cells(cell: Cell) -> usize {
+    match cell {
+        (Comp | Tup | Set, len) => len,
+        LIS => 2,
+        _ => 0,
+    }
+}

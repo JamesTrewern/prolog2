@@ -10,7 +10,6 @@ use crate::term_utils::*;
 use std::borrow::Cow;
 
 use super::{maths::Number, utils::*, PredReturn, PredicateModule};
-use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     hypothesis::ActiveHypothesis,
@@ -40,8 +39,7 @@ pub fn length(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppSta
     match len_arg {
         (Var, var_id) => {
             let int_addr = heap.heap_push((Int, len));
-            heap.bind(var_id, Addr(int_addr));
-            [var_id].into()
+            PredReturn::bind_addr(heap, var_id, int_addr)
         }
         (Int, v) => (len == v).into(),
         _ => false.into(),
@@ -73,8 +71,7 @@ pub fn sort(
 
     if element_addrs.is_empty() {
         let empty = heap.heap_push((ELis, 0));
-        heap.bind(var_id, Addr(empty));
-        return [var_id].into();
+        return PredReturn::bind_addr(heap, var_id, empty);
     }
 
     let first_tag = resolve_to_cell(heap, element_addrs[0]).0;
@@ -95,8 +92,7 @@ pub fn sort(
             });
             let sorted_addrs: Vec<usize> = indexed.into_iter().map(|(a, _)| a).collect();
             let list_addr = build_list(heap, &sorted_addrs, symbols);
-            heap.bind(var_id, Addr(list_addr));
-            [var_id].into()
+            PredReturn::bind_addr(heap, var_id, list_addr)
         }
         Stri | Con => {
             if !element_addrs
@@ -119,8 +115,7 @@ pub fn sort(
             indexed.sort_by(|(_, s1), (_, s2)| s1.cmp(s2));
             let sorted_addrs: Vec<usize> = indexed.into_iter().map(|(a, _)| a).collect();
             let list_addr = build_list(heap, &sorted_addrs, symbols);
-            heap.bind(var_id, Addr(list_addr));
-            [var_id].into()
+            PredReturn::bind_addr(heap, var_id, list_addr)
         }
         _ => false.into(),
     }

@@ -14,10 +14,12 @@ const KNOWN_SYMBOLS: &[&str] = &[
 // Tokenise File
 // --------------------------------------------------------------------------------------
 
-fn form_empty_list_token(tokens: &mut Vec<String>) {
+/// Join `open`, any whitespace and `close` into one token, such as `[]`.
+/// Line breaks between them are kept, after it, so line counts hold.
+fn form_empty_token(tokens: &mut Vec<String>, open: &str, close: &str) {
     let mut i = 0;
     while tokens.len() > i + 1 {
-        if tokens[i] == "[" {
+        if tokens[i] == open {
             let mut j = i + 1;
             let mut new_lines = 0;
             loop {
@@ -27,67 +29,9 @@ fn form_empty_list_token(tokens: &mut Vec<String>) {
                         new_lines += 1;
                         j += 1;
                     }
-                    "]" => {
+                    token if token == close => {
                         tokens.drain(i..j + 1);
-                        tokens.insert(i, "[]".into());
-                        for _ in 0..new_lines {
-                            tokens.insert(i + 1, "\n".into());
-                        }
-                        break;
-                    }
-                    _ => break,
-                }
-            }
-        }
-        i += 1;
-    }
-}
-
-fn form_empty_set_token(tokens: &mut Vec<String>) {
-    let mut i = 0;
-    while tokens.len() > i + 1 {
-        if tokens[i] == "{" {
-            let mut j = i + 1;
-            let mut new_lines = 0;
-            loop {
-                match tokens.get(j).map_or("", String::as_str) {
-                    " " | "\t" => j += 1,
-                    "\n" => {
-                        new_lines += 1;
-                        j += 1;
-                    }
-                    "}" => {
-                        tokens.drain(i..j + 1);
-                        tokens.insert(i, "{}".into());
-                        for _ in 0..new_lines {
-                            tokens.insert(i + 1, "\n".into());
-                        }
-                        break;
-                    }
-                    _ => break,
-                }
-            }
-        }
-        i += 1;
-    }
-}
-
-fn form_empty_tuple_token(tokens: &mut Vec<String>) {
-    let mut i = 0;
-    while tokens.len() > i + 1 {
-        if tokens[i] == "(" {
-            let mut j = i + 1;
-            let mut new_lines = 0;
-            loop {
-                match tokens.get(j).map_or("", String::as_str) {
-                    " " | "\t" => j += 1,
-                    "\n" => {
-                        new_lines += 1;
-                        j += 1;
-                    }
-                    ")" => {
-                        tokens.drain(i..j + 1);
-                        tokens.insert(i, "()".into());
+                        tokens.insert(i, format!("{open}{close}"));
                         for _ in 0..new_lines {
                             tokens.insert(i + 1, "\n".into());
                         }
@@ -275,9 +219,9 @@ pub(crate) fn tokenise(text: impl AsRef<str>) -> Result<Vec<String>, ParserError
     form_known_symbols(&mut tokens);
     join_decimal_nums(&mut tokens);
     form_negative_nums(&mut tokens);
-    form_empty_list_token(&mut tokens);
-    form_empty_set_token(&mut tokens);
-    form_empty_tuple_token(&mut tokens);
+    form_empty_token(&mut tokens, "[", "]");
+    form_empty_token(&mut tokens, "{", "}");
+    form_empty_token(&mut tokens, "(", ")");
     tokens.retain(|t1| !["\t", " ", "\r"].iter().any(|t2| t1 == t2));
     Ok(tokens)
 }

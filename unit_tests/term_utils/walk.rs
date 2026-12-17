@@ -1,7 +1,7 @@
 use crate::app::SymbolDB;
 
 use crate::bindings::{Substitution, VarReg};
-use crate::heap::{ProgramHeap, QueryHeap, EMPTY_LIS};
+use crate::heap::{ProgramHeap, QueryHeap, EMPTY_LIS, LIS};
 
 use super::*;
 

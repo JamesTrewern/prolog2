@@ -4,7 +4,7 @@ use crate::bindings::{
 };
 
 use super::TermInspect;
-use crate::heap::{Cell, Heap, Tag::*, LIS};
+use crate::heap::{child_cells, Cell, Heap, Tag::*};
 use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut};
 
@@ -119,11 +119,7 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
     }
 
     fn handle_cell_increment(&mut self, cell: Cell) {
-        match cell {
-            (Comp | Tup | Set, len) => self.increment_cells_left(len),
-            LIS => self.increment_cells_left(2),
-            _ => (),
-        }
+        self.increment_cells_left(child_cells(cell));
     }
 
     fn next_cell(&mut self, heap: &impl Heap) -> Option<Cell> {
@@ -181,11 +177,7 @@ impl TermWalk {
         // take top frame, undo last handle cell increment
         let parent_frame = self.last_mut().unwrap();
         let last_addr = parent_frame.0 - 1;
-        match heap[last_addr] {
-            (Comp | Tup | Set, len) => parent_frame.1 -= len,
-            LIS => parent_frame.1 -= 2,
-            _ => (),
-        }
+        parent_frame.1 -= child_cells(heap[last_addr]);
 
         let sub_stack = SmallVec::from_buf_and_len([(last_addr, 1), (0, 0), (0, 0)], 1);
         SubWalk {

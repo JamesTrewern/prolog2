@@ -1,5 +1,12 @@
 use super::*;
 
+/// The invented-predicate tokens of `s`, in order of appearance.
+fn find_pred_tokens(s: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    map_pred_tokens(s, |token, _| tokens.push(token.to_string()));
+    tokens
+}
+
 /// A hypothesis as one string that ignores how its invented predicates and
 /// variables are numbered.
 fn hypothesis_canonical_key(clauses: &[String]) -> String {

@@ -1,5 +1,4 @@
 use crate::app::AppState;
-use crate::bindings::VarBind::Addr;
 use crate::term_utils::*;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*},
@@ -77,16 +76,14 @@ pub fn univ(
         (Comp, Var) => {
             let comp_arg_addrs = heap.str_args(comp_addr);
             let new_list_addr = build_list(heap, &comp_arg_addrs, symbols);
-            heap.bind(lis_value, Addr(new_list_addr));
-            [lis_value].into()
+            PredReturn::bind_addr(heap, lis_value, new_list_addr)
         }
         (Var, Lis) => {
             let Some(addrs) = read_list_addrs(heap, lis_addr) else {
                 return false.into();
             };
             let new_comp_addr = build_compound(heap, &addrs, symbols);
-            heap.bind(comp_value, Addr(new_comp_addr));
-            [comp_value].into()
+            PredReturn::bind_addr(heap, comp_value, new_comp_addr)
         }
         _ => false.into(),
     }

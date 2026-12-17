@@ -2,7 +2,7 @@
 
 use super::{TermWalk, Walk};
 use crate::bindings::VarBind::*;
-use crate::heap::{Heap, Tag::*, LIS};
+use crate::heap::{child_cells, Heap, Tag::*};
 
 /// Questions about the term at an address.
 pub trait TermInspect: Heap {
@@ -96,11 +96,7 @@ pub trait TermInspect: Heap {
         let mut term_len = 0;
         let mut cells_left = 1;
         while cells_left > 0 {
-            match self[addr] {
-                (Comp | Tup | Set, len) => cells_left += len,
-                LIS => cells_left += 2,
-                _ => (),
-            }
+            cells_left += child_cells(self[addr]);
             cells_left -= 1;
             term_len += 1;
             addr += 1;

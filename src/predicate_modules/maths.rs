@@ -2,7 +2,6 @@ use crate::app::AppState;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use super::{PredReturn, PredicateModule};
-use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{
         flt_cell, flt_value, int_cell, int_value, Cell, Heap, QueryHeap,
@@ -33,9 +32,18 @@ pub(crate) fn set_approx_tolerance(pct: u8) {
     APPROX_TOLERANCE_PCT.store(pct, Ordering::Relaxed);
 }
 
-/// Signature for functions in the [`FUNCTIONS`] table.
-/// Returns `None` if any sub-expression is not a valid arithmetic term.
-type MathFn = fn(usize, &QueryHeap) -> Option<Number>;
+/// An arithmetic function in the [`FUNCTIONS`] table, by how it takes its
+/// arguments.
+#[derive(Clone, Copy)]
+enum MathFn {
+    /// Two numbers.
+    Binary(fn(Number, Number) -> Number),
+    /// One number, keeping its numeric type.
+    Unary(fn(Number) -> Number),
+    /// One number as a float, giving a float.
+    Float(fn(fsize) -> fsize),
+}
+use MathFn::*;
 
 /// Each arithmetic function as (symbol id, number of arguments, function).
 ///
@@ -44,25 +52,26 @@ type MathFn = fn(usize, &QueryHeap) -> Option<Number>;
 /// 7: cos, 8: sin, 9: tan, 10: acos, 11: asin, 12: atan
 /// 13: log, 14: abs, 15: round, 16: sqrt, 17: to_degrees, 18: to_radians
 const FUNCTIONS: [(usize, usize, MathFn); 19] = [
-    (2, 2, add),
-    (3, 2, sub),
-    (3, 1, neg),
-    (4, 2, mul),
-    (5, 2, div),
-    (6, 2, pow),
-    (7, 1, cos),
-    (8, 1, sin),
-    (9, 1, tan),
-    (10, 1, acos),
-    (11, 1, asin),
-    (12, 1, atan),
-    (13, 1, ln),
-    (13, 2, log),
-    (14, 1, abs),
-    (15, 1, round),
-    (16, 1, sqrt),
-    (17, 1, to_degrees),
-    (18, 1, to_radians),
+    (2, 2, Binary(|lhs, rhs| lhs + rhs)),
+    (3, 2, Binary(|lhs, rhs| lhs - rhs)),
+    (3, 1, Unary(Number::negate)),
+    (4, 2, Binary(|lhs, rhs| lhs * rhs)),
+    (5, 2, Binary(|lhs, rhs| lhs / rhs)),
+    (6, 2, Binary(Number::power)),
+    (7, 1, Float(fsize::cos)),
+    (8, 1, Float(fsize::sin)),
+    (9, 1, Float(fsize::tan)),
+    (10, 1, Float(fsize::acos)),
+    (11, 1, Float(fsize::asin)),
+    (12, 1, Float(fsize::atan)),
+    // `log(X)` is the natural logarithm, `log(Base, X)` is in base Base.
+    (13, 1, Float(fsize::ln)),
+    (13, 2, Binary(Number::log_of)),
+    (14, 1, Unary(Number::abs)),
+    (15, 1, Unary(Number::round)),
+    (16, 1, Float(fsize::sqrt)),
+    (17, 1, Float(fsize::to_degrees)),
+    (18, 1, Float(fsize::to_radians)),
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -96,6 +105,18 @@ impl Number {
                 .map_or_else(|| Number::Flt((v1 as fsize).powf(v2 as fsize)), Number::Int),
             (lhs, rhs) => Number::Flt(lhs.float().powf(rhs.float())),
         }
+    }
+
+    fn negate(self) -> Number {
+        match self {
+            Number::Int(value) => Number::Int(-value),
+            Number::Flt(value) => Number::Flt(-value),
+        }
+    }
+
+    /// The logarithm of `value` in base `self`.
+    fn log_of(self, value: Self) -> Number {
+        Number::Flt(value.float().log(self.float()))
     }
 
     pub fn abs(self) -> Number {
@@ -221,117 +242,6 @@ impl PartialOrd for Number {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Math operation functions — all return Option<Number> so that a bad
-// sub-expression propagates as None rather than panicking.
-// ---------------------------------------------------------------------------
-
-/// Evaluate both arguments and combine them.
-///
-/// `None` from either side propagates, so a bad sub-expression fails the
-/// whole expression rather than panicking.
-fn binary_op(addr: usize, heap: &QueryHeap, op: fn(Number, Number) -> Number) -> Option<Number> {
-    let lhs = evaluate_term(goal_arg(heap, addr, 0), heap)?;
-    let rhs = evaluate_term(goal_arg(heap, addr, 1), heap)?;
-    Some(op(lhs, rhs))
-}
-
-/// Evaluate the single argument as a float and apply `op`.
-fn unary_float_op(addr: usize, heap: &QueryHeap, op: fn(f64) -> f64) -> Option<Number> {
-    let value = evaluate_term(goal_arg(heap, addr, 0), heap)?.float();
-    Some(Number::Flt(op(value)))
-}
-
-/// Evaluate the single argument and apply `op`, keeping its numeric type.
-fn unary_op(addr: usize, heap: &QueryHeap, op: fn(Number) -> Number) -> Option<Number> {
-    Some(op(evaluate_term(goal_arg(heap, addr, 0), heap)?))
-}
-
-fn add(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    binary_op(addr, heap, |lhs, rhs| lhs + rhs)
-}
-
-fn sub(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    binary_op(addr, heap, |lhs, rhs| lhs - rhs)
-}
-
-fn mul(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    binary_op(addr, heap, |lhs, rhs| lhs * rhs)
-}
-
-fn div(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    binary_op(addr, heap, |lhs, rhs| lhs / rhs)
-}
-
-fn pow(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    binary_op(addr, heap, Number::power)
-}
-
-fn cos(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::cos)
-}
-
-fn sin(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::sin)
-}
-
-fn tan(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::tan)
-}
-
-fn acos(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::acos)
-}
-
-fn asin(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::asin)
-}
-
-fn atan(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::atan)
-}
-
-/// `log(X)`: the natural logarithm of X.
-fn ln(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::ln)
-}
-
-/// `log(Base, X)`: the logarithm of X in base Base.
-fn log(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    binary_op(addr, heap, |base, value| {
-        Number::Flt(value.float().log(base.float()))
-    })
-}
-
-fn abs(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_op(addr, heap, Number::abs)
-}
-
-fn round(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_op(addr, heap, Number::round)
-}
-
-fn to_radians(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::to_radians)
-}
-
-fn to_degrees(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    unary_float_op(addr, heap, f64::to_degrees)
-}
-
-fn neg(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    Some(match evaluate_term(goal_arg(heap, addr, 0), heap)? {
-        Number::Int(v) => Number::Int(-v),
-        Number::Flt(v) => Number::Flt(-v),
-    })
-}
-
-fn sqrt(addr: usize, heap: &QueryHeap) -> Option<Number> {
-    Some(Number::Flt(
-        evaluate_term(goal_arg(heap, addr, 0), heap)?.float().sqrt(),
-    ))
-}
-
 /// Evaluate a functor/structure term as an arithmetic expression.
 /// Returns `None` if the functor is not a known arithmetic operator of that
 /// many arguments.
@@ -339,10 +249,16 @@ fn evaluate_str(addr: usize, heap: &QueryHeap) -> Option<Number> {
     let symbol = heap[addr + 1].1;
     // A compound's length counts its functor.
     let args = heap[addr].1 - 1;
-    FUNCTIONS
+    let (_, _, function) = FUNCTIONS
         .iter()
-        .find(|&&(id, arity, _)| id == symbol && arity == args)
-        .and_then(|(_, _, function)| function(addr, heap))
+        .find(|&&(id, arity, _)| id == symbol && arity == args)?;
+    // `None` from an argument fails the whole expression.
+    let arg = |n| evaluate_term(goal_arg(heap, addr, n), heap);
+    Some(match *function {
+        Binary(op) => op(arg(0)?, arg(1)?),
+        Unary(op) => op(arg(0)?),
+        Float(op) => Number::Flt(op(arg(0)?.float())),
+    })
 }
 
 /// Evaluate a heap term as an arithmetic expression.
@@ -372,6 +288,14 @@ fn eval_comparison(heap: &QueryHeap, goal: usize) -> Option<(Number, Number)> {
         evaluate_term(goal_arg(heap, goal, 0), heap)?,
         evaluate_term(goal_arg(heap, goal, 1), heap)?,
     ))
+}
+
+/// A comparison predicate: evaluate both sides and apply `test`. Fails if
+/// either side is not arithmetic.
+fn compare(heap: &QueryHeap, goal: usize, test: fn(&Number, &Number) -> bool) -> PredReturn {
+    eval_comparison(heap, goal)
+        .is_some_and(|(lhs, rhs)| test(&lhs, &rhs))
+        .into()
 }
 
 // ---------------------------------------------------------------------------
@@ -407,8 +331,7 @@ pub fn is_pred(
         (Var, var_id) => {
             // LHS is unbound — bind it to the result
             let result_addr = heap.heap_push(rhs.to_cell());
-            heap.bind(var_id, Addr(result_addr));
-            [var_id].into()
+            PredReturn::bind_addr(heap, var_id, result_addr)
         }
         _ => {
             // LHS is already bound — check numeric equality
@@ -422,34 +345,22 @@ pub fn is_pred(
 
 /// `</2`: succeeds if LHS evaluates to a number strictly less than RHS.
 pub fn lt_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    match eval_comparison(heap, goal) {
-        Some((lhs, rhs)) => (lhs < rhs).into(),
-        None => PredReturn::False,
-    }
+    compare(heap, goal, Number::lt)
 }
 
 /// `>/2`: succeeds if LHS evaluates to a number strictly greater than RHS.
 pub fn gt_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    match eval_comparison(heap, goal) {
-        Some((lhs, rhs)) => (lhs > rhs).into(),
-        None => PredReturn::False,
-    }
+    compare(heap, goal, Number::gt)
 }
 
 /// `=</2`: succeeds if LHS evaluates to a number less than or equal to RHS.
 pub fn le_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    match eval_comparison(heap, goal) {
-        Some((lhs, rhs)) => (lhs <= rhs).into(),
-        None => PredReturn::False,
-    }
+    compare(heap, goal, Number::le)
 }
 
 /// `>=/2`: succeeds if LHS evaluates to a number greater than or equal to RHS.
 pub fn ge_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
-    match eval_comparison(heap, goal) {
-        Some((lhs, rhs)) => (lhs >= rhs).into(),
-        None => PredReturn::False,
-    }
+    compare(heap, goal, Number::ge)
 }
 
 /// `=:=/2`: succeeds if both sides evaluate to numerically equal values.
@@ -462,10 +373,7 @@ pub fn arith_eq_pred(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    match eval_comparison(heap, goal) {
-        Some((lhs, rhs)) => (lhs == rhs).into(),
-        None => PredReturn::False,
-    }
+    compare(heap, goal, Number::eq)
 }
 
 /// `=~=/2`: succeeds if both sides evaluate to approximately equal values.

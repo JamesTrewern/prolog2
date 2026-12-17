@@ -310,7 +310,7 @@ pub(crate) fn normalise_hypothesis(clauses: &[String]) -> Vec<String> {
     // 1. Build skeletons
     let skeletons: Vec<String> = clauses
         .iter()
-        .map(|c| replace_pred_ids(c, "pred_$"))
+        .map(|clause| map_pred_tokens(clause, |_, out| out.push_str("pred_$")))
         .collect();
 
     // 2. Sort indices by (skeleton length, skeleton lexicographic)
@@ -326,12 +326,12 @@ pub(crate) fn normalise_hypothesis(clauses: &[String]) -> Vec<String> {
     let mut mapping: Vec<(String, String)> = Vec::new();
     let mut counter = 1usize;
     for &idx in &order {
-        for token in find_pred_tokens(&clauses[idx]) {
-            if !mapping.iter().any(|(old, _)| old == &token) {
-                mapping.push((token, format!("pred_{counter}")));
+        map_pred_tokens(&clauses[idx], |token, _| {
+            if !mapping.iter().any(|(old, _)| old == token) {
+                mapping.push((token.to_string(), format!("pred_{counter}")));
                 counter += 1;
             }
-        }
+        });
     }
 
     // 4. Apply renaming in sorted clause order.
@@ -347,24 +347,12 @@ pub(crate) fn normalise_hypothesis(clauses: &[String]) -> Vec<String> {
     order
         .iter()
         .map(|&idx| {
-            let s = &clauses[idx];
-            let bytes = s.as_bytes();
-            let mut out = String::with_capacity(s.len());
-            let mut i = 0;
-            while i < bytes.len() {
-                match invented_pred_token_end(bytes, i) {
-                    Some(end) => {
-                        let token = &s[i..end];
-                        match mapping.iter().find(|(old, _)| old == token) {
-                            Some((_, new)) => out.push_str(new),
-                            None => out.push_str(token),
-                        }
-                        i = end;
-                    }
-                    None => i += push_char(&mut out, s, i),
+            map_pred_tokens(&clauses[idx], |token, out| {
+                match mapping.iter().find(|(old, _)| old == token) {
+                    Some((_, new)) => out.push_str(new),
+                    None => out.push_str(token),
                 }
-            }
-            out
+            })
         })
         .collect()
 }
@@ -373,10 +361,9 @@ pub(crate) fn normalise_hypothesis(clauses: &[String]) -> Vec<String> {
 ///
 /// Returns the index just past the token. Two spellings count:
 ///
-/// * `pred_\d+` — the historical form, from when invention minted a fresh
-///   constant symbol for each new predicate.
-/// * `Ref_\d+` **immediately followed by `(`** — what an invented predicate
-///   renders as now that invention leaves it as an unbound variable. The
+/// * `pred_\d+` — the constant coined to name an invented predicate.
+/// * `Ref_\d+` **immediately followed by `(`** — an invented predicate that
+///   is still an unbound variable. The
 ///   `(` requirement restricts this to functor position, because an ordinary
 ///   free variable sitting in an argument slot renders as `Ref_\d+` too and
 ///   must not be renumbered as though it were a predicate.
@@ -406,49 +393,29 @@ fn invented_pred_token_end(bytes: &[u8], i: usize) -> Option<usize> {
     Some(j)
 }
 
-/// Copy the character of `s` starting at byte `i` to `out`, returning how
-/// many bytes long it is.
-fn push_char(out: &mut String, s: &str, i: usize) -> usize {
-    let character = s[i..]
-        .chars()
-        .next()
-        .expect("the scan stops at the end of the text");
-    out.push(character);
-    character.len_utf8()
-}
-
-/// Replace every invented-predicate token in `s` with `replacement`.
-fn replace_pred_ids(s: &str, replacement: &str) -> String {
-    let mut result = String::with_capacity(s.len());
+/// Copy `s`, handing each invented-predicate token to `on_token` to write
+/// what it likes in the token's place.
+fn map_pred_tokens(s: &str, mut on_token: impl FnMut(&str, &mut String)) -> String {
+    let mut out = String::with_capacity(s.len());
     let bytes = s.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
         match invented_pred_token_end(bytes, i) {
             Some(end) => {
-                result.push_str(replacement);
+                on_token(&s[i..end], &mut out);
                 i = end;
             }
-            None => i += push_char(&mut result, s, i),
-        }
-    }
-    result
-}
-
-/// Find all invented-predicate tokens in `s`, in order of appearance.
-fn find_pred_tokens(s: &str) -> Vec<String> {
-    let mut tokens = Vec::new();
-    let bytes = s.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        match invented_pred_token_end(bytes, i) {
-            Some(end) => {
-                tokens.push(s[i..end].to_string());
-                i = end;
+            None => {
+                let character = s[i..]
+                    .chars()
+                    .next()
+                    .expect("the scan stops at the end of the text");
+                out.push(character);
+                i += character.len_utf8();
             }
-            None => i += 1,
         }
     }
-    tokens
+    out
 }
 
 #[cfg(test)]

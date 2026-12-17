@@ -86,69 +86,25 @@ fn list_string(
     Ok(())
 }
 
-///Create a string for a compound structure
-fn comp_string(
+/// Write the `count` terms after `addr` between `open` and `close`,
+/// separated by commas.
+fn sequence_string(
     heap: &impl Heap,
     addr: &mut usize,
     buf: &mut String,
     symbols: &SymbolDB,
+    (open, close): (char, char),
+    count: usize,
 ) -> Result<(), std::fmt::Error> {
-    let len = heap[*addr].1;
-    *addr += 1;
-    term_string_rec(heap, addr, buf, symbols)?;
-    write!(buf, "(")?;
-    for _ in 1..len {
+    buf.push(open);
+    for index in 0..count {
+        if index > 0 {
+            buf.push(',');
+        }
         *addr += 1;
         term_string_rec(heap, addr, buf, symbols)?;
-        write!(buf, ",")?;
     }
-
-    buf.pop();
-    write!(buf, ")")?;
-    Ok(())
-}
-
-///Create a string for a tuple
-fn tuple_string(
-    heap: &impl Heap,
-    addr: &mut usize,
-    buf: &mut String,
-    symbols: &SymbolDB,
-) -> Result<(), std::fmt::Error> {
-    let len = heap[*addr].1;
-    write!(buf, "(")?;
-    for _ in 0..len {
-        *addr += 1;
-        term_string_rec(heap, addr, buf, symbols)?;
-        write!(buf, ",")?;
-    }
-
-    buf.pop();
-    write!(buf, ")")?;
-    Ok(())
-}
-
-///Create a string for a set
-fn set_string(
-    heap: &impl Heap,
-    addr: &mut usize,
-    buf: &mut String,
-    symbols: &SymbolDB,
-) -> Result<(), std::fmt::Error> {
-    let len = heap[*addr].1;
-    if len == 0 {
-        buf.write_str("{}")?;
-        return Ok(());
-    }
-
-    buf.write_str("{")?;
-    for _ in 0..len {
-        *addr += 1;
-        term_string_rec(heap, addr, buf, symbols)?;
-        buf.write_str(",")?;
-    }
-    buf.pop();
-    buf.write_str("}")?;
+    buf.push(close);
     Ok(())
 }
 
@@ -161,7 +117,13 @@ fn term_string_rec(
 ) -> Result<(), std::fmt::Error> {
     match heap[*addr].0 {
         Con => buf.write_str(&const_string(heap[*addr].1, symbols)),
-        Comp => comp_string(heap, addr, buf, symbols),
+        Comp => {
+            // The functor, then the arguments.
+            let arity = heap[*addr].1 - 1;
+            *addr += 1;
+            term_string_rec(heap, addr, buf, symbols)?;
+            sequence_string(heap, addr, buf, symbols, ('(', ')'), arity)
+        }
         Lis => list_string(heap, addr, buf, symbols),
         ELis => write!(buf, "[]"),
         Arg => match heap
@@ -182,8 +144,8 @@ fn term_string_rec(
         Flt => {
             write!(buf, "{}", flt_value(heap[*addr].1))
         }
-        Tup => tuple_string(heap, addr, buf, symbols),
-        Set => set_string(heap, addr, buf, symbols),
+        Tup => sequence_string(heap, addr, buf, symbols, ('(', ')'), heap[*addr].1),
+        Set => sequence_string(heap, addr, buf, symbols, ('{', '}'), heap[*addr].1),
         Stri => write!(buf, "\"{}\"", symbols.get_string(heap[*addr].1)),
         AVar => write!(buf, "_"),
     }
