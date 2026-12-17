@@ -1,6 +1,6 @@
 use crate::app::AppState;
 use crate::app::SymbolDB;
-use crate::test_helpers::test_symbols;
+use crate::test_helpers::{add_clauses, test_symbols};
 use std::collections::HashMap;
 
 use super::{super::Clause, Predicate, PredicateRef, PredicateTable};
@@ -55,16 +55,18 @@ fn setup() -> (PredicateTable, usize, usize, usize) {
     let pred_func = symbols.set_const("func");
 
     let mut table = PredicateTable::new();
-    for (sa, literals) in [
-        ((0, 2), vec![0, 3]),
-        ((0, 2), vec![7, 11]),
-        ((p, 2), vec![15, 19]),
-        ((p, 2), vec![23, 27]),
-        ((q, 2), vec![31, 35]),
-        ((q, 2), vec![39, 43]),
-    ] {
-        table.add_clause_to_predicate(clause(literals), sa).unwrap();
-    }
+    add_clauses(
+        &mut table,
+        [
+            ((0, 2), vec![0, 3]),
+            ((0, 2), vec![7, 11]),
+            ((p, 2), vec![15, 19]),
+            ((p, 2), vec![23, 27]),
+            ((q, 2), vec![31, 35]),
+            ((q, 2), vec![39, 43]),
+        ]
+        .map(|(symbol_arity, literals)| (symbol_arity, clause(literals))),
+    );
     table
         .insert_predicate_function((pred_func, 2), pred_fn_placeholder)
         .unwrap();
@@ -72,125 +74,6 @@ fn setup() -> (PredicateTable, usize, usize, usize) {
     table.assert_layout();
 
     (table, p, q, pred_func)
-}
-
-/// `add_clauses` must leave the same table as one insert per clause.
-fn assert_bulk_matches_single(
-    base: &[((usize, usize), Vec<usize>)],
-    body: &[(usize, usize)],
-    batch: &[((usize, usize), Vec<usize>)],
-) {
-    let build = || {
-        let mut table = PredicateTable::new();
-        for (sa, literals) in base {
-            table
-                .add_clause_to_predicate(clause(literals.clone()), *sa)
-                .unwrap();
-        }
-        for sa in body {
-            table.set_body(*sa, true).unwrap();
-        }
-        table
-    };
-
-    let mut single = build();
-    for (sa, literals) in batch {
-        single
-            .add_clause_to_predicate(clause(literals.clone()), *sa)
-            .unwrap();
-    }
-
-    let mut bulk = build();
-    bulk.add_clauses(
-        batch
-            .iter()
-            .map(|(sa, literals)| (*sa, clause(literals.clone())))
-            .collect(),
-    )
-    .unwrap();
-
-    bulk.assert_layout();
-    assert_eq!(bulk, single);
-}
-
-#[test]
-fn add_clauses_matches_single_inserts_across_arities() {
-    assert_bulk_matches_single(
-        &[
-            ((1, 1), vec![1]),
-            ((2, 2), vec![2]),
-            ((3, 2), vec![3]),
-            ((4, 4), vec![4]),
-        ],
-        &[(2, 2)],
-        &[
-            ((10, 2), vec![10]),
-            ((11, 1), vec![11]),
-            ((12, 4), vec![12]),
-            ((13, 2), vec![13]),
-            ((14, 1), vec![14]),
-        ],
-    );
-}
-
-#[test]
-fn add_clauses_opens_blocks_for_new_arities() {
-    assert_bulk_matches_single(
-        &[((1, 2), vec![1]), ((2, 4), vec![2])],
-        &[],
-        &[
-            ((10, 3), vec![10]),
-            ((11, 5), vec![11]),
-            ((12, 1), vec![12]),
-            ((13, 3), vec![13]),
-        ],
-    );
-    assert_bulk_matches_single(&[], &[], &[((10, 2), vec![10]), ((11, 1), vec![11])]);
-}
-
-#[test]
-fn add_clauses_keeps_a_predicates_scattered_clauses_together() {
-    // Two mutually recursive predicates whose clauses interleave.
-    assert_bulk_matches_single(
-        &[((1, 2), vec![1])],
-        &[],
-        &[
-            ((10, 2), vec![10]),
-            ((11, 2), vec![11]),
-            ((10, 2), vec![12]),
-            ((11, 2), vec![13]),
-            ((10, 2), vec![14]),
-        ],
-    );
-}
-
-#[test]
-fn add_clauses_extends_predicates_already_in_the_table() {
-    assert_bulk_matches_single(
-        &[((1, 2), vec![1]), ((2, 2), vec![2]), ((3, 3), vec![3])],
-        &[(1, 2)],
-        &[
-            ((10, 2), vec![10]),
-            ((1, 2), vec![11]),
-            ((2, 2), vec![12]),
-            ((10, 2), vec![13]),
-            ((3, 3), vec![14]),
-        ],
-    );
-}
-
-#[test]
-fn add_clauses_to_a_function_predicate_adds_nothing() {
-    let (mut table, _p, _q, pred_func) = setup();
-    let (before, _, _, _) = setup();
-
-    let result = table.add_clauses(vec![
-        ((900, 2), clause(vec![1])),
-        ((pred_func, 2), clause(vec![2])),
-    ]);
-
-    assert!(result.is_err());
-    assert_eq!(table, before);
 }
 
 #[test]

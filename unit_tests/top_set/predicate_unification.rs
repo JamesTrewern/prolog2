@@ -12,7 +12,7 @@ use crate::{
     program::{Clause, PredicateTable},
     resolution::build,
     sld::Proof,
-    test_helpers::{clause_index, parse_clause},
+    test_helpers::{add_clauses, clause_index, parse_clause},
     top_set::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };
@@ -59,12 +59,12 @@ fn get_const_ids<const N: usize>(symbols: &SymbolDB, names: [&'static str; N]) -
 /// A predicate table holding `rules`.
 fn table_of(prog: &ProgramHeap, rules: &[&Clause]) -> PredicateTable {
     let mut table = PredicateTable::new();
-    for rule in rules {
-        let symbol_arity = prog.symbol_arity(rule.head());
-        table
-            .add_clause_to_predicate((*rule).clone(), symbol_arity)
-            .unwrap();
-    }
+    add_clauses(
+        &mut table,
+        rules
+            .iter()
+            .map(|rule| (prog.symbol_arity(rule.head()), (*rule).clone())),
+    );
     table
 }
 

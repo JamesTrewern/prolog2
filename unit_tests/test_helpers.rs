@@ -110,6 +110,18 @@ pub(crate) fn test_symbols() -> &'static SymbolDB {
     SYMBOLS.get_or_init(SymbolDB::new)
 }
 
+/// Add each clause to `table` under its symbol and arity, in order.
+pub(crate) fn add_clauses(
+    table: &mut PredicateTable,
+    clauses: impl IntoIterator<Item = ((usize, usize), Clause)>,
+) {
+    for (symbol_arity, clause) in clauses {
+        table
+            .add_clause_to_predicate(clause, symbol_arity)
+            .expect("the predicate is not a function");
+    }
+}
+
 /// Where the table's copy of `clause` sits in its clause arena: what a
 /// `MetaSub` records as its `clause_idx`.
 pub(crate) fn clause_index(table: &PredicateTable, clause: &Clause) -> usize {

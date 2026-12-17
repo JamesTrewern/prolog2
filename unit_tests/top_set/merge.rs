@@ -293,11 +293,12 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
     let symbols = ["p", "q", "r"].map(|name| symbol_db.set_const(name));
     let prog: &'static ProgramHeap = Box::leak(Box::new(prog));
     let mut table = PredicateTable::new();
-    for rule in &rules {
-        table
-            .add_clause_to_predicate(rule.clone(), prog.symbol_arity(rule.head()))
-            .unwrap();
-    }
+    crate::test_helpers::add_clauses(
+        &mut table,
+        rules
+            .iter()
+            .map(|rule| (prog.symbol_arity(rule.head()), rule.clone())),
+    );
 
     let merged = |rule: &Clause| {
         let clause_idx = crate::test_helpers::clause_index(&table, rule);
