@@ -560,7 +560,37 @@ fn return_from_jump_before_subwalk() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
+    let q = symbols.set_const("q");
+    let r = symbols.set_const("r");
     let a = symbols.set_const("a");
-    let heap = QueryHeap::new(&prog);
+    let b = symbols.set_const("b");
+    let mut heap = QueryHeap::new(&prog);
     let sub = Substitution::default();
+
+    //p(X,q(a)), X -> r(b)
+    heap.cells = vec![
+        (Comp, 3),
+        (Con, p),
+        (Var, 0),
+        (Comp, 2),
+        (Con, q),
+        (Con, a),
+        (Comp, 2),
+        (Con, r),
+        (Con, b),
+    ];
+    heap.var_regs.push(Addr(6).into());
+    let mut walk = TermWalk::new(0);
+    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Con, p)));
+    //jump to r(b) and walk all of it
+    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Con, r)));
+    assert_eq!(walk.next_cell(&heap), Some((Con, b)));
+    //back from the jump, at the second argument
+    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    let mut sub_walk = walk.sub_walk(&heap);
+    let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
+    assert_eq!(cells, [(3, (Comp, 2)), (4, (Con, q)), (5, (Con, a))]);
+    assert!(walk.next_cell(&heap).is_none());
 }

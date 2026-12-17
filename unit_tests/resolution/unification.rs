@@ -91,15 +91,63 @@ fn equal_comp_ref_jump() {
 
 #[test]
 fn equal_comp_arg_jump() {
-    // let a = symbols.set_const("a");
-    // let p = symbols.set_const("p");
-    // let mut heap = QueryHeap::new(&prog);
+    let prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let b = symbols.set_const("b");
+    let p = symbols.set_const("p");
+    let mut heap = QueryHeap::new(&prog);
 
-    //Simple arg jump
+    //Simple arg jump: p(A,A) vs p(a,a). The second A is read through its
+    //binding to the first a.
+    heap.cells = vec![
+        (Comp, 3),
+        (Con, p),
+        (Arg, 0),
+        (Arg, 0),
+        // 4: p(a,a)
+        (Comp, 3),
+        (Con, p),
+        (Con, a),
+        (Con, a),
+    ];
+    let sub = unify(&mut heap, 0, 4, 15).unwrap();
+    assert_eq!(sub.get_arg(0), Some(Addr(6)));
+    assert!(sub.bound_vars.is_empty());
 
-    //Arg to ref jump
+    //The jump lands on a different constant: p(A,A) vs p(a,b)
+    heap.cells[7] = (Con, b);
+    assert!(unify(&mut heap, 0, 4, 15).is_none());
 
-    //Arg to ref chain jump
+    //Arg to ref jump: p(A,A) vs p(X,a), X -> a
+    heap.cells = vec![
+        (Comp, 3),
+        (Con, p),
+        (Arg, 0),
+        (Arg, 0),
+        // 4: p(X,a)
+        (Comp, 3),
+        (Con, p),
+        (Var, 0),
+        (Con, a),
+        // 8
+        (Con, a),
+        (Con, b),
+    ];
+    heap.var_regs = vec![Addr(8).into()];
+    let sub = unify(&mut heap, 0, 4, 15).unwrap();
+    assert_eq!(sub.get_arg(0), Some(Addr(8)));
+    assert!(sub.bound_vars.is_empty());
+
+    //Arg to ref chain jump: X -> Y -> a
+    heap.var_regs = vec![VarId(1).into(), Addr(8).into()];
+    let sub = unify(&mut heap, 0, 4, 15).unwrap();
+    assert_eq!(sub.get_arg(0), Some(Addr(8)));
+    assert!(sub.bound_vars.is_empty());
+
+    //The chain ends on a different constant: X -> Y -> b
+    heap.var_regs = vec![VarId(1).into(), Addr(9).into()];
+    assert!(unify(&mut heap, 0, 4, 15).is_none());
 }
 
 #[test]
@@ -1614,12 +1662,9 @@ fn bind_ref_tail_to_empty_list() {
     //An open tail must not paper over a short rhs: [a,b|X] vs [a].
     //`b` has no counterpart, so this has to fail.
     //
-    //KNOWN FAILURE: the catch-all arm of `unify` compares only the cell
-    //*values* (`heap[addr1].1 == heap[addr2].1`) and ignores the tags.
-    //`LIS` is `(Lis, 0)` and `EMPTY_LIS` is `(ELis, 0)`, so a cons cell and
-    //`[]` compare equal. The two walks then desync — only the `Lis` side
-    //asks for two more cells — and the loop exits early via `?`, reporting
-    //success. The same hole makes `[a]` unify with `[a,b]`.
+    //Regression: `LIS` is `(Lis, 0)` and `EMPTY_LIS` is `(ELis, 0)`, so
+    //comparing only the cell values once took a cons cell and `[]` as
+    //equal, and `[a]` unified with `[a,b]`.
     heap.cells = vec![
         // 0: [a,b|X]
         LIS,
@@ -1999,10 +2044,7 @@ fn bind_arg_tail_to_empty_list() {
     assert!(sub.bound_vars.is_empty());
 
     //An open arg tail must not paper over a short rhs: [a,b|A] vs [a].
-    //See the matching note in `bind_ref_tail_to_empty_list` — `Lis` and
-    //`ELis` both carry value 0, so the catch-all arm treats a cons cell and
-    //`[]` as equal and the walks desync.
-    //KNOWN FAILURE.
+    //Regression: see the matching note in `bind_ref_tail_to_empty_list`.
     heap.cells = vec![
         // 0: [a,b|A]
         LIS,
@@ -2260,26 +2302,6 @@ fn bind_arg_tail_to_mested_list() {
     assert!(sub.bound_vars.is_empty());
 }
 
-#[test]
-fn bind_variable_tail() {
-    // let a = symbols.set_const("a");
-    // let b = symbols.set_const("b");
-    // let c = symbols.set_const("c");
-    // let mut heap = QueryHeap::new(&prog);
-
-    //Arg Tail to Empty List
-
-    //Arg Tail to constant
-
-    //Arg Tail to other list
-
-    //Ref Tail to Empty List
-
-    //Ref Tail to constant
-
-    //Ref Tail to other list
-}
-
 //-----------------------------------------------------------
 //----- Ref & Args (variable chaining) ----------------------
 //-----------------------------------------------------------
@@ -2501,16 +2523,62 @@ fn ref_to_con_tup_through_arg() {
 
 #[test]
 fn bind_arg_to_con_comp() {
-    // let a = symbols.set_const("a");
-    // let p = symbols.set_const("p");
-    // let mut heap = QueryHeap::new(&prog);
+    let prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
+    let mut heap = QueryHeap::new(&prog);
+
+    heap.cells = vec![
+        //0: f(A)
+        (Comp, 2),
+        (Con, f),
+        (Arg, 0),
+        //3: f(p(a))
+        (Comp, 2),
+        (Con, f),
+        (Comp, 2),
+        (Con, p),
+        (Con, a),
+    ];
+    let binding = unify(&mut heap, 0, 3, 15).unwrap();
+    assert_eq!(binding.get_arg(0), Some(Addr(5)));
+    assert!(binding.bound_vars.is_empty());
+    // Switch lhs rhs
+    let binding = unify(&mut heap, 3, 0, 15).unwrap();
+    assert_eq!(binding.get_arg(0), Some(Addr(5)));
+    assert!(binding.bound_vars.is_empty());
 }
 
 #[test]
 fn bind_arg_to_con_tup() {
-    // let a = symbols.set_const("a");
-    // let p = symbols.set_const("p");
-    // let mut heap = QueryHeap::new(&prog);
+    let prog = ProgramHeap::new();
+    let symbols = &SymbolDB::new();
+    let a = symbols.set_const("a");
+    let f = symbols.set_const("f");
+    let p = symbols.set_const("p");
+    let mut heap = QueryHeap::new(&prog);
+
+    heap.cells = vec![
+        //0: f(A)
+        (Comp, 2),
+        (Con, f),
+        (Arg, 0),
+        //3: f((p,a))
+        (Comp, 2),
+        (Con, f),
+        (Tup, 2),
+        (Con, p),
+        (Con, a),
+    ];
+    let binding = unify(&mut heap, 0, 3, 15).unwrap();
+    assert_eq!(binding.get_arg(0), Some(Addr(5)));
+    assert!(binding.bound_vars.is_empty());
+    // Switch lhs rhs
+    let binding = unify(&mut heap, 3, 0, 15).unwrap();
+    assert_eq!(binding.get_arg(0), Some(Addr(5)));
+    assert!(binding.bound_vars.is_empty());
 }
 
 //-----------------------------------------------------------
@@ -3610,17 +3678,10 @@ fn mismatched_arity_must_not_unify() {
 
 /// Head `p(a)` vs goal `(p,a)`: a compound is not a tuple.
 ///
-/// `unify` has a dedicated arm for `(Comp|Tup, Comp|Tup)` that correctly
-/// demands the whole cell match, so `(Comp, 2)` vs `(Tup, 2)` fails the
-/// guard. But a failed guard just falls through to the later
-/// `_ if heap[addr1].1 == heap[addr2].1 => continue` arm, which compares
-/// only the cell *value*. Both cells carry 2, so the mismatch is accepted;
-/// both tags then increment the walks by the same amount, so the contents
-/// line up and the whole thing reports success.
-///
-/// KNOWN FAILURE. Same root cause as the `Lis`/`ELis` conflation in
-/// `bind_ref_tail_to_empty_list` — comparing whole cells in that arm
-/// would fix both.
+/// Regression: `(Comp, 2)` and `(Tup, 2)` carry the same value, and the
+/// contents line up cell for cell, so comparing values without tags once
+/// unified them. Same root cause as the `Lis`/`ELis` case in
+/// `bind_ref_tail_to_empty_list`.
 #[test]
 fn comp_and_tup_must_not_unify() {
     let prog = ProgramHeap::new();
@@ -3644,11 +3705,9 @@ fn comp_and_tup_must_not_unify() {
 
 /// Head `p(0)` vs goal `p([])`: the integer zero is not the empty list.
 ///
-/// `(Int, 0)` and `(ELis, 0)` both carry the value 0, so the same
-/// value-only catch-all arm accepts them. Neither tag increments the
-/// walks, so the two sides stay in step and unification succeeds.
-///
-/// KNOWN FAILURE, same root cause as `comp_and_tup_must_not_unify`.
+/// Regression: `(Int, 0)` and `(ELis, 0)` both carry the value 0, so
+/// comparing values without tags once unified them. Same root cause as
+/// `comp_and_tup_must_not_unify`.
 #[test]
 fn int_zero_and_empty_list_must_not_unify() {
     let prog = ProgramHeap::new();
@@ -3671,25 +3730,14 @@ fn int_zero_and_empty_list_must_not_unify() {
 
 /// A failed `unify` must leave the heap exactly as it found it.
 ///
-/// Callers rely on this. `env.rs` does
-/// `let Some(sub) = unify(heap, head, self.goal) else { continue };` and
-/// moves straight on to the next clause, and `\=/2` in `defaults.rs` does
-/// `unify(...,31).is_none()` and discards the result. Neither unwinds
-/// anything, so any binding made before the mismatch has to be undone
-/// inside `unify`.
+/// Callers rely on this: `try_clause` in `step.rs` moves straight on to
+/// the next clause when `unify` gives `None`, without unwinding anything,
+/// so any binding made before the mismatch has to be undone inside
+/// `unify`.
 ///
-/// Only the two `bind_ref_to_complex` arms actually do this — they route
-/// failure through `undo_substitution`, which calls `heap.unbind`. Every
-/// other failure exit is a bare `return None`:
-///   - the final catch-all `_ => return None`,
-///   - `(Set, Set) => return None`,
-///   - both `bind_arg` arms.
-///
-/// Those leave the query variables bound to whatever they matched before
-/// the mismatch was found, which will corrupt the next clause attempt.
-///
-/// KNOWN FAILURE. Both cases below bind `X` successfully on the first
-/// argument and only then hit a mismatch on the second.
+/// Regression: some failure exits once returned without unbinding. Both
+/// cases below bind `X` on the first argument and only then hit a mismatch
+/// on the second, one through a constant and one through a set.
 #[test]
 fn failed_unify_must_undo_bindings() {
     let prog = ProgramHeap::new();

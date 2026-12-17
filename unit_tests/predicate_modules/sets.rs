@@ -198,23 +198,6 @@ fn list_to_set_dedup() {
     assert!(succeeds("list_to_set([a, a, a], X), set_size(X, 1)."));
 }
 
-// ── temp debug ──
-#[test]
-fn diag_singleton_count() {
-    // Use debug mode to understand duplicates
-    let results = all_bindings("subset(X, {x}).", "X");
-    eprintln!("singleton results ({}):", results.len());
-    for r in &results {
-        eprintln!("  {r}");
-    }
-    // // Also check subset_by_size directly
-    // let r2 = all_bindings("subset_by_size(X, {x}, 1).", "X");
-    // eprintln!("subset_by_size(X,{{x}},1) results: {:?}", r2);
-    // let r0 = all_bindings("subset_by_size(X, {x}, 0).", "X");
-    // eprintln!("subset_by_size(X,{{x}},0) results: {:?}", r0);
-    // assert_eq!(results.len(), 2, "should have exactly 2 subsets of {{x}}");
-}
-
 // ── subset/3 (built-in, check mode) ──
 
 #[test]
