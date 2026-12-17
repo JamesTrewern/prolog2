@@ -323,7 +323,7 @@ impl<'a> Iterator for QuerySession<'a> {
                     self.state.predicate_table,
                     self.state.symbols,
                 );
-                crate::normalise_hypothesis(&clause_strings).join("\n") + "\n"
+                hypothesis_text(&clause_strings)
             } else {
                 String::new()
             };
@@ -335,6 +335,48 @@ impl<'a> Iterator for QuerySession<'a> {
             None
         }
     }
+}
+
+/// A learned hypothesis as text, a clause to a line.
+///
+/// A predicate invented by the proof is still an unbound variable and would
+/// print as `Ref_<id>`, so each is named `pred_1`, `pred_2`, ... in the order
+/// they first appear. Only a variable in functor position, directly before
+/// a `(`, is a predicate.
+fn hypothesis_text(clauses: &[String]) -> String {
+    let is_name = |c: char| c.is_alphanumeric() || c == '_';
+    let mut invented: Vec<&str> = Vec::new();
+    let mut text = String::new();
+    for clause in clauses {
+        let mut rest = clause.as_str();
+        while let Some(first) = rest.chars().next() {
+            // Either a whole name or a single other character.
+            let end = match is_name(first) {
+                true => rest.find(|c| !is_name(c)).unwrap_or(rest.len()),
+                false => first.len_utf8(),
+            };
+            let (word, after) = rest.split_at(end);
+            let variable_predicate = after.starts_with('(')
+                && word
+                    .strip_prefix(UNNAMED_VAR_PREFIX)
+                    .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+            if variable_predicate {
+                let number = invented
+                    .iter()
+                    .position(|seen| *seen == word)
+                    .unwrap_or_else(|| {
+                        invented.push(word);
+                        invented.len() - 1
+                    });
+                text.push_str(&format!("{INVENTED_PREFIX}{}", number + 1));
+            } else {
+                text.push_str(word);
+            }
+            rest = after;
+        }
+        text.push('\n');
+    }
+    text
 }
 
 #[cfg(test)]

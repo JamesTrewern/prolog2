@@ -1,4 +1,4 @@
-use super::{key_continues, query_complete};
+use super::{hypothesis_text, key_continues, query_complete};
 use console::Key;
 use std::io::{Error, ErrorKind};
 
@@ -28,4 +28,33 @@ fn keys_ask_for_another_solution_or_stop() {
 fn with_no_key_to_read_the_proof_stops() {
     let not_a_terminal = Error::new(ErrorKind::NotConnected, "not a terminal");
     assert_eq!(key_continues(Err(not_a_terminal)), Some(false));
+}
+
+#[test]
+fn invented_predicates_are_numbered_as_they_first_appear() {
+    let clauses = [
+        "p(A,B):-Ref_9(A,C),Ref_4(C,B).".to_string(),
+        "Ref_4(A,B):-q(A,B).".to_string(),
+        "Ref_9(A,B):-Ref_4(A,B).".to_string(),
+    ];
+    assert_eq!(
+        hypothesis_text(&clauses),
+        "p(A,B):-pred_1(A,C),pred_2(C,B).\npred_2(A,B):-q(A,B).\npred_1(A,B):-pred_2(A,B).\n"
+    );
+}
+
+/// `Ref_1` and `Ref_10` are different variables, and one that is an
+/// argument is no predicate.
+#[test]
+fn only_a_variable_in_functor_position_is_named() {
+    let clauses = ["Ref_10(Ref_1,é):-Ref_1(xRef_2(a),Ref_x(a)).".to_string()];
+    assert_eq!(
+        hypothesis_text(&clauses),
+        "pred_1(Ref_1,é):-pred_2(xRef_2(a),Ref_x(a)).\n"
+    );
+}
+
+#[test]
+fn no_clauses_is_no_text() {
+    assert_eq!(hypothesis_text(&[]), "");
 }

@@ -4,23 +4,35 @@ use prolog2::{
     ResolutionConfig,
 };
 
-pub(crate) fn contains_clause(solution: &Solution, clause: &str) -> bool {
-    solution
-        .hypothesis
-        .lines()
-        .any(|h_clause| h_clause == clause)
-}
-
+/// Whether a sequential solution's hypothesis is `expected_h`.
+///
+/// The clauses may come in any order, and the invented predicates may be
+/// numbered differently: they are numbered as they first appear, which
+/// follows the order the proof happened to learn the clauses in. So each
+/// way of taking the solution's invented names for the expected ones is
+/// tried.
 pub(crate) fn matching_hypothesis(solution: &Solution, expected_h: &[&str]) -> bool {
-    if solution.hypothesis.chars().filter(|c| *c == '\n').count() != expected_h.len() {
+    let clauses: Vec<&str> = solution.hypothesis.lines().collect();
+    let (names, expected_names) = (
+        invented_names(clauses.iter().copied()),
+        invented_names(expected_h.iter().copied()),
+    );
+    if clauses.len() != expected_h.len() || names.len() != expected_names.len() {
         return false;
     }
-    for clause in expected_h {
-        if !contains_clause(solution, clause) {
-            return false;
-        }
-    }
-    true
+    orders(&expected_names).into_iter().any(|expected_names| {
+        let as_expected = |name: &str| match names.iter().position(|n| *n == name) {
+            Some(i) => expected_names[i].to_string(),
+            None => name.to_string(),
+        };
+        let renamed: Vec<String> = clauses
+            .iter()
+            .map(|clause| renamed(clause, as_expected))
+            .collect();
+        expected_h
+            .iter()
+            .all(|expected| renamed.iter().any(|clause| clause == expected))
+    })
 }
 
 pub(crate) fn hypothesis_exists(solutions: &[Solution], expected_h: &[&str]) {

@@ -6,7 +6,11 @@ use crate::heap::{flt_value, int_value, Heap, Tag::*};
 use std::{borrow::Cow, fmt::Write};
 
 /// Start of an invented symbol's name; its number follows.
-const INVENTED_PREFIX: &str = "pred_";
+pub(crate) const INVENTED_PREFIX: &str = "pred_";
+
+/// Start of the name a query variable prints under when it has none of its
+/// own; its id follows.
+pub(crate) const UNNAMED_VAR_PREFIX: &str = "Ref_";
 
 /// The name of constant `id`, written out if it is an invented symbol.
 pub fn const_string(id: usize, symbols: &SymbolDB) -> Cow<'_, str> {
@@ -33,7 +37,7 @@ pub trait TermPrint: Heap {
     fn var_string(&self, var_id: usize, symbols: &SymbolDB) -> String {
         match symbols.var_symbol(var_id, self.get_id()) {
             Some(symbol) => symbol.to_string(),
-            None => format!("Ref_{var_id}"),
+            None => format!("{UNNAMED_VAR_PREFIX}{var_id}"),
         }
     }
 }

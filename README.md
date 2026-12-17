@@ -303,28 +303,28 @@ Then we can execute the binary with an argument for the path of the config file
 ```
 $ prolog2 examples/ancestor/config.json
 TRUE
-ancestor(A,B):-dad(A,B).
-ancestor(A,B):-mum(A,B).
 ancestor(A,B):-dad(A,C),ancestor(C,B).
+ancestor(A,B):-dad(A,B).
 ancestor(A,B):-mum(A,C),ancestor(C,B).
+ancestor(A,B):-mum(A,B).
 
 TRUE
-pred_1(A,B):-dad(A,B).
-pred_1(A,B):-mum(A,B).
-ancestor(A,B):-pred_1(A,B).
 ancestor(A,B):-pred_1(A,C),ancestor(C,B).
+pred_1(A,B):-dad(A,B).
+ancestor(A,B):-pred_1(A,B).
+pred_1(A,B):-mum(A,B).
 
 TRUE
+ancestor(A,B):-pred_1(A,C),ancestor(C,B).
+pred_1(A,B):-ancestor(A,B).
 ancestor(A,B):-dad(A,B).
 ancestor(A,B):-mum(A,B).
-pred_1(A,B):-ancestor(A,B).
-ancestor(A,B):-pred_1(A,C),ancestor(C,B).
 
 TRUE
-pred_1(A,B):-dad(A,B).
-pred_1(A,B):-mum(A,B).
 ancestor(A,B):-pred_1(A,B).
 pred_1(A,B):-ancestor(A,C),pred_1(C,B).
+pred_1(A,B):-dad(A,B).
+pred_1(A,B):-mum(A,B).
 
 FALSE
 ```
