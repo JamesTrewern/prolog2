@@ -144,24 +144,6 @@ impl<T: BitTable> DirGraph<T> {
         order.sort_by_key(|&node| reach.line(node).count());
         order
     }
-
-    #[cfg(test)]
-    fn print_table(&self) {
-        println!("{:-<1$}", "", self.size * 2 + 1);
-        for from in 0..self.size {
-            let row: String = (0..self.size)
-                .map(|to| {
-                    if self.edges.get_cell(from, to) {
-                        "1|"
-                    } else {
-                        "0|"
-                    }
-                })
-                .collect();
-            println!("|{row}");
-        }
-        println!("{:-<1$}", "", self.size * 2 + 1);
-    }
 }
 
 /// Nodes bound together by cycles, or one node on none.

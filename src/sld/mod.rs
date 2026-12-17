@@ -3,8 +3,6 @@
 //! `Proof` drives a depth first search with backtracking over a stack of
 //! goals, each resolved one `resolution` step at a time.
 
-#[allow(dead_code)]
-#[allow(unused)]
 mod env;
 mod proof;
 

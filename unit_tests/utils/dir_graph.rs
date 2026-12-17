@@ -1,6 +1,26 @@
 use super::{DirGraph16, DirGraph4, DirGraph8};
 use crate::utils::BitTable;
 
+/// Debug printers, for use while writing a test.
+impl<T: BitTable> super::DirGraph<T> {
+    fn print_table(&self) {
+        println!("{:-<1$}", "", self.size * 2 + 1);
+        for from in 0..self.size {
+            let row: String = (0..self.size)
+                .map(|to| {
+                    if self.edges.get_cell(from, to) {
+                        "1|"
+                    } else {
+                        "0|"
+                    }
+                })
+                .collect();
+            println!("|{row}");
+        }
+        println!("{:-<1$}", "", self.size * 2 + 1);
+    }
+}
+
 #[test]
 fn cycle_groups_graph16() {
     let mut g = DirGraph16::new(4);

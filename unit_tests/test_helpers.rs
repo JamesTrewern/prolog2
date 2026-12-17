@@ -2,13 +2,14 @@
 
 use crate::{
     app::{App, Solution, SymbolDB},
-    heap::{Heap, QueryHeap},
+    heap::{Heap, QueryHeap, Tag::*},
     parser::{
         build_clause, extract_meta_rule_vars, extract_var_names_from_set, tokenise, TokenStream,
         TreeClause,
     },
     predicate_modules::PredicateModule,
     program::{Clause, PredicateTable},
+    term_utils::{const_string, TermPrint},
     ResolutionConfig,
 };
 
@@ -194,3 +195,52 @@ pub(crate) fn parse_term_vars<const N: usize>(
     assert_eq!(goals.len(), 1, "{term:?} is not one term");
     (goals[0], var_ids)
 }
+
+/// Debug printers for a heap, for use while writing a test.
+// Nothing calls them once the test is written.
+#[allow(dead_code)]
+pub(crate) trait HeapDebug: TermPrint {
+    ///Debug function for printing formatted string of current heap state
+    fn _print_heap(&self, symbols: &SymbolDB) {
+        self._print_heap_from(0, symbols);
+    }
+
+    ///Debug function for printing formatted string of current heap state
+    fn _print_heap_from(&self, from: usize, symbols: &SymbolDB) {
+        let w = 6;
+        for i in from..self.heap_len() {
+            let (tag, value) = self[i];
+            match tag {
+                Con => {
+                    println!("[{i:3}]|{tag:w$}|{:w$}|", const_string(value, symbols))
+                }
+                Lis => println!("[{i:3}]|{tag:w$}|{value:w$}|"),
+                ELis => println!("[{i:3}]|{tag:w$}|{:w$}|", "[]"),
+                Var | Arg => {
+                    println!(
+                        "[{i:3}]|{tag:w$?}|{value:w$}|:({})",
+                        self.term_string(i, symbols)
+                    )
+                }
+                Int => {
+                    let value = value as isize;
+                    println!("[{i:3}]|{tag:w$?}|{value:w$}|")
+                }
+                Flt => {
+                    let value = fsize::fsize::from_bits(value as _);
+                    println!("[{i:3}]|{tag:w$?}|{value:w$}|")
+                }
+                Tup => println!("[{i:3}]| Tup |{value:w$}| {}", self.term_string(i, symbols)),
+                Set => println!("[{i:3}]| Set |{value:w$}| {}", self.term_string(i, symbols)),
+                Stri => println!(
+                    "[{i:3}]|Stri |{value:w$}| \"{}\"",
+                    symbols.get_string(value)
+                ),
+                _ => println!("[{i:3}]|{tag:w$?}|{value:w$}|"),
+            };
+            println!("{:-<w$}--------{:-<w$}", "", "");
+        }
+    }
+}
+
+impl<H: Heap> HeapDebug for H {}

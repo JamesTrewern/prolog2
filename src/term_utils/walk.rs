@@ -167,16 +167,6 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
         self.handle_cell_increment(cell);
         Some((addr, cell))
     }
-
-    fn print_jump_stack(&self) {
-        println!("|---------|");
-        println!("|Addr|N2Go|");
-        println!("|---------|");
-        for (addr, n2go) in self.iter() {
-            println!("|{addr:4}|{n2go:4}|");
-            println!("|---------|");
-        }
-    }
 }
 
 impl TermWalk {
@@ -259,7 +249,5 @@ impl DualWalk {
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
-#[allow(unused)]
 #[path = "../../unit_tests/term_utils/walk.rs"]
 mod tests;

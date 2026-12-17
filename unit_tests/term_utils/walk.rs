@@ -1,9 +1,7 @@
 use crate::app::SymbolDB;
-use core::panic;
-use std::{assert_eq, vec};
 
 use crate::bindings::{Substitution, VarReg};
-use crate::heap::{Heap, ProgramHeap, QueryHeap, EMPTY_LIS};
+use crate::heap::{ProgramHeap, QueryHeap, EMPTY_LIS};
 
 use super::*;
 
@@ -224,6 +222,21 @@ fn next_cell_with_addr() {
     assert_eq!(walk.next_cell_with_addr(&heap), Some((2, (Con, a))));
     assert_eq!(walk.next_cell_with_addr(&heap), None);
 }
+
+/// Debug printers, for use while writing a test.
+trait WalkDebug: Walk {
+    fn print_jump_stack(&self) {
+        println!("|---------|");
+        println!("|Addr|N2Go|");
+        println!("|---------|");
+        for (addr, n2go) in self.iter() {
+            println!("|{addr:4}|{n2go:4}|");
+            println!("|---------|");
+        }
+    }
+}
+
+impl<W: Walk> WalkDebug for W {}
 
 fn accumulate_cells(
     heap: &QueryHeap,

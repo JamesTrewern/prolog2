@@ -16,7 +16,6 @@ use std::ops::{BitAnd, BitOr, Not, Shl};
 
 /// A set of indices below [`Self::CAPACITY`].
 // The whole interface: not every operation has a caller yet.
-#[allow(dead_code)]
 pub(crate) trait BitFlag: Copy + PartialEq {
     /// The integer the set is made of.
     type Word: Word;
@@ -352,7 +351,6 @@ impl<W: Word, const N: usize> BitFlag for [W; N] {
 /// `(row, column)`. In an array of `SIDE` words of `SIDE` bits, each word is
 /// a row. `u16` is the exception: one word, as four rows of four bits.
 // The whole interface: not every operation has a caller yet.
-#[allow(dead_code)]
 pub(crate) trait BitTable: BitFlag {
     /// The cells of one row, as the set of their columns.
     type Line: BitFlag;

@@ -84,27 +84,6 @@ impl<'a> Env<'a> {
         }
     }
 
-    // ── accessors for strategy-specific fields ──────────────────────────
-
-    /// Whether the last successful clause try added a hypothesis clause.
-    pub(super) fn new_clause(&self) -> bool {
-        matches!(
-            &self.strategy,
-            Strategy::Clause {
-                new_clause: true,
-                ..
-            }
-        )
-    }
-
-    /// The predicate variable invented by the last successful clause try, if any.
-    pub(super) fn invent_pred(&self) -> Option<usize> {
-        match &self.strategy {
-            Strategy::Clause { invent_pred, .. } => *invent_pred,
-            _ => None,
-        }
-    }
-
     // ── choice gathering ────────────────────────────────────────────────
 
     /// Call the goal and hold what it resolves against. `protect` is

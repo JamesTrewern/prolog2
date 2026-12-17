@@ -1,3 +1,18 @@
+/// Debug printers, for use while writing a test.
+impl super::QueryHeap<'_> {
+    pub fn _print_var_regs(&self) {
+        println!("Var Regs");
+        println!("------------");
+        for (i, var_reg) in self.var_regs.iter().enumerate() {
+            match var_reg.get_bind() {
+                Some(bind) => println!("{i:3}: {bind:?}"),
+                None => println!("{i:3}: UNBOUND"),
+            }
+        }
+        println!("------------");
+    }
+}
+
 mod branch_tests {
     use super::super::super::{Heap, QueryHeap, Tag::*};
     use crate::bindings::VarBind::{Addr, VarId};

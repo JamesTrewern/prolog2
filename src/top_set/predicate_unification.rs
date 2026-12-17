@@ -1035,31 +1035,6 @@ impl PredDefTable {
         self.pred_defs.push(&pred_def.meta_subs);
     }
 
-    /// Debug aid: print each definition as its meta clause ids and the terms
-    /// substituted into them.
-    ///
-    /// A `PredDef` holds substitutions rather than clauses, and rebuilding the
-    /// clauses would need a mutable heap and the predicate table holding the
-    /// templates -- more than a print wants -- so this shows the substitution
-    /// itself.
-    pub(super) fn _print_defs(&self, heap: &impl Heap, symbols: &SymbolDB) {
-        for (i, pred_def) in (0..self.len()).map(|i| (i, self.get(i))) {
-            println!("====== Definition {i} ======");
-            for msub in pred_def.iter() {
-                let bindings: Vec<String> = msub
-                    .bindings()
-                    .map(|binding| match binding.get_bind() {
-                        Some(Addr(addr)) => heap.term_string(addr, symbols),
-                        Some(VarId(var_id)) => format!("Var_{var_id}"),
-                        None => "UNBOUND".to_string(),
-                    })
-                    .collect();
-                println!("meta clause {}: {}", msub.clause_idx(), bindings.join(", "));
-            }
-            println!("===========================");
-        }
-    }
-
     /// Extract and insert a test hypothesis's definitions.
     #[cfg(test)]
     pub(super) fn extract_pred_defs_from_h(

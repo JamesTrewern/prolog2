@@ -37,48 +37,6 @@ pub trait TermPrint: Heap {
             None => format!("Ref_{var_id}"),
         }
     }
-
-    ///Debug function for printing formatted string of current heap state
-    fn _print_heap(&self, symbols: &SymbolDB) {
-        self._print_heap_from(0, symbols);
-    }
-
-    ///Debug function for printing formatted string of current heap state
-    fn _print_heap_from(&self, from: usize, symbols: &SymbolDB) {
-        let w = 6;
-        for i in from..self.heap_len() {
-            let (tag, value) = self[i];
-            match tag {
-                Con => {
-                    println!("[{i:3}]|{tag:w$}|{:w$}|", const_string(value, symbols))
-                }
-                Lis => println!("[{i:3}]|{tag:w$}|{value:w$}|"),
-                ELis => println!("[{i:3}]|{tag:w$}|{:w$}|", "[]"),
-                Var | Arg => {
-                    println!(
-                        "[{i:3}]|{tag:w$?}|{value:w$}|:({})",
-                        self.term_string(i, symbols)
-                    )
-                }
-                Int => {
-                    let value: isize = unsafe { mem::transmute_copy(&value) };
-                    println!("[{i:3}]|{tag:w$?}|{value:w$}|")
-                }
-                Flt => {
-                    let value: fsize = unsafe { mem::transmute_copy(&value) };
-                    println!("[{i:3}]|{tag:w$?}|{value:w$}|")
-                }
-                Tup => println!("[{i:3}]| Tup |{value:w$}| {}", self.term_string(i, symbols)),
-                Set => println!("[{i:3}]| Set |{value:w$}| {}", self.term_string(i, symbols)),
-                Stri => println!(
-                    "[{i:3}]|Stri |{value:w$}| \"{}\"",
-                    symbols.get_string(value)
-                ),
-                _ => println!("[{i:3}]|{tag:w$?}|{value:w$}|"),
-            };
-            println!("{:-<w$}--------{:-<w$}", "", "");
-        }
-    }
 }
 
 impl<H: Heap> TermPrint for H {}
