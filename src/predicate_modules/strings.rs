@@ -16,9 +16,10 @@ use crate::term_utils::*;
 use super::{utils::*, FnChoice, PredReturn, PredicateModule};
 use crate::bindings::VarBind::Addr;
 use crate::{
-    heap::{Cell, Heap, QueryHeap, Tag::*},
+    heap::{flt_cell, flt_value, int_value, Cell, Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,
 };
+use fsize::fsize;
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
@@ -27,8 +28,8 @@ use crate::{
 fn parse_and_push_number(heap: &mut QueryHeap, s: &str) -> Option<usize> {
     if let Ok(n) = s.parse::<isize>() {
         Some(push_int(heap, n))
-    } else if let Ok(f) = s.parse::<f64>() {
-        Some(heap.heap_push((Flt, f.to_bits() as usize)))
+    } else if let Ok(f) = s.parse::<fsize>() {
+        Some(push_float(heap, f))
     } else {
         None
     }
@@ -37,8 +38,8 @@ fn parse_and_push_number(heap: &mut QueryHeap, s: &str) -> Option<usize> {
 /// Format a numeric heap cell as a `String`, or `None` for non-numeric cells.
 fn number_to_string(heap: &QueryHeap, addr: usize) -> Option<String> {
     match resolve_to_cell(heap, addr) {
-        (Int, v) => Some((v as isize).to_string()),
-        (Flt, v) => Some(f64::from_bits(v as u64).to_string()),
+        (Int, v) => Some(int_value(v).to_string()),
+        (Flt, v) => Some(flt_value(v).to_string()),
         _ => None,
     }
 }
@@ -111,12 +112,12 @@ pub fn atom_number_pred(
         ((Con, id), (Int, v)) => {
             let text = const_string(id, symbols);
             text.parse::<isize>()
-                .map_or(PredReturn::False, |n| (n == v as isize).into())
+                .map_or(PredReturn::False, |n| (n == int_value(v)).into())
         }
         ((Con, id), (Flt, v)) => {
             let text = const_string(id, symbols);
-            text.parse::<f64>()
-                .map_or(PredReturn::False, |f| (f.to_bits() == v as u64).into())
+            text.parse::<fsize>()
+                .map_or(PredReturn::False, |f| (flt_cell(f).1 == v).into())
         }
         _ => PredReturn::False,
     }
@@ -157,12 +158,12 @@ pub fn number_string_pred(
         ((Int, v), (Stri, idx)) => {
             let text = symbols.get_string(idx);
             text.parse::<isize>()
-                .map_or(PredReturn::False, |n| (n == v as isize).into())
+                .map_or(PredReturn::False, |n| (n == int_value(v)).into())
         }
         ((Flt, v), (Stri, idx)) => {
             let text = symbols.get_string(idx);
-            text.parse::<f64>()
-                .map_or(PredReturn::False, |f| (f.to_bits() == v as u64).into())
+            text.parse::<fsize>()
+                .map_or(PredReturn::False, |f| (flt_cell(f).1 == v).into())
         }
         _ => PredReturn::False,
     }
@@ -670,7 +671,7 @@ impl Position {
     /// integer, so cannot be a position.
     fn read(heap: &QueryHeap, addr: usize) -> Option<Self> {
         match resolve_to_cell(heap, addr) {
-            (Int, value) => usize::try_from(value as isize).ok().map(Self::Known),
+            (Int, value) => usize::try_from(int_value(value)).ok().map(Self::Known),
             (Var, var_id) => Some(Self::Unbound(var_id)),
             (AVar, _) => Some(Self::Any),
             _ => None,

@@ -1,51 +1,6 @@
-use super::{HeapPoint, Tag::*};
+use super::{Cell, HeapPoint, Tag::*};
 use crate::bindings::VarBind::{self, *};
 use std::ops::{Index, IndexMut, Range, RangeFrom};
-
-/// Tag discriminant for heap cells.
-///
-/// Each cell on the heap is a `(Tag, usize)` pair. The tag determines how
-/// the `usize` value is interpreted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[repr(u8)]
-pub enum Tag {
-    /// Query variable (self-referencing = unbound).
-    Var,
-    /// Clause variable (index into substitution).
-    Arg,
-    /// Compound: value is the arity (following cells are functor + arguments).
-    Comp,
-    /// Tuple.
-    Tup,
-    /// Set.
-    Set,
-    /// List cons cell: value points to head, next cell is tail.
-    Lis,
-    /// Empty list.
-    ELis,
-    /// Constant: value is a symbol ID from the `SymbolDB`.
-    Con,
-    /// Integer: value is the raw bits of an `isize`.
-    Int,
-    /// Float: value is the raw bits of an `fsize`.
-    Flt,
-    /// String literal: value is an index into `SymbolDB` strings.
-    Stri,
-    /// Anonymous variable: terms starting with '_' which unify with any term but don't bind
-    AVar,
-}
-
-impl std::fmt::Display for Tag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{self:?}")
-    }
-}
-
-/// A single heap cell: a `(Tag, value)` pair.
-pub type Cell = (Tag, usize);
-
-pub const LIS: Cell = (Lis, 0);
-pub const EMPTY_LIS: Cell = (ELis, 0);
 
 /// Core trait for heap storage.
 ///

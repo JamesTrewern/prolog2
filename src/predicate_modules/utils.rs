@@ -30,9 +30,10 @@ use std::borrow::Cow;
 
 use crate::bindings::VarBind;
 use crate::{
-    heap::{Cell, Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
+    heap::{flt_cell, int_cell, int_value, Cell, Heap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     predicate_modules::PredReturn,
 };
+use fsize::fsize;
 
 /// Handle possible dereferencing of ref cells return the Cell value
 /// If addr is not a ref cell simply return `heap[addr]`
@@ -174,12 +175,12 @@ pub fn push_string(heap: &mut QueryHeap, text: &str, symbols: &SymbolDB) -> usiz
 
 /// Push an `Int` cell.
 pub fn push_int(heap: &mut QueryHeap, value: isize) -> usize {
-    heap.heap_push((Int, value as usize))
+    heap.heap_push(int_cell(value))
 }
 
 /// Push an `Flt` cell.
-pub fn push_float(heap: &mut QueryHeap, value: f64) -> usize {
-    heap.heap_push((Flt, unsafe { std::mem::transmute_copy(&value) }))
+pub fn push_float(heap: &mut QueryHeap, value: fsize) -> usize {
+    heap.heap_push(flt_cell(value))
 }
 
 // ---------------------------------------------------------------------------
@@ -211,7 +212,7 @@ pub fn unify_with_int(heap: &mut QueryHeap, arg: usize, value: isize) -> PredRet
             let addr = push_int(heap, value);
             PredReturn::bind_addr(heap, var_id, addr)
         }
-        (Int, held) => (held as isize == value).into(),
+        (Int, held) => (int_value(held) == value).into(),
         _ => PredReturn::False,
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::{
     app::{App, Solution, SymbolDB},
-    heap::{Heap, QueryHeap, Tag::*},
+    heap::{flt_value, int_value, Heap, QueryHeap, Tag::*},
     parser::{
         build_clause, extract_meta_rule_vars, extract_var_names_from_set, tokenise, TokenStream,
         TreeClause,
@@ -235,11 +235,11 @@ pub(crate) trait HeapDebug: TermPrint {
                     )
                 }
                 Int => {
-                    let value = value as isize;
+                    let value = int_value(value);
                     println!("[{i:3}]|{tag:w$?}|{value:w$}|")
                 }
                 Flt => {
-                    let value = fsize::fsize::from_bits(value as _);
+                    let value = flt_value(value);
                     println!("[{i:3}]|{tag:w$?}|{value:w$}|")
                 }
                 Tup => println!("[{i:3}]| Tup |{value:w$}| {}", self.term_string(i, symbols)),

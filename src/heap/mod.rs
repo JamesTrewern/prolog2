@@ -7,6 +7,7 @@
 //! store are in the [`SymbolDB`](crate::app::SymbolDB), which is passed alongside a
 //! heap wherever a term is read from text or printed.
 
+mod cell;
 mod heap_trait;
 mod program_heap;
 mod query_heap;
@@ -14,6 +15,7 @@ mod query_heap;
 // Public: what a predicate function needs to read its goal and build a result.
 // `HeapPoint` is here because it appears in the signatures of public
 // `QueryHeap` methods rather than because it is named directly.
-pub use heap_trait::{Cell, Heap, Tag, EMPTY_LIS, LIS};
+pub use cell::{flt_cell, flt_value, int_cell, int_value, Cell, Tag, EMPTY_LIS, LIS};
+pub use heap_trait::Heap;
 pub use program_heap::ProgramHeap;
 pub use query_heap::{HeapPoint, QueryHeap};

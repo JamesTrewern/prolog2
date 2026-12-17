@@ -1,10 +1,10 @@
 use crate::app::SymbolDB;
-use std::{collections::HashMap, mem};
+use std::collections::HashMap;
 
 use self::{Str::*, Term::*};
 use fsize::fsize;
 
-use crate::heap::{Heap, Tag, EMPTY_LIS, LIS};
+use crate::heap::{flt_cell, int_cell, Heap, Tag, EMPTY_LIS, LIS};
 #[derive(Debug, PartialEq, Clone, Eq, PartialOrd, Ord)]
 pub(crate) enum Str {
     Comp,
@@ -92,10 +92,10 @@ impl Term {
             }
             Variable(symbol) => encode_var(symbol, heap, var_values, query, symbols),
             Int(value) => {
-                heap.heap_push((Tag::Int, unsafe { mem::transmute_copy(&value) }));
+                heap.heap_push(int_cell(value));
             }
             Float(value) => {
-                heap.heap_push((Tag::Flt, unsafe { mem::transmute_copy(&value) }));
+                heap.heap_push(flt_cell(value));
             }
             Text(text) => {
                 let str_id = symbols.set_string(text.clone());

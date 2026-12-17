@@ -5,7 +5,7 @@ use super::{PredReturn, PredicateModule};
 use crate::bindings::VarBind::Addr;
 use crate::{
     heap::{
-        Cell, Heap, QueryHeap,
+        flt_cell, flt_value, int_cell, int_value, Cell, Heap, QueryHeap,
         Tag::{self, *},
     },
     hypothesis::ActiveHypothesis,
@@ -81,8 +81,8 @@ impl Number {
 
     fn to_cell(self) -> Cell {
         match self {
-            Number::Flt(value) => (Flt, f64::to_bits(value) as usize),
-            Number::Int(value) => (Int, isize::cast_unsigned(value)),
+            Number::Flt(value) => flt_cell(value),
+            Number::Int(value) => int_cell(value),
         }
     }
 
@@ -128,17 +128,11 @@ impl Number {
     }
 
     pub fn flt_from_value(value: usize) -> Self {
-        #[cfg(target_pointer_width = "32")]
-        let float_value = fsize::from_bits(value as u32);
-
-        #[cfg(target_pointer_width = "64")]
-        let float_value = fsize::from_bits(value as u64);
-
-        Number::Flt(float_value)
+        Number::Flt(flt_value(value))
     }
 
     pub fn int_from_value(value: usize) -> Self {
-        Number::Int(usize::cast_signed(value))
+        Number::Int(int_value(value))
     }
 }
 

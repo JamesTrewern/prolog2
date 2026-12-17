@@ -2,9 +2,8 @@
 
 use crate::app::SymbolDB;
 use crate::bindings::VarBind::*;
-use crate::heap::{Heap, Tag::*};
-use fsize::fsize;
-use std::{borrow::Cow, fmt::Write, mem};
+use crate::heap::{flt_value, int_value, Heap, Tag::*};
+use std::{borrow::Cow, fmt::Write};
 
 /// Start of an invented symbol's name; its number follows.
 const INVENTED_PREFIX: &str = "pred_";
@@ -178,12 +177,10 @@ fn term_string_rec(
             VarId(var_id) => buf.write_str(&heap.var_string(var_id, symbols)),
         },
         Int => {
-            let value: isize = unsafe { mem::transmute_copy(&heap[*addr].1) };
-            write!(buf, "{value}")
+            write!(buf, "{}", int_value(heap[*addr].1))
         }
         Flt => {
-            let value: fsize = unsafe { mem::transmute_copy(&heap[*addr].1) };
-            write!(buf, "{value}")
+            write!(buf, "{}", flt_value(heap[*addr].1))
         }
         Tup => tuple_string(heap, addr, buf, symbols),
         Set => set_string(heap, addr, buf, symbols),
