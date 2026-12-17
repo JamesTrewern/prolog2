@@ -7,7 +7,7 @@ use std::{process::ExitCode, sync::Arc};
 use console::Term;
 use rustyline::error::ReadlineError;
 
-use super::app::App;
+use super::builder::App;
 use crate::bindings::VarBind::*;
 use crate::{
     heap::{Heap, QueryHeap},
