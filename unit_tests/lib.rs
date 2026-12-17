@@ -1,5 +1,11 @@
 use super::*;
 
+/// A hypothesis as one string that ignores how its invented predicates and
+/// variables are numbered.
+fn hypothesis_canonical_key(clauses: &[String]) -> String {
+    normalise_hypothesis(clauses).join("|")
+}
+
 #[test]
 fn identical_structure_different_ids() {
     let h1 = vec![

@@ -3,7 +3,7 @@ use crate::app::SymbolDB;
 use crate::test_helpers::{add_clauses, test_symbols};
 use std::collections::HashMap;
 
-use super::{super::Clause, Predicate, PredicateRef, PredicateTable};
+use super::{super::Clause, Predicate, PredicateRef, PredicateTable, SymbolArity};
 use crate::{heap::QueryHeap, hypothesis::ActiveHypothesis, predicate_modules::PredReturn};
 
 // Equality for the tests only: a function's address is not guaranteed
@@ -26,6 +26,116 @@ impl PartialEq for PredicateRef<'_> {
             (PredicateRef::Clauses(a), PredicateRef::Clauses(b)) => a == b,
             _ => false,
         }
+    }
+}
+
+/// What only the tests need of a table.
+impl PredicateTable {
+    /// Remove a predicate and its clauses.
+    pub fn remove_predicate(&mut self, symbol_arity: SymbolArity) {
+        let Ok(predicate_idx) = self.find_predicate(symbol_arity) else {
+            return;
+        };
+        let removed = self.predicates.remove(predicate_idx).predicate;
+        if let Predicate::Clauses(range) = removed {
+            self.clauses.drain(range.clone());
+            self.shift_down(range.start, range.len(), symbol_arity.1);
+        }
+    }
+
+    /// Account for the `count` clauses of an `arity` predicate that used to
+    /// sit at `at`.
+    ///
+    /// The owner's entry is expected to be gone from `predicates` already, so
+    /// every remaining range starting at or after `at` is strictly after the
+    /// hole and moves down.
+    fn shift_down(&mut self, at: usize, count: usize, arity: usize) {
+        for entry in &mut self.predicates {
+            if let Predicate::Clauses(range) = &mut entry.predicate {
+                if range.start >= at {
+                    range.start -= count;
+                    range.end -= count;
+                }
+            }
+        }
+        for block in &mut self.blocks {
+            if block.arity == arity {
+                block.range.end -= count;
+                if at < block.body_end {
+                    block.body_end -= count;
+                }
+            } else if block.range.start >= at {
+                block.range.start -= count;
+                block.range.end -= count;
+                block.body_end -= count;
+            }
+        }
+        self.blocks.retain(|block| !block.range.is_empty());
+    }
+
+    /// Panics unless the arena layout invariants hold.
+    ///
+    /// Blocks tile the arena in ascending arity without gaps or overlap, each
+    /// block's body run is within it, and every predicate's range lies inside
+    /// the block for its own arity. Called from the tests, and cheap enough
+    /// to call from a `debug_assert` if a future change makes the
+    /// bookkeeping harder to trust.
+    pub(crate) fn assert_layout(&self) {
+        let mut expected_start = 0;
+        let mut last_arity = None;
+        for block in &self.blocks {
+            assert_eq!(
+                block.range.start, expected_start,
+                "blocks must tile the arena without gaps: {:?}",
+                self.blocks
+            );
+            assert!(
+                block.range.start <= block.body_end && block.body_end <= block.range.end,
+                "body run must lie inside its block: {block:?}"
+            );
+            assert!(
+                !block.range.is_empty(),
+                "an empty block should have been dropped: {block:?}"
+            );
+            if let Some(last) = last_arity {
+                assert!(last < block.arity, "blocks must ascend by arity");
+            }
+            last_arity = Some(block.arity);
+            expected_start = block.range.end;
+        }
+        assert_eq!(
+            expected_start,
+            self.clauses.len(),
+            "blocks must cover the whole arena"
+        );
+
+        let mut covered = vec![false; self.clauses.len()];
+        for entry in &self.predicates {
+            let Predicate::Clauses(range) = &entry.predicate else {
+                continue;
+            };
+            assert!(!range.is_empty(), "a clause predicate must own a clause");
+            assert!(
+                range.end <= self.clauses.len(),
+                "range {range:?} out of bounds"
+            );
+            let block = &self.blocks[self
+                .find_block(entry.symbol_arity.1)
+                .expect("every clause predicate has a block")];
+            assert!(
+                range.start >= block.range.start && range.end <= block.range.end,
+                "{:?}'s range {range:?} escapes its arity block {block:?}",
+                entry.symbol_arity
+            );
+            for slot in &mut covered[range.clone()] {
+                assert!(!*slot, "ranges overlap at {range:?}");
+                *slot = true;
+            }
+        }
+        assert!(
+            covered.iter().all(|c| *c),
+            "every clause in the arena must belong to some predicate"
+        );
     }
 }
 

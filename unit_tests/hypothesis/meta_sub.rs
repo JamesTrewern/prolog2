@@ -1,3 +1,9 @@
+impl super::PackedMetaSubGroups {
+    pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = super::MetaSubGroup<'_>> {
+        (0..self.len()).map(|index| self.get(index))
+    }
+}
+
 mod packed_tests {
     use super::super::{MetaSub, MetaSubTrait, PackedMetaSubGroups};
     use crate::bindings::VarReg;

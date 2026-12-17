@@ -1,8 +1,40 @@
-use super::{DirGraph16, DirGraph4, DirGraph8};
-use crate::utils::BitTable;
+use super::DirGraph;
+use crate::utils::{BitFlag, BitTable};
 
-/// Debug printers, for use while writing a test.
-impl<T: BitTable> super::DirGraph<T> {
+/// Up to 4 nodes.
+type DirGraph4 = DirGraph<u16>;
+/// Up to 8 nodes.
+type DirGraph8 = DirGraph<[u8; 8]>;
+/// Up to 16 nodes.
+type DirGraph16 = DirGraph<[u16; 16]>;
+
+/// What only the tests need of a graph, and a debug printer.
+impl<T: BitTable> DirGraph<T> {
+    /// A graph of the edges in each row, a node a row.
+    fn from_edges<const N: usize>(edge_rows: [T::Line; N]) -> Self {
+        let mut graph = Self::new(N);
+        for (from, row) in edge_rows.into_iter().enumerate() {
+            graph.edges.add_line(from, row);
+        }
+        graph
+    }
+
+    /// One set of nodes per group bound together by cycles, with the edges
+    /// between the groups. `None` if no node is on a cycle.
+    fn cyclic_groups(&self) -> Option<(Self, Self)> {
+        let groups = self.groups()?;
+        let (mut members, mut edges) = (Self::new(groups.len()), Self::new(groups.len()));
+        for (from, group) in groups.iter().enumerate() {
+            members.edges.add_line(from, group.members);
+            for (to, other) in groups.iter().enumerate() {
+                if from != to && group.reach.get(other.representative) {
+                    edges.add_edge(from, to);
+                }
+            }
+        }
+        Some((members, edges))
+    }
+
     fn print_table(&self) {
         println!("{:-<1$}", "", self.size * 2 + 1);
         for from in 0..self.size {
