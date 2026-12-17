@@ -186,7 +186,7 @@ mod constraint_tests {
         VarBind::{Addr, VarId},
         VarReg,
     };
-    use crate::heap::{test_prog, Heap, QueryHeap, Tag::*};
+    use crate::heap::{Heap, QueryHeap, Tag::*};
     use crate::test_helpers::test_symbols;
     use crate::utils::BitFlag;
 
@@ -198,7 +198,7 @@ mod constraint_tests {
 
     /// A heap with `n` unbound variable registers and nothing else.
     fn heap_with_vars(n: usize) -> QueryHeap<'static> {
-        let mut heap = QueryHeap::new(test_prog());
+        let mut heap = QueryHeap::new(&[]);
         for _ in 0..n {
             heap.new_var(VarReg::UNBOUND);
         }

@@ -1,4 +1,3 @@
-use crate::heap::test_prog;
 use crate::test_helpers::test_symbols;
 use std::collections::HashMap;
 
@@ -11,15 +10,14 @@ use crate::term_utils::*;
 
 #[test]
 fn clone_term() {
-    let prog = test_prog();
     let symbols = test_symbols();
     let a = symbols.set_const("a");
     let f = symbols.set_const("f");
     let p = symbols.set_const("p");
 
     //Test simple
-    let mut heap = QueryHeap::new(prog);
-    let mut other = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
+    let mut other = QueryHeap::new(&[]);
     other.cells = vec![(Comp, 3), (Con, f), (Con, a), (Arg, 0)];
     heap.clone_term_from_other(&other, 0, &mut HashMap::new());
     assert_eq!(&heap.cells, &[(Comp, 3), (Con, f), (Con, a), (Arg, 0),]);
@@ -118,7 +116,7 @@ fn clone_term() {
 }
 
 mod clone_term_tests {
-    use crate::heap::{test_prog, Heap, QueryHeap, Tag::*};
+    use crate::heap::{Heap, QueryHeap, Tag::*};
     use crate::term_utils::*;
     use crate::test_helpers::test_symbols;
     use std::collections::HashMap;
@@ -131,9 +129,8 @@ mod clone_term_tests {
     /// `f(A,B)` and two positions that had to agree no longer did.
     #[test]
     fn repeated_variables_stay_shared() {
-        let prog = test_prog();
         let symbols = test_symbols();
-        let mut heap = QueryHeap::new(prog);
+        let mut heap = QueryHeap::new(&[]);
         let f = symbols.set_const("f");
 
         // Deliberately make the variable's id differ from the term's
@@ -169,9 +166,8 @@ mod clone_term_tests {
     /// is how the literals of one clause stay connected.
     #[test]
     fn a_shared_ref_map_links_separate_terms() {
-        let prog = test_prog();
         let symbols = test_symbols();
-        let mut heap = QueryHeap::new(prog);
+        let mut heap = QueryHeap::new(&[]);
         let p = symbols.set_const("p");
         let q = symbols.set_const("q");
 

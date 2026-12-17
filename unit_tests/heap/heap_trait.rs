@@ -1,5 +1,3 @@
-use crate::heap::test_prog;
-
 use crate::bindings::{
     VarBind::{Addr, VarId},
     VarReg,
@@ -8,8 +6,7 @@ use crate::heap::{query_heap::QueryHeap, Heap};
 
 #[test]
 fn var_deref() {
-    let prog = test_prog();
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
     heap.var_regs.extend_from_slice(&[
         VarId(1).into(),
         VarId(2).into(),

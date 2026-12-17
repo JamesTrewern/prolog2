@@ -4,11 +4,7 @@ use crate::test_helpers::test_symbols;
 use std::collections::HashMap;
 
 use super::{super::Clause, Predicate, PredicateRef, PredicateTable};
-use crate::{
-    heap::{test_prog, ProgramHeap, QueryHeap},
-    hypothesis::ActiveHypothesis,
-    predicate_modules::PredReturn,
-};
+use crate::{heap::QueryHeap, hypothesis::ActiveHypothesis, predicate_modules::PredReturn};
 
 fn pred_fn_placeholder(
     _heap: &mut QueryHeap,
@@ -30,7 +26,6 @@ fn clause(literals: Vec<usize>) -> Clause {
 /// predicates have arity 2, so they share one arity block -- which is
 /// what makes the body-packing rotation observable.
 fn setup() -> (PredicateTable, usize, usize, usize) {
-    let _prog = test_prog();
     let symbols = test_symbols();
     let p = symbols.set_const("p");
     let q = symbols.set_const("q");
@@ -191,7 +186,6 @@ fn index_of_finds_each_arena_clause_and_nothing_else() {
 
 #[test]
 fn find_predicate() {
-    let _prog = test_prog();
     let symbols = test_symbols();
     let (pred_table, p, _q, _pred_func) = setup();
 
@@ -269,7 +263,6 @@ fn insert_predicate_function() {
 
 #[test]
 fn add_clause_to_predicate() {
-    let _prog = test_prog();
     let symbols = test_symbols();
     let (mut pred_table, p, _q, pred_func) = setup();
     let r = symbols.set_const("r");
@@ -440,7 +433,6 @@ fn get_body_clauses() {
 /// return a single slice.
 #[test]
 fn body_runs_stay_contiguous_across_arities() {
-    let _prog = test_prog();
     let symbols = test_symbols();
     let [a, b] = ["arity_mix_a", "arity_mix_b"].map(|s| symbols.set_const(s));
 
@@ -488,7 +480,6 @@ fn body_runs_stay_contiguous_across_arities() {
 /// before the body predicate.
 #[test]
 fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
-    let _prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let early = symbols.set_const("early");
     let body = symbols.set_const("body_pred");
@@ -525,7 +516,6 @@ fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
 
 #[test]
 fn meta_clause_index_survives_arena_shifts() {
-    let _prog = test_prog();
     let symbols = test_symbols();
     let mut table = PredicateTable::new();
     let z = symbols.set_const("meta_idx_z");

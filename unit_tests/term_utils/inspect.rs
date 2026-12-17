@@ -1,4 +1,3 @@
-use crate::heap::test_prog;
 use crate::test_helpers::test_symbols;
 
 use crate::bindings::{
@@ -10,13 +9,12 @@ use crate::term_utils::*;
 
 #[test]
 fn str_symbol_arity() {
-    let prog = test_prog();
     let symbols = test_symbols();
     let p = symbols.set_const("p");
     let f = symbols.set_const("f");
     let a = symbols.set_const("a");
 
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
 
     //p(a)
     heap.cells = vec![(Comp, 2), (Con, p), (Con, a)];

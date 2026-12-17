@@ -3,30 +3,24 @@ use crate::app::SymbolDB;
 use crate::heap::Tag::{Comp, Con};
 use smallvec::smallvec;
 
-/// A program of the calling test's own. Merging invents symbols, after
-/// which no constant may be interned, so these tests cannot use the
-/// program the rest of the test binary shares.
-fn test_prog() -> &'static ProgramHeap {
-    thread_local! {
-        static PROG: &'static ProgramHeap = Box::leak(Box::new(ProgramHeap::new()));
-    }
-    PROG.with(|prog| *prog)
-}
-
 /// [`merge_messages`] with nothing to say of the search's progress.
 fn merge(
     results: Vec<HypothesisMsg>,
-    heap: &ProgramHeap,
     symbols: &SymbolDB,
 ) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
     // No meta clauses, so no symmetries.
-    merge_messages(results, &PredicateTable::new(), symbols, heap, &"")
+    merge_messages(
+        results,
+        &PredicateTable::new(),
+        symbols,
+        &ProgramHeap::new(),
+        &"",
+    )
 }
 
-/// A fresh, 0-indexed thread-local heap to build a test's clauses and
-/// predicate definitions against.
+/// A fresh heap to build a test's clauses and predicate definitions against.
 fn thread_heap() -> QueryHeap<'static> {
-    QueryHeap::new(test_prog())
+    QueryHeap::new(&[])
 }
 
 /// Deconstruct a per-hypothesis heap into the `(cells, var_regs)` pair
@@ -48,7 +42,6 @@ fn merge_grounds_a_pred_defs_variable() {
     // The hypothesis is left empty: only the definition is under test.
     let (cells, _, pdt) = merge(
         vec![(SmallVec::new(), vec![pred_def], parts(heap))],
-        test_prog(),
         &SymbolDB::new(),
     );
 
@@ -82,11 +75,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
         (SmallVec::new(), vec![pred_def], parts(heap))
     };
 
-    let (cells, _, pdt) = merge(
-        vec![make_message(0), make_message(1)],
-        test_prog(),
-        &SymbolDB::new(),
-    );
+    let (cells, _, pdt) = merge(vec![make_message(0), make_message(1)], &SymbolDB::new());
 
     assert_eq!(
         pdt.len(),
@@ -135,7 +124,7 @@ fn merge_shifts_substitution_addresses_between_messages() {
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
 
-    let (cells, hypotheses, _) = merge(vec![message(sym_p), message(sym_q)], test_prog(), symbols);
+    let (cells, hypotheses, _) = merge(vec![message(sym_p), message(sym_q)], symbols);
 
     assert_eq!(cells, vec![(Con, sym_p), (Con, sym_q)]);
     assert_eq!(
@@ -170,7 +159,7 @@ fn merge_drops_duplicate_hypotheses_found_across_messages() {
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
 
-    let (cells, hypotheses, _) = merge(vec![message(), message()], test_prog(), symbols);
+    let (cells, hypotheses, _) = merge(vec![message(), message()], symbols);
 
     assert_eq!(
         hypotheses.len(),
@@ -198,7 +187,7 @@ fn merge_stores_a_term_named_by_several_messages_once() {
         (smallvec![meta_sub], Vec::new(), parts(heap))
     };
 
-    let (cells, hypotheses, _) = merge(vec![message(0), message(1)], test_prog(), symbols);
+    let (cells, hypotheses, _) = merge(vec![message(0), message(1)], symbols);
 
     assert_eq!(cells, vec![(Con, sym_p)]);
     assert_eq!(hypotheses.len(), 2);
@@ -236,7 +225,6 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
             (smallvec![first], Vec::new(), parts(compound)),
             (smallvec![second], Vec::new(), parts(constant)),
         ],
-        test_prog(),
         symbols,
     );
 
@@ -268,7 +256,6 @@ fn merge_panics_if_a_ref_cell_survives_grounding() {
 
     let _ = merge(
         vec![(smallvec![meta_sub], Vec::new(), parts(heap))],
-        test_prog(),
         symbols,
     );
 }
@@ -287,7 +274,6 @@ fn merge_panics_if_a_hypothesis_stays_unbound() {
 
     let _ = merge(
         vec![(smallvec![meta_sub], Vec::new(), parts(heap))],
-        test_prog(),
         &SymbolDB::new(),
     );
 }

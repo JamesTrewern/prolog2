@@ -1,4 +1,3 @@
-use crate::heap::test_prog;
 use crate::test_helpers::test_symbols;
 
 use crate::bindings::{
@@ -10,12 +9,11 @@ use crate::term_utils::*;
 
 #[test]
 fn dereference() {
-    let prog = test_prog();
     let symbols = test_symbols();
     let f = symbols.set_const("f");
     let a = symbols.set_const("a");
 
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
     heap.var_regs.extend_from_slice(&[
         VarId(1).into(),
         VarId(2).into(),

@@ -7,7 +7,7 @@ use crate::bindings::{
 use crate::test_helpers::test_symbols;
 use crate::{
     heap::{
-        test_prog, Heap, QueryHeap,
+        Heap, QueryHeap,
         Tag::{Arg, Comp, Con},
     },
     hypothesis::ActiveHypothesis,
@@ -22,7 +22,7 @@ fn template_head(heap: &mut QueryHeap) -> usize {
 
 #[test]
 fn a_head_bound_to_an_invented_predicate_variable_is_invented() {
-    let mut heap = QueryHeap::new(test_prog());
+    let mut heap = QueryHeap::new(&[]);
     let head = template_head(&mut heap);
     let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
@@ -38,7 +38,7 @@ fn a_head_bound_to_an_invented_predicate_variable_is_invented() {
 
 #[test]
 fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
-    let mut heap = QueryHeap::new(test_prog());
+    let mut heap = QueryHeap::new(&[]);
     let head = template_head(&mut heap);
     let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
@@ -58,7 +58,7 @@ fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
 
 #[test]
 fn a_head_bound_to_a_constant_is_not_invented() {
-    let mut heap = QueryHeap::new(test_prog());
+    let mut heap = QueryHeap::new(&[]);
     let head = template_head(&mut heap);
     let p = test_symbols().set_const("step_tests_p");
     let p_addr = heap.heap_push((Con, p));
@@ -72,7 +72,7 @@ fn a_head_bound_to_a_constant_is_not_invented() {
 
 #[test]
 fn a_constant_headed_template_is_not_invented() {
-    let mut heap = QueryHeap::new(test_prog());
+    let mut heap = QueryHeap::new(&[]);
     let p = test_symbols().set_const("step_tests_p");
     heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];

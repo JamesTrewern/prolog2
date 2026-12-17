@@ -1,4 +1,3 @@
-use crate::heap::test_prog;
 use crate::test_helpers::{parse_goals, parse_goals_vars, parse_term, test_symbols};
 
 use crate::bindings::VarBind;
@@ -6,7 +5,7 @@ use crate::heap::{Heap, QueryHeap};
 use crate::term_utils::*;
 
 fn heap() -> QueryHeap<'static> {
-    QueryHeap::new(test_prog())
+    QueryHeap::new(&[])
 }
 
 /// Build `term`, written as `f(X, a).`, and return where it starts.

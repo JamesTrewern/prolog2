@@ -1,35 +1,28 @@
 use super::*;
-use crate::heap::test_prog;
-use crate::heap::{Cell, Heap, ProgramHeap, QueryHeap};
+use crate::heap::{Cell, Heap, QueryHeap};
 use crate::test_helpers::test_symbols;
 
-fn con_cell(_prog: &ProgramHeap, name: &str) -> Cell {
+fn con_cell(name: &str) -> Cell {
     (Con, test_symbols().set_const(name))
 }
 
 /// `f(a)` laid out as the cells of a finished term.
-fn compound_cells(prog: &ProgramHeap) -> Vec<Cell> {
-    vec![(Comp, 2), con_cell(prog, "f"), con_cell(prog, "a")]
+fn compound_cells() -> Vec<Cell> {
+    vec![(Comp, 2), con_cell("f"), con_cell("a")]
 }
 
 #[test]
 fn a_list_can_be_built_from_cells() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
-    let list = build_list(
-        &mut heap,
-        &[con_cell(prog, "a"), con_cell(prog, "b")],
-        symbols,
-    );
+    let mut heap = QueryHeap::new(&[]);
+    let list = build_list(&mut heap, &[con_cell("a"), con_cell("b")], symbols);
     assert_eq!(heap.term_string(list, symbols), "[a,b]");
 }
 
 #[test]
 fn a_list_can_be_built_from_addresses() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
     let a = push_const(&mut heap, "a", symbols);
     let b = push_const(&mut heap, "b", symbols);
     let list = build_list(&mut heap, &[a, b], symbols);
@@ -40,35 +33,28 @@ fn a_list_can_be_built_from_addresses() {
 /// what allows an element that is itself several cells.
 #[test]
 fn a_list_can_be_built_from_prebuilt_terms() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
-    let term = compound_cells(prog);
+    let mut heap = QueryHeap::new(&[]);
+    let term = compound_cells();
     let list = build_list(&mut heap, &[term.as_slice(), term.as_slice()], symbols);
     assert_eq!(heap.term_string(list, symbols), "[f(a),f(a)]");
 }
 
 #[test]
 fn an_empty_list_is_the_empty_list() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
     let list = build_list(&mut heap, &[] as &[Cell], symbols);
     assert_eq!(heap.term_string(list, symbols), "[]");
 }
 
 #[test]
 fn a_compound_takes_its_functor_first() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
     let comp = build_compound(
         &mut heap,
-        &[
-            con_cell(prog, "f"),
-            con_cell(prog, "a"),
-            con_cell(prog, "b"),
-        ],
+        &[con_cell("f"), con_cell("a"), con_cell("b")],
         symbols,
     );
     assert_eq!(heap.term_string(comp, symbols), "f(a,b)");
@@ -76,14 +62,9 @@ fn a_compound_takes_its_functor_first() {
 
 #[test]
 fn a_tuple_holds_its_elements() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
-    let tuple = build_tuple(
-        &mut heap,
-        &[con_cell(prog, "a"), con_cell(prog, "b")],
-        symbols,
-    );
+    let mut heap = QueryHeap::new(&[]);
+    let tuple = build_tuple(&mut heap, &[con_cell("a"), con_cell("b")], symbols);
     assert_eq!(heap.term_string(tuple, symbols), "(a,b)");
 }
 
@@ -91,9 +72,8 @@ fn a_tuple_holds_its_elements() {
 /// same term, so only one survives.
 #[test]
 fn a_set_drops_duplicate_atoms() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
     let first_a = push_const(&mut heap, "a", symbols);
     let b = push_const(&mut heap, "b", symbols);
     let second_a = push_const(&mut heap, "a", symbols);
@@ -107,10 +87,9 @@ fn a_set_drops_duplicate_atoms() {
 /// must still report the surviving count.
 #[test]
 fn a_set_drops_duplicate_compound_terms() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
-    let term = compound_cells(prog);
+    let mut heap = QueryHeap::new(&[]);
+    let term = compound_cells();
 
     let set = build_set(
         &mut heap,
@@ -128,11 +107,10 @@ fn a_set_drops_duplicate_compound_terms() {
 /// to compare whole terms, not just their first cell.
 #[test]
 fn a_set_keeps_distinct_compound_terms() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
-    let f_a: Vec<Cell> = vec![(Comp, 2), con_cell(prog, "f"), con_cell(prog, "a")];
-    let g_b: Vec<Cell> = vec![(Comp, 2), con_cell(prog, "g"), con_cell(prog, "b")];
+    let mut heap = QueryHeap::new(&[]);
+    let f_a: Vec<Cell> = vec![(Comp, 2), con_cell("f"), con_cell("a")];
+    let g_b: Vec<Cell> = vec![(Comp, 2), con_cell("g"), con_cell("b")];
 
     let set = build_set(&mut heap, &[f_a.as_slice(), g_b.as_slice()], symbols);
     assert_eq!(heap.term_string(set, symbols), "{f(a),g(b)}");
@@ -140,16 +118,11 @@ fn a_set_keeps_distinct_compound_terms() {
 
 #[test]
 fn a_set_of_distinct_terms_keeps_all_of_them() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut heap = QueryHeap::new(prog);
+    let mut heap = QueryHeap::new(&[]);
     let set = build_set(
         &mut heap,
-        &[
-            con_cell(prog, "a"),
-            con_cell(prog, "b"),
-            con_cell(prog, "c"),
-        ],
+        &[con_cell("a"), con_cell("b"), con_cell("c")],
         symbols,
     );
     assert_eq!(heap.term_string(set, symbols), "{a,b,c}");

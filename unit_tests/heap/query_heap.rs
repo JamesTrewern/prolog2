@@ -1,5 +1,5 @@
 mod branch_tests {
-    use super::super::super::{test_prog, Heap, QueryHeap, Tag::*};
+    use super::super::super::{Heap, QueryHeap, Tag::*};
     use crate::bindings::VarBind::{Addr, VarId};
     use crate::test_helpers::test_symbols;
 
@@ -8,8 +8,8 @@ mod branch_tests {
     }
 
     /// A heap with one named, bound variable and one named, unbound one.
-    fn parent(prog: &crate::heap::ProgramHeap) -> QueryHeap<'_> {
-        let mut heap = QueryHeap::new(prog);
+    fn parent() -> QueryHeap<'static> {
+        let mut heap = QueryHeap::new(&[]);
         let a = test_symbols().set_const("a");
         let bound = heap.set_var(None); // var 0, cell 0
         let unbound = heap.set_var(None); // var 1, cell 1
@@ -22,8 +22,7 @@ mod branch_tests {
 
     #[test]
     fn set_var_reuses_a_given_variable() {
-        let prog = test_prog();
-        let mut heap = QueryHeap::new(prog);
+        let mut heap = QueryHeap::new(&[]);
         let fresh = heap.set_var(None);
         assert_eq!(heap.set_var(Some(fresh)), fresh);
 
@@ -33,8 +32,7 @@ mod branch_tests {
 
     #[test]
     fn inherit_carries_bindings() {
-        let prog = test_prog();
-        let heap = parent(prog);
+        let heap = parent();
         let branches = heap.branch_inherit(2);
 
         for branch in &branches {
@@ -49,8 +47,7 @@ mod branch_tests {
 
     #[test]
     fn inherit_carries_var_names() {
-        let prog = test_prog();
-        let heap = parent(prog);
+        let heap = parent();
         let branches = heap.branch_inherit(1);
 
         assert_eq!(name(&branches[0], 0).unwrap(), "X");
@@ -59,8 +56,7 @@ mod branch_tests {
 
     #[test]
     fn a_branchs_own_variables_are_named_locally() {
-        let prog = test_prog();
-        let heap = parent(prog);
+        let heap = parent();
         let mut branches = heap.branch_inherit(1);
         let branch = &mut branches[0];
 
@@ -75,8 +71,7 @@ mod branch_tests {
 
     #[test]
     fn a_ground_branch_inherits_neither_registers_nor_names() {
-        let prog = test_prog();
-        let heap = parent(prog);
+        let heap = parent();
         let mut branches = heap.branch_ground(1);
         let branch = &mut branches[0];
 
@@ -93,8 +88,7 @@ mod branch_tests {
 
     #[test]
     fn a_branch_binding_does_not_reach_the_parent() {
-        let prog = test_prog();
-        let heap = parent(prog);
+        let heap = parent();
         {
             let mut branches = heap.branch_inherit(2);
             let target = branches[0].heap_push((Con, 1));
@@ -112,8 +106,7 @@ mod branch_tests {
     #[test]
     #[should_panic(expected = "branches do not nest")]
     fn branches_do_not_nest() {
-        let prog = test_prog();
-        let heap = parent(prog);
+        let heap = parent();
         let branches = heap.branch_inherit(1);
         let _ = branches[0].branch_ground(1);
     }

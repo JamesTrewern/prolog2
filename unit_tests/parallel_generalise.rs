@@ -1,6 +1,5 @@
 use super::*;
 use crate::app::SymbolDB;
-use crate::heap::test_prog;
 use crate::heap::{Heap, Tag::Con};
 use crate::test_helpers::test_symbols;
 use smallvec::smallvec;
@@ -30,8 +29,7 @@ fn prog_with_meta_rule() -> (ProgramHeap, PredicateTable, usize) {
 
 #[test]
 fn clone_var_reg_reuses_ref_map_for_repeated_unbound_variable() {
-    let prog = test_prog();
-    let mut proof_heap = QueryHeap::new(prog);
+    let mut proof_heap = QueryHeap::new(&[]);
     let v = proof_heap.new_var(VarReg::UNBOUND);
     let mut dst = QueryHeap::detached();
     let mut ref_map = HashMap::new();
@@ -51,9 +49,8 @@ fn clone_var_reg_reuses_ref_map_for_repeated_unbound_variable() {
 
 #[test]
 fn clone_var_reg_clones_a_direct_address_binding() {
-    let prog = test_prog();
     let symbols = test_symbols();
-    let mut proof_heap = QueryHeap::new(prog);
+    let mut proof_heap = QueryHeap::new(&[]);
     let sym = symbols.set_const("q");
     let addr_q = proof_heap.heap_push((Con, sym));
 
@@ -73,12 +70,11 @@ fn clone_var_reg_clones_a_direct_address_binding() {
 
 #[test]
 fn clone_var_reg_inlines_a_variable_bound_since_the_meta_sub_was_recorded() {
-    let prog = test_prog();
     let symbols = test_symbols();
     // Simulates a MetaSub recorded while an arg register was still an
     // unbound variable, with the proof later binding that variable to an
     // address before extraction runs.
-    let mut proof_heap = QueryHeap::new(prog);
+    let mut proof_heap = QueryHeap::new(&[]);
     let sym = symbols.set_const("p");
     let addr_p = proof_heap.heap_push((Con, sym));
     let v = proof_heap.new_var(VarReg::UNBOUND);
@@ -98,8 +94,7 @@ fn clone_var_reg_inlines_a_variable_bound_since_the_meta_sub_was_recorded() {
 
 #[test]
 fn clone_meta_sub_preserves_clause_idx_and_translates_subs() {
-    let prog = test_prog();
-    let mut proof_heap = QueryHeap::new(prog);
+    let mut proof_heap = QueryHeap::new(&[]);
     let v1 = proof_heap.new_var(VarReg::UNBOUND);
     let v2 = proof_heap.new_var(VarReg::UNBOUND);
     let meta_sub = MetaSub {

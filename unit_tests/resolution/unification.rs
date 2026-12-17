@@ -3,7 +3,7 @@ use crate::bindings::{Substitution, VarBind::*, VarReg};
 use crate::term_utils::*;
 use crate::test_helpers::{parse_clause, parse_term};
 use crate::{
-    heap::{test_prog, Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
+    heap::{Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
     program::MAX_ARG,
     resolution::unification::unify,
 };
@@ -108,7 +108,7 @@ impl Case {
     /// variables and again with as many as a clause may have.
     fn run(self) -> Option<Bindings> {
         let symbols = SymbolDB::new();
-        let mut heap = QueryHeap::new(test_prog());
+        let mut heap = QueryHeap::new(&[]);
         let terms = |side| {
             self.sides
                 .iter()
