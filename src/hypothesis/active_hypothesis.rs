@@ -3,12 +3,11 @@
 use crate::app::SymbolDB;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use super::{Hypothesis, MetaSub, MetaSubTrait};
+use super::{check_constraints, Hypothesis, MetaSub, MetaSubTrait};
 use crate::bindings::{VarBind::*, VarReg};
 use crate::{
     heap::{Heap, QueryHeap},
     program::{BitFlag64, Clause, PredicateTable},
-    resolution::check_constraints,
     utils::BitFlag,
     HYPOTHESIS_DEFAULT_SIZE,
 };

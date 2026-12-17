@@ -7,14 +7,13 @@
 use super::{
     build::{build, re_build_bound_arg_terms},
     choices::Choices,
-    constraints::check_constraints,
     unification::{unify, unify_from},
 };
 use crate::term_utils::*;
 use crate::{
     bindings::{ArgRegs, Substitution, VarBind::VarId, VarReg},
     heap::{Heap, QueryHeap, Tag},
-    hypothesis::{Hypothesis, MetaSub},
+    hypothesis::{check_constraints, Hypothesis, MetaSub},
     predicate_modules::PredicateFunction,
     program::{BitFlag64, Clause, MetaData, PredicateRef, PredicateTable},
 };

@@ -1,8 +1,15 @@
 use smallvec::SmallVec;
 
-use crate::bindings::{ArgRegs, VarReg};
+use crate::bindings::{
+    ArgRegs,
+    VarBind::{self, *},
+    VarReg,
+};
 use crate::{
-    program::{Clause, PredicateTable},
+    heap::Heap,
+    program::{BitFlag64, Clause, PredicateTable},
+    term_utils::*,
+    utils::BitFlag,
     META_SUB_DEFAULT_SIZE,
 };
 
@@ -54,6 +61,37 @@ impl MetaSub {
             }
         }
     }
+}
+
+/// Whether the registers of `regs` flagged in `constrained` all hold
+/// different values. Each must be bound.
+pub(crate) fn check_constraints(heap: &impl Heap, regs: &[VarReg], constrained: BitFlag64) -> bool {
+    let derefs: SmallVec<[VarBind; 8]> = regs
+        .iter()
+        .enumerate()
+        .filter_map(|(index, reg)| {
+            if constrained.get(index) {
+                match reg.get_bind() {
+                    Some(VarId(var_id)) => Some(heap.var_deref(var_id)),
+                    Some(addr) => Some(addr),
+                    None => unreachable!("a constrained register is bound"),
+                }
+            } else {
+                None
+            }
+        })
+        .collect();
+
+    for i in 0..derefs.len() {
+        for j in (i + 1)..derefs.len() {
+            match (derefs[i], derefs[j]) {
+                (Addr(addr1), Addr(addr2)) if heap.term_equal(addr1, addr2) => return false,
+                (v1, v2) if v1 == v2 => return false,
+                _ => (),
+            }
+        }
+    }
+    true
 }
 
 /// A clause as the arena index of a meta clause and the bindings of its
