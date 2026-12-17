@@ -6,6 +6,29 @@ use std::collections::HashMap;
 use super::{super::Clause, Predicate, PredicateRef, PredicateTable};
 use crate::{heap::QueryHeap, hypothesis::ActiveHypothesis, predicate_modules::PredReturn};
 
+// Equality for the tests only: a function's address is not guaranteed
+// unique, which is good enough to tell one test placeholder from a clause
+// range and no basis for anything in `src`.
+impl PartialEq for Predicate {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Predicate::Function(a), Predicate::Function(b)) => *a as usize == *b as usize,
+            (Predicate::Clauses(a), Predicate::Clauses(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+impl PartialEq for PredicateRef<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (PredicateRef::Function(a), PredicateRef::Function(b)) => *a as usize == *b as usize,
+            (PredicateRef::Clauses(a), PredicateRef::Clauses(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
 fn pred_fn_placeholder(
     _heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,

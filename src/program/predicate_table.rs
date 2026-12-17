@@ -19,8 +19,7 @@ pub(crate) type SymbolArity = (usize, usize);
 /// A range is meaningless without the table that owns the arena, so this type
 /// is internal. Callers get [`PredicateRef`], which carries the resolved
 /// slice.
-#[allow(unpredictable_function_pointer_comparisons)]
-#[derive(PartialEq, Eq, Debug, Clone)]
+#[derive(Debug, Clone)]
 pub(crate) enum Predicate {
     /// A Rust predicate function.
     Function(PredicateFunction),
@@ -33,8 +32,7 @@ pub(crate) enum Predicate {
 /// [`Predicate`] stores a range into the arena, which is useful only to the
 /// table. This is the resolved form, so a caller reads
 /// `PredicateRef::Clauses(clauses)` and gets a slice it can iterate.
-#[allow(unpredictable_function_pointer_comparisons)]
-#[derive(PartialEq, Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub enum PredicateRef<'a> {
     /// A Rust predicate function.
     Function(PredicateFunction),
@@ -43,7 +41,8 @@ pub enum PredicateRef<'a> {
 }
 
 /// Internal entry in the predicate table.
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 pub struct PredicateEntry {
     symbol_arity: SymbolArity,
     predicate: Predicate,
@@ -87,7 +86,8 @@ struct ArityBlock {
 /// the body run at the front of its arity block. Keeping it derived rather
 /// than listed removes a class of bug -- the previous `body_list` held
 /// *positional* indices into `predicates`, which every insertion shifts.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
+#[cfg_attr(test, derive(PartialEq))]
 pub struct PredicateTable {
     predicates: Vec<PredicateEntry>,
     /// Every clause in the program, laid out as described on [`ArityBlock`].
