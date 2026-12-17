@@ -27,6 +27,7 @@ use crate::{
     app::{Examples, ParallelConfig},
     heap::ProgramHeap,
     parser::{build_clause, tokenise, TokenStream},
+    Error, Result,
 };
 
 /// A search for the sub hypotheses that prove the positive examples.
@@ -60,29 +61,35 @@ pub(crate) trait Generaliser {
 ///
 /// The examples are compiled onto `prog_heap`, as are the terms of the sub
 /// hypotheses found.
+///
+/// # Errors
+///
+/// [`Error::Setting`] if `max_clause` is more than [`MAX_PRED_DEFS`], and
+/// [`Error::Example`] as [`compile_examples`] gives it.
 pub(crate) fn learn<G: Generaliser>(
     examples: Examples,
     state: AppState,
     prog_heap: &mut ProgramHeap,
     parallel: ParallelConfig,
-) -> Option<Vec<String>> {
-    assert!(
-        state.config.max_clause <= MAX_PRED_DEFS,
-        "max_clause is {}, but top set construction supports at most {MAX_PRED_DEFS}: \
-         a sub hypothesis of that size could invent more predicates than the dependency \
-         graph used to order their definitions can hold",
-        state.config.max_clause,
-    );
+) -> Result<Option<Vec<String>>> {
+    // A larger sub hypothesis could invent more predicates than the
+    // dependency graph used to order their definitions can hold.
+    if state.config.max_clause > MAX_PRED_DEFS {
+        return Err(Error::Setting(format!(
+            "max_clause is {}, but top set construction supports at most {MAX_PRED_DEFS}",
+            state.config.max_clause,
+        )));
+    }
+    // Before anything is printed, so a bad example is all that is reported.
+    let pos_goals = compile_examples(&examples.pos, prog_heap, state.symbols)?;
+    let neg_goals = compile_examples(&examples.neg, prog_heap, state.symbols)?;
+
     println!("=== Top Set Construction ===");
     println!(
         "Positive examples: {}, Negative examples: {}",
         examples.pos.len(),
         examples.neg.len()
     );
-
-    // Compiled once onto program heap so all threads can use heap index to same data
-    let pos_goals = compile_examples(&examples.pos, prog_heap, state.symbols);
-    let neg_goals = compile_examples(&examples.neg, prog_heap, state.symbols);
 
     // The generaliser's threads run in the background while the calling
     // thread merges each hypothesis as it arrives. They are done with the
@@ -118,43 +125,47 @@ pub(crate) fn learn<G: Generaliser>(
 
     let ctx = SearchCtx::new(prog_heap, state, &hypotheses, &pdt, parallel);
 
-    specialise_and_reduce(&pos_goals, &neg_goals, ctx)
+    Ok(specialise_and_reduce(&pos_goals, &neg_goals, ctx))
 }
 
-/// Compile every example onto the program heap once, returning each one's
-/// goal address.
+/// Compile every example onto the program heap once, so every thread reads
+/// the same cells, returning each one's goal address.
+///
+/// # Errors
+///
+/// [`Error::Example`] if an example is not a literal, or has a variable in
+/// it: only a ground example can be shared, because a variable needs a
+/// register per proof.
 pub(super) fn compile_examples(
     examples: &[String],
     heap: &mut ProgramHeap,
     symbols: &SymbolDB,
-) -> Vec<usize> {
+) -> Result<Vec<usize>> {
     examples
         .iter()
         .map(|example| {
-            let literals = match TokenStream::new(
-                // An example is the literal alone; the parser wants its `.`.
-                tokenise(format!("{example}."))
-                    .unwrap_or_else(|e| panic!("Example '{example}': {e}")),
-            )
-            .parse_goals()
-            {
-                Ok(literals) => literals,
-                Err(e) => panic!("Example '{example}' incorrectly formatted: {e}"),
-            };
+            let invalid = |reason: String| Error::Example(format!("{example:?} {reason}"));
+            let not_a_literal = |e| invalid(format!("is not a literal: {e}"));
+
+            // An example is the literal alone; the parser wants its `.`.
+            let tokens = tokenise(format!("{example}.")).map_err(not_a_literal)?;
+            let literals = TokenStream::new(tokens)
+                .parse_goals()
+                .map_err(not_a_literal)?;
+            if literals.len() != 1 {
+                return Err(invalid(format!("is {} literals, not one", literals.len())));
+            }
 
             let mut vars = Vec::new();
-            for literal in &literals {
-                literal.extract_vars(&mut vars);
-            }
+            literals[0].extract_vars(&mut vars);
             if !vars.is_empty() {
-                todo!(
-                    "example '{example}' contains the variable(s) {vars:?}; only ground \
-                     examples can be compiled onto the shared program heap, because a \
-                     variable needs a register per proof"
-                );
+                return Err(invalid(format!(
+                    "has the variable(s) {}, but top set construction needs ground examples",
+                    vars.join(", ")
+                )));
             }
 
-            build_clause(literals, None, heap, false, symbols)[0]
+            Ok(build_clause(literals, None, heap, false, symbols)[0])
         })
         .collect()
 }

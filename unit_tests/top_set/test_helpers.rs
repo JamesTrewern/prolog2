@@ -84,7 +84,7 @@ pub(super) mod fixture {
         }
 
         let negatives: Vec<String> = negatives.iter().map(|goal| goal.to_string()).collect();
-        let neg_goals = compile_examples(&negatives, &mut prog_heap, symbols);
+        let neg_goals = compile_examples(&negatives, &mut prog_heap, symbols).unwrap();
         Fixture {
             prog_heap,
             predicate_table,
@@ -147,7 +147,8 @@ pub(super) mod toy_model {
     pub(in crate::top_set) fn model(hypotheses: &[Vec<(&str, &str)>]) -> Model {
         let mut fixture = fixture_with_facts(FACTS, hypotheses, &NEGATIVES);
         let positives: Vec<String> = POSITIVES.iter().map(|goal| goal.to_string()).collect();
-        let pos_goals = compile_examples(&positives, &mut fixture.prog_heap, &fixture.symbols);
+        let pos_goals =
+            compile_examples(&positives, &mut fixture.prog_heap, &fixture.symbols).unwrap();
 
         let ctx = fixture.ctx(ParallelConfig::default());
         let (kept, rest) = specialise(

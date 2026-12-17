@@ -140,10 +140,13 @@ impl App {
     pub fn run(mut self) -> ExitCode {
         match &self.examples {
             Some(examples) => match self.parallel {
-                Some(_) => {
-                    self.run_parallel();
-                    ExitCode::SUCCESS
-                }
+                Some(_) => self.run_parallel().map_or_else(
+                    |e| {
+                        eprintln!("error: {e}");
+                        ExitCode::FAILURE
+                    },
+                    |_| ExitCode::SUCCESS,
+                ),
                 None => self.start_query(examples.to_query()).map_or_else(
                     |e| {
                         eprintln!("{e}");
@@ -162,12 +165,14 @@ impl App {
     /// printing its progress and returning each hypothesis found
     /// as Prolog source, or `None` if no valid hypothesis was found.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// If no examples are set.
-    pub fn run_parallel(&mut self) -> Option<Vec<String>> {
+    /// Returns [`Error::Query`] if no examples are set, [`Error::Example`]
+    /// if an example is not a ground literal, or [`Error::Setting`] if
+    /// `max_clause` is more than top set construction supports.
+    pub fn run_parallel(&mut self) -> Result<Option<Vec<String>>> {
         let Some(examples) = self.examples.clone() else {
-            panic!("Can't construct a top set without examples");
+            return Err(Error::Query("No examples in app state".into()));
         };
         learn::<ParallelGeneraliser>(
             examples,

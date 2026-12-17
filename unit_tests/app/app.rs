@@ -80,3 +80,51 @@ fn a_clause_with_as_many_variables_as_inline_registers_resolves() {
     assert_eq!(solutions[0].bindings[0].1, "8");
     assert_eq!(app.query_session("q(1,2,3,4,5,6,7,9).").unwrap().count(), 0);
 }
+
+mod run_parallel_error_tests {
+    use super::App;
+    use crate::Error;
+
+    fn learner(examples: (&[&str], &[&str])) -> App {
+        App::default()
+            .load_code("q(a).\nP(X):-Q(X),{P,Q}.")
+            .unwrap()
+            .examples(examples)
+            .unwrap()
+            .parallel(|parallel| parallel)
+    }
+
+    #[test]
+    fn no_examples() {
+        let result = App::default().run_parallel();
+        assert!(matches!(result, Err(Error::Query(_))), "{result:?}");
+    }
+
+    #[test]
+    fn an_example_with_a_variable() {
+        for examples in [(&["p(X)"][..], &[][..]), (&["p(a)"], &["p(Y)"])] {
+            let Err(Error::Example(message)) = learner(examples).run_parallel() else {
+                panic!("{examples:?} are not ground");
+            };
+            assert!(message.contains("variable"), "{message}");
+        }
+    }
+
+    #[test]
+    fn an_example_set_without_being_checked() {
+        let mut app = learner((&["p(a)"], &[]));
+        app.examples.as_mut().unwrap().pos = vec!["p(a".into()];
+        let result = app.run_parallel();
+        assert!(matches!(result, Err(Error::Example(_))), "{result:?}");
+    }
+
+    #[test]
+    fn more_clauses_than_the_learner_supports() {
+        let mut app =
+            learner((&["p(a)"], &[])).resolution(|resolution| resolution.max_clause(1000));
+        let Err(Error::Setting(message)) = app.run_parallel() else {
+            panic!("max_clause is over the limit");
+        };
+        assert!(message.contains("max_clause"), "{message}");
+    }
+}

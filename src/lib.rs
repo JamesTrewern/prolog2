@@ -121,7 +121,10 @@
 //! - [`Error::Query`] — a query could not be executed (e.g. bad goal syntax).
 //! - [`Error::BodyPred`] — a body-predicate specification in the config is invalid.
 //! - [`Error::Module`] — a predicate module could not be loaded (e.g. duplicate predicate).
-//! - [`Error::Example`] — a training example is not a single literal.
+//! - [`Error::Example`] — a training example is not a single literal, or has
+//!   a variable in it where the parallel learner needs it ground.
+//! - [`Error::Setting`] — a setting is outside what the run supports (e.g.
+//!   `max_clause` too large for the parallel learner).
 //! - [`Error::NameSpace`] — a meta rule uses a namespace that does not exist,
 //!   or an existing namespace was given again.
 
@@ -236,6 +239,8 @@ pub enum Error {
     BodyPred(String),
     Module(String),
     Example(String),
+    /// A setting is outside what the run asked for supports.
+    Setting(String),
     /// An unknown namespace was used, or an existing one was given again.
     NameSpace(String),
 }
@@ -252,6 +257,7 @@ impl fmt::Display for Error {
             Self::BodyPred(msg) => write!(f, "body predicate error: {msg}"),
             Self::Module(msg) => write!(f, "module error: {msg}"),
             Self::Example(msg) => write!(f, "example error: {msg}"),
+            Self::Setting(msg) => write!(f, "setting error: {msg}"),
             Self::NameSpace(msg) => write!(f, "namespace error: {msg}"),
         }
     }

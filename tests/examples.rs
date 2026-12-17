@@ -222,6 +222,7 @@ pub(crate) fn matching_parallel_hypothesis(hypothesis: &str, expected_h: &[&str]
 pub(crate) fn test_parallel_solutions(mut app: App, expected_hypotheses: &[&[&str]]) {
     let hypotheses = app
         .run_parallel()
+        .expect("the examples compile")
         .expect("the parallel learner found no hypothesis");
     for (i, hypothesis) in hypotheses.iter().enumerate() {
         println!("Hypothesis {i}:\n{hypothesis}\n");
@@ -458,7 +459,7 @@ fn cpa_side() {
         // One positive needs more clauses than `COLREG_CONF` allows. Left
         // as noise, it does not end the run with a noise report.
         .parallel(|parallel| parallel.pos_noise(1));
-    assert!(app.run_parallel().is_some());
+    assert!(app.run_parallel().unwrap().is_some());
 }
 
 #[test]
@@ -466,7 +467,7 @@ fn turn() {
     let mut app = App::from_config_json("examples/colreg/turn.json")
         .expect("failed to load config")
         .resolution(|_| COLREG_CONF);
-    assert!(app.run_parallel().is_some());
+    assert!(app.run_parallel().unwrap().is_some());
 }
 
 #[test]
@@ -474,7 +475,7 @@ fn avoid() {
     let mut app = App::from_config_json("examples/colreg/avoid.json")
         .expect("failed to load config")
         .resolution(|_| COLREG_CONF);
-    assert!(app.run_parallel().is_some());
+    assert!(app.run_parallel().unwrap().is_some());
 }
 
 #[test]
@@ -482,5 +483,5 @@ fn resume() {
     let mut app = App::from_config_json("examples/colreg/resume.json")
         .expect("failed to load config")
         .resolution(|_| COLREG_CONF);
-    assert!(app.run_parallel().is_some());
+    assert!(app.run_parallel().unwrap().is_some());
 }
