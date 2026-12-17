@@ -110,8 +110,8 @@ impl Generaliser for ParallelGeneraliser {
 /// variables, so hypotheses differing only in how one is *defined* look
 /// identical until the collector grounds them.
 ///
-/// A send fails only if the collector has hung up, which it never does
-/// while producers hold senders, so the result is ignored.
+/// A send fails only once the collector has hung up, and then nothing is
+/// left to search for.
 fn generalise_thread(
     goal: usize,
     state: AppState,
@@ -126,7 +126,12 @@ fn generalise_thread(
         let mut dst = QueryHeap::detached();
         let (hypothesis, defs) =
             extract_hypothesis(&proof, &query_heap, &mut dst, state.predicate_table);
-        let _ = tx.send((hypothesis, defs, (dst.cells, dst.var_regs)));
+        if tx
+            .send((hypothesis, defs, (dst.cells, dst.var_regs)))
+            .is_err()
+        {
+            return;
+        }
     }
 }
 

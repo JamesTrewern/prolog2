@@ -1026,8 +1026,7 @@ pub(super) fn report_positive<B: ExampleSet>(
             );
             report.list("Definition", clauses);
             report.line(format!(
-                "Used by {} of {} entailing the noisy positive, and {} of {} entailing no \
-                     negative",
+                "Used by {} of {} entailing the noisy positive, and {} of {} {bound}",
                 def_use.in_covers,
                 hypotheses(definitions.n_covers),
                 def_use.in_clean,

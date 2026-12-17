@@ -66,3 +66,17 @@ fn an_unknown_body_predicate_is_an_error() {
         assert!(message.contains(unknown), "{message}");
     }
 }
+
+#[test]
+fn a_clause_with_as_many_variables_as_inline_registers_resolves() {
+    let app = App::default()
+        .load_code(
+            "p(1,2,3,4,5,6,7,8).\n\
+             q(A,B,C,D,E,F,G,H):-p(A,B,C,D,E,F,G,H).",
+        )
+        .unwrap();
+    let solutions: Vec<_> = app.query_session("q(1,2,3,4,5,6,7,X).").unwrap().collect();
+    assert_eq!(solutions.len(), 1);
+    assert_eq!(solutions[0].bindings[0].1, "8");
+    assert_eq!(app.query_session("q(1,2,3,4,5,6,7,9).").unwrap().count(), 0);
+}

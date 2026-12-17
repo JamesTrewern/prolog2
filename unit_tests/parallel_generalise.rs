@@ -222,3 +222,19 @@ fn extract_hypothesis_uses_a_fresh_ref_map_each_call() {
              even though both reference the same proof-heap var id"
     );
 }
+
+#[test]
+fn a_search_stops_once_the_collector_has_hung_up() {
+    use crate::{app::App, ResolutionConfig};
+
+    // `p` has a proof at every depth, so the search only ends early if the
+    // failed send ends it.
+    let mut app = App::default().load_code("p.\np:-p.").unwrap();
+    let goal = crate::parser::_build_clause(&mut app.prog_heap, "p.", &app.symbols).head();
+    let config = ResolutionConfig::default().max_depth(1_000_000);
+    let state = AppState::new(&app.predicate_table, &app.symbols, config);
+
+    let (tx, rx) = mpsc::sync_channel(1);
+    drop(rx);
+    generalise_thread(goal, state, &app.prog_heap, &tx);
+}

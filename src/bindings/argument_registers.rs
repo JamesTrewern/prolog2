@@ -14,16 +14,17 @@ pub struct InlineRegs([VarReg; ARG_REGS_DEFAULT_SIZE]);
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ArgRegs {
     /// Inline, and the only variant any clause in practice needs: every
-    /// clause measured has `max_arg < 8`.
+    /// clause measured has at most 8 variables.
     A8(InlineRegs),
     /// Boxed fallback at the maximum width, so the enum stays small.
     A64(Box<[VarReg; 64]>),
 }
 
 impl ArgRegs {
-    /// Given the highest argument id, return new arg regs of appropriate size
+    /// Registers for a clause of `max_arg` variables: a count, so one more
+    /// than the highest argument id.
     pub fn new_from_max_arg(max_arg: usize) -> Self {
-        if max_arg < ARG_REGS_DEFAULT_SIZE {
+        if max_arg <= ARG_REGS_DEFAULT_SIZE {
             Self::new_8()
         } else {
             Self::new_64()
@@ -79,3 +80,7 @@ impl DerefMut for ArgRegs {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../unit_tests/bindings/argument_registers.rs"]
+mod tests;

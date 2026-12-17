@@ -179,9 +179,9 @@ impl App {
 
     /// Runs the interactive read-eval-print loop.
     ///
-    /// Presents a `?- ` prompt and accepts Prolog queries terminated by `.`.
-    /// Multi-line queries are supported; a `|  ` continuation prompt is shown
-    /// until a `.` is seen.
+    /// Presents a `?- ` prompt and accepts Prolog queries terminated by a
+    /// `.` at the end of a line. Multi-line queries are supported; a `|  `
+    /// continuation prompt is shown until one is read.
     ///
     /// Input history is persisted to `~/.prolog2_history` across sessions.
     /// Arrow keys provide cursor movement (left/right) and history navigation
@@ -201,7 +201,7 @@ impl App {
                 Ok(line) => {
                     buffer.push_str(&line);
                     buffer.push('\n');
-                    if buffer.contains('.') {
+                    if query_complete(&buffer) {
                         // Store the full query in history, collapsing newlines for readability
                         let entry = buffer.trim().replace('\n', " ");
                         let _ = rl.add_history_entry(&entry);
@@ -235,19 +235,33 @@ impl App {
     }
 }
 
+/// Whether the lines read so far end a query: the last ends with a `.`, so
+/// one inside a number or a string on an earlier line does not.
+fn query_complete(buffer: &str) -> bool {
+    buffer.trim_end().ends_with('.')
+}
+
 fn continue_proof(auto: bool) -> bool {
     if auto {
         return true;
     }
     let term = Term::stderr();
     loop {
-        match term.read_key_raw().unwrap() {
-            console::Key::Enter | console::Key::Backspace | console::Key::Char('.') => {
-                return false
-            }
-            console::Key::Char(' ' | ';') | console::Key::Tab => return true,
-            _ => (),
+        if let Some(more) = key_continues(term.read_key_raw()) {
+            return more;
         }
+    }
+}
+
+/// Whether a key asks for another solution, or `None` if it asks nothing.
+/// With no key to read, as when not run from a terminal, the answer is no.
+fn key_continues(key: std::io::Result<console::Key>) -> Option<bool> {
+    match key {
+        Ok(console::Key::Char(' ' | ';') | console::Key::Tab) => Some(true),
+        Ok(console::Key::Enter | console::Key::Backspace | console::Key::Char('.')) | Err(_) => {
+            Some(false)
+        }
+        Ok(_) => None,
     }
 }
 
@@ -317,3 +331,7 @@ impl<'a> Iterator for QuerySession<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../unit_tests/app/run.rs"]
+mod tests;
