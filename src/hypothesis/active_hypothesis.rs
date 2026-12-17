@@ -1,7 +1,6 @@
 //! [`ActiveHypothesis`]: the hypothesis a proof owns and adds clauses to.
 
 use crate::app::SymbolDB;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use super::{check_constraints, Hypothesis, MetaSub, MetaSubTrait};
 use crate::bindings::{VarBind::*, VarReg};
@@ -12,8 +11,6 @@ use crate::{
     HYPOTHESIS_DEFAULT_SIZE,
 };
 use smallvec::SmallVec;
-
-static PRED_N: AtomicUsize = AtomicUsize::new(0);
 
 /// A collection of learned clauses produced during proof search.
 ///
@@ -132,10 +129,6 @@ impl ActiveHypothesis {
         symbols: &SymbolDB,
     ) -> Vec<String> {
         Hypothesis::clause_strings(self, heap, predicate_table, symbols)
-    }
-
-    pub fn next_pred_id() -> usize {
-        PRED_N.fetch_add(1, Relaxed)
     }
 
     pub fn invented_pred_count(&self) -> usize {

@@ -54,7 +54,6 @@ pub struct App {
     pub(crate) examples: Option<Examples>,
     pub(crate) parallel: Option<ParallelConfig>,
     pub(crate) namespaces: Namespaces,
-    // log_file: Option<String>
 }
 
 impl Default for App {
@@ -280,7 +279,9 @@ impl App {
         app.add_body_predicates(config.body_predicates)
     }
 
-    /// Load the configuration from a JSON file
+    /// Apply the settings of a JSON config file to an app built by hand: its
+    /// resolution and parallel settings, namespaces and examples. Unlike
+    /// [`Self::from_config_json`] it loads no files, modules or body predicates.
     pub fn load_config(mut self, path: impl AsRef<str>) -> Result<Self> {
         let path = path.as_ref();
         let config: Config = serde_json::from_str(&fs::read_to_string(path)?)?;

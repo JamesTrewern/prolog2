@@ -60,10 +60,6 @@ impl Substitution {
         }
     }
 
-    pub fn bound(&self, var_id: usize) -> bool {
-        self.bound_vars.contains(&var_id)
-    }
-
     pub fn get_arg(&self, arg_id: usize) -> Option<VarBind> {
         self.arg_regs[arg_id].get_bind()
     }

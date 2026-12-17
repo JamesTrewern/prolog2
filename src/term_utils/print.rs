@@ -160,7 +160,6 @@ fn term_string_rec(
     buf: &mut String,
     symbols: &SymbolDB,
 ) -> Result<(), std::fmt::Error> {
-    // println!("[{addr}]:{:?}", heap[addr]);
     match heap[*addr].0 {
         Con => buf.write_str(&const_string(heap[*addr].1, symbols)),
         Comp => comp_string(heap, addr, buf, symbols),

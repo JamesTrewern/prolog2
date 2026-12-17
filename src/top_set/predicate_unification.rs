@@ -893,11 +893,6 @@ impl PredDefTable {
         self.pred_defs.get(index)
     }
 
-    #[cfg(test)]
-    pub(super) fn iter(&self) -> impl ExactSizeIterator<Item = PredDefRef<'_>> {
-        self.pred_defs.iter()
-    }
-
     /// Whether `symbol` was coined to name a predicate defined here.
     pub(super) fn defines(&self, symbol: usize) -> bool {
         self.symbol_defs.contains_key(&symbol)

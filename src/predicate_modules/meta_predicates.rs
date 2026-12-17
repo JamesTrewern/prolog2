@@ -71,21 +71,8 @@ pub fn not(
     }
 }
 
-///find_all(+Template,:Goal,-Bag)
-pub fn findall(
-    _heap: &mut QueryHeap,
-    _hypothesis: &ActiveHypothesis,
-    _goal: usize,
-    _: AppState,
-) -> PredReturn {
-    todo!()
-}
-
 /// Built-in meta-predicates: `not/1` (negation as failure).
 pub static META_PREDICATES: PredicateModule = (
-    &[
-        ("not", 1, not),
-        // ("findall", 3, findall),
-    ],
+    &[("not", 1, not)],
     &[include_str!("../../builtins/meta_predicates.pl")],
 );

@@ -1,7 +1,7 @@
 use std::assert_eq;
 
 use super::{
-    VarBind::{self, Addr, VarId},
+    VarBind::{Addr, VarId},
     VarReg, UNBOUND_VALUE, VAR_MASK,
 };
 
@@ -101,16 +101,10 @@ fn bind_already_bound_var() {
 fn get_bind() {
     let var_reg = VarReg(5);
     assert_eq!(var_reg.get_bind(), Some(Addr(5)));
-    let res: Result<VarBind, ()> = var_reg.try_into();
-    assert_eq!(res, Ok(Addr(5)));
 
     let var_reg = VarReg(5 | VAR_MASK);
     assert_eq!(var_reg.get_bind(), Some(VarId(5)));
-    let res: Result<VarBind, ()> = var_reg.try_into();
-    assert_eq!(res, Ok(VarId(5)));
 
     let var_reg = VarReg::UNBOUND;
     assert_eq!(var_reg.get_bind(), None);
-    let res: Result<VarBind, ()> = var_reg.try_into();
-    assert_eq!(res, Err(()));
 }

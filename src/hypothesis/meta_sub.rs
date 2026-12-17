@@ -52,15 +52,6 @@ impl MetaSub {
             bindings: SmallVec::from_slice(&arg_regs[threshold..max_arg]),
         }
     }
-
-    /// Shift any bindings that are addresses by step
-    pub fn shift_addrs(&mut self, step: isize) {
-        for binding in &mut self.bindings {
-            if binding.addr() {
-                binding.0 = ((binding.0 as isize) + step).try_into().unwrap();
-            }
-        }
-    }
 }
 
 /// Whether the registers of `regs` flagged in `constrained` all hold

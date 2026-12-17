@@ -74,9 +74,9 @@ pub fn goal_arg(heap: &QueryHeap, goal: usize, n: usize) -> usize {
     arg_addr
 }
 
-/// True if `addr` holds an unbound variable (self-referential `Ref`).
+/// True if the term at `addr` is an unbound variable.
 pub fn is_var(heap: &QueryHeap, addr: usize) -> bool {
-    matches!(heap[addr], (Var, r) if r == addr)
+    resolve_to_cell(heap, addr).0 == Var
 }
 
 // ---------------------------------------------------------------------------

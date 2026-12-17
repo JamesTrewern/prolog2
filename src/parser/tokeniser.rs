@@ -226,7 +226,6 @@ pub(crate) fn tokenise(text: impl AsRef<str>) -> Result<Vec<String>, ParserError
     let mut i = 0;
 
     while i < characters.len() {
-        // println!("{tokens:?}");
         let c = characters[i];
         match c {
             '\'' | '"' => {

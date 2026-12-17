@@ -89,22 +89,6 @@ impl From<VarBind> for VarReg {
     }
 }
 
-impl TryInto<VarBind> for VarReg {
-    type Error = ();
-
-    fn try_into(self) -> Result<VarBind, Self::Error> {
-        if self != Self::UNBOUND {
-            if self.var() {
-                Ok(VarId(self.value()))
-            } else {
-                Ok(Addr(self.0))
-            }
-        } else {
-            Err(())
-        }
-    }
-}
-
 #[cfg(test)]
 #[path = "../../unit_tests/bindings/variable_register.rs"]
 mod tests;

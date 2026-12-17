@@ -525,8 +525,8 @@ fn inserting_in_order_grounds_the_shared_variable() {
 
     // The body position of Var_0's definition names exactly the constant
     // coined for Var_1's head.
-    let var_0_def = pdt
-        .iter()
+    let var_0_def = (0..pdt.len())
+        .map(|index| pdt.get(index))
         .find(|def| matches!(def.get(0).bindings().next().unwrap().get_bind(), Some(Addr(a)) if heap[a] == heap[var0]))
         .expect("Var_0 should have a definition in the table");
     let Some(Addr(body)) = var_0_def.get(0).bindings().nth(1).unwrap().get_bind() else {

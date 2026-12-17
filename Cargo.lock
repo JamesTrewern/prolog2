@@ -401,7 +401,6 @@ dependencies = [
  "home",
  "lazy_static",
  "multiversion",
- "num-traits",
  "num_cpus",
  "rayon",
  "rustyline",
