@@ -94,15 +94,6 @@ pub struct PredicateTable {
     clauses: Vec<Clause>,
     /// One per arity present, ascending.
     blocks: Vec<ArityBlock>,
-    /// Reverse index from `MetaData::id` to the
-    /// meta clause's location, as a `(symbol_arity, clause index)` pair.
-    ///
-    /// Keyed on `symbol_arity` rather than an index into `predicates` because
-    /// `predicates` is kept sorted: inserting a new predicate shifts the entry
-    /// indices after it, while the clause index within a predicate is stable --
-    /// the only mutation a clause set ever undergoes is the append in
-    /// [`Self::add_clause_to_predicate`].
-    meta_clause_index: HashMap<usize, (SymbolArity, usize)>,
 }
 
 impl Default for PredicateTable {
@@ -117,7 +108,6 @@ impl PredicateTable {
             predicates: vec![],
             clauses: vec![],
             blocks: vec![],
-            meta_clause_index: HashMap::new(),
         }
     }
 
@@ -282,13 +272,10 @@ impl PredicateTable {
         clause: Clause,
         symbol_arity: SymbolArity,
     ) -> Result<(), &'static str> {
-        // Read the id before the clause is moved into the table.
-        let meta_clause_id = clause.meta_data.as_ref().map(|meta_data| meta_data.id);
-
-        let (at, clause_idx) = match self.find_predicate(symbol_arity) {
+        let at = match self.find_predicate(symbol_arity) {
             Ok(idx) => match &self[idx].predicate {
                 Predicate::Function(_) => return Err("Cannot add clause to function predicate"),
-                Predicate::Clauses(range) => (range.end, range.len()),
+                Predicate::Clauses(range) => range.end,
             },
             Err(insert_idx) => {
                 let block = self.block_for(symbol_arity.1);
@@ -300,17 +287,13 @@ impl PredicateTable {
                         predicate: Predicate::Clauses(at..at),
                     },
                 );
-                (at, 0)
+                at
             }
         };
 
         self.clauses.insert(at, clause);
         self.shift_up(at, 1, symbol_arity);
 
-        if let Some(meta_clause_id) = meta_clause_id {
-            self.meta_clause_index
-                .insert(meta_clause_id, (symbol_arity, clause_idx));
-        }
         Ok(())
     }
 
@@ -354,7 +337,7 @@ impl PredicateTable {
         // Each new predicate with its clause count, and each arity with its.
         let mut runs: Vec<(SymbolArity, usize)> = Vec::new();
         let mut counts: Vec<(usize, usize)> = Vec::new();
-        for (symbol_arity, clause) in &new {
+        for (symbol_arity, _) in &new {
             if runs.last().map(|run| run.0) != Some(*symbol_arity) {
                 runs.push((*symbol_arity, 0));
             }
@@ -362,10 +345,6 @@ impl PredicateTable {
                 counts.push((symbol_arity.1, 0));
             }
             let run_len = &mut runs.last_mut().unwrap().1;
-            if let Some(meta_data) = &clause.meta_data {
-                self.meta_clause_index
-                    .insert(meta_data.id, (*symbol_arity, *run_len));
-            }
             *run_len += 1;
             counts.last_mut().unwrap().1 += 1;
         }
@@ -427,17 +406,6 @@ impl PredicateTable {
     }
 
     // ── lookup ──────────────────────────────────────────────────────────
-
-    /// Look up a meta clause by its `MetaData::id`.
-    ///
-    /// Used to recover the template a
-    /// `MetaSub` was recorded against, since a
-    /// `MetaSub` stores only the id and the substitution, not the clause.
-    pub fn get_meta_clause(&self, meta_clause_id: usize) -> Option<&Clause> {
-        let (symbol_arity, clause_idx) = *self.meta_clause_index.get(&meta_clause_id)?;
-        let range = self.clause_range(symbol_arity)?;
-        self.clauses.get(range.start + clause_idx)
-    }
 
     /// Where `clause` sits in the clause arena, or `None` if it is not one
     /// of this table's clauses. Good until the table is next changed.
@@ -501,10 +469,6 @@ impl PredicateTable {
         if let Predicate::Clauses(range) = removed {
             self.clauses.drain(range.clone());
             self.shift_down(range.start, range.len(), symbol_arity.1);
-            // The clauses are gone, so any meta clause ids pointing at them
-            // would resolve to whatever predicate later takes this key.
-            self.meta_clause_index
-                .retain(|_, (indexed_symbol_arity, _)| *indexed_symbol_arity != symbol_arity);
         }
     }
 

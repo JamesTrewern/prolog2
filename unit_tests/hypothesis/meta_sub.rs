@@ -86,13 +86,10 @@ mod template_tests {
         predicate_table
             .add_clause_to_predicate(meta.clone(), (0, 2))
             .unwrap();
-        let stored = predicate_table
-            .get_meta_clause(meta.meta_data.as_ref().unwrap().id)
-            .unwrap();
         let p = symbols.set_const("p");
         let p = prog_heap.heap_push((Con, p));
         let meta_sub = MetaSub {
-            clause_idx: predicate_table.index_of(stored).unwrap(),
+            clause_idx: crate::test_helpers::clause_index(&predicate_table, &meta),
             bindings: [p, p].map(VarReg::from_addr).into_iter().collect(),
         };
         (predicate_table, meta, meta_sub)
@@ -143,40 +140,6 @@ mod template_tests {
             .unwrap();
 
         meta_sub.template(&predicate_table);
-    }
-
-    #[test]
-    fn index_survives_entries_being_inserted_before_it() {
-        // `predicates` is sorted, so adding a predicate that sorts earlier
-        // shifts every entry index after it. The index is keyed on
-        // symbol_arity precisely so that this does not disturb it.
-        let mut prog_heap = ProgramHeap::new();
-        let symbols = &SymbolDB::new();
-        let first = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
-        let second = parse_clause(&mut prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-        let (first_id, second_id) = (
-            first.meta_data.as_ref().unwrap().id,
-            second.meta_data.as_ref().unwrap().id,
-        );
-
-        let mut predicate_table = PredicateTable::new();
-        // Both are variable-headed, so both land under (0, 2), the second
-        // appended after the first.
-        predicate_table
-            .add_clause_to_predicate(first.clone(), (0, 2))
-            .unwrap();
-        predicate_table
-            .add_clause_to_predicate(second.clone(), (0, 2))
-            .unwrap();
-
-        // (0, 1) sorts before (0, 2) and so shifts that entry along.
-        let fact = parse_clause(&mut prog_heap, "a(X).", symbols);
-        predicate_table
-            .add_clause_to_predicate(fact, (0, 1))
-            .unwrap();
-
-        assert_eq!(predicate_table.get_meta_clause(first_id), Some(&first));
-        assert_eq!(predicate_table.get_meta_clause(second_id), Some(&second));
     }
 }
 

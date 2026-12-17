@@ -268,7 +268,6 @@ fn add_clause_to_predicate() {
     let r = symbols.set_const("r");
 
     let dummy_meta = Clause::new(vec![99], Some((vec![], vec![])), 0);
-    let meta_id = dummy_meta.meta_data.as_ref().unwrap().id;
 
     // Appending to an existing predicate keeps load order.
     pred_table
@@ -283,11 +282,6 @@ fn add_clause_to_predicate() {
         pred_table.get_predicate_clauses((p, 2)).unwrap()[2][0],
         99,
         "and go at the end of it"
-    );
-    assert_eq!(
-        pred_table.get_meta_clause(meta_id).map(|c| c[0]),
-        Some(99),
-        "the meta clause index must still resolve after the arena shifted"
     );
     pred_table.assert_layout();
 
@@ -512,35 +506,6 @@ fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
         table.get_predicate_clauses((early, 2)).unwrap(),
         &[clause(vec![20])]
     );
-}
-
-#[test]
-fn meta_clause_index_survives_arena_shifts() {
-    let symbols = test_symbols();
-    let mut table = PredicateTable::new();
-    let z = symbols.set_const("meta_idx_z");
-
-    // Arity 1, because arg 0 is declared a meta variable: a clause that
-    // claims zero variables cannot have one. This test only cares that the
-    // meta clause *ids* survive an arena shift, not about the vars.
-    let first = Clause::new(vec![1], Some((vec![0], vec![0])), 1);
-    let second = Clause::new(vec![2], Some((vec![0], vec![0])), 1);
-    let (id1, id2) = (
-        first.meta_data.as_ref().unwrap().id,
-        second.meta_data.as_ref().unwrap().id,
-    );
-
-    table.add_clause_to_predicate(first, (0, 2)).unwrap();
-    table.add_clause_to_predicate(second, (0, 2)).unwrap();
-    // Insert a lower-arity predicate, which opens a block *before* the
-    // meta clauses and shifts their range.
-    table
-        .add_clause_to_predicate(clause(vec![3]), (z, 1))
-        .unwrap();
-    table.assert_layout();
-
-    assert_eq!(table.get_meta_clause(id1).map(|c| c[0]), Some(1));
-    assert_eq!(table.get_meta_clause(id2).map(|c| c[0]), Some(2));
 }
 
 /// The arena holds every clause exactly once, so a predicate's clauses

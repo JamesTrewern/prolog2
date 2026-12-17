@@ -1078,21 +1078,11 @@ impl PredDefTable {
 #[cfg(test)]
 impl PredDef {
     /// [`Self::extract_pred_defs_from_h`] for a hypothesis the tests built.
-    ///
-    /// They build their hypotheses before their predicate table, so each
-    /// `MetaSub` arrives holding its meta rule's *id*; that is swapped for
-    /// the arena index first.
     pub(super) fn extract_from_test_hypothesis(
         meta_subs: &mut SmallVec<[MetaSub; crate::HYPOTHESIS_DEFAULT_SIZE]>,
         predicate_table: &PredicateTable,
         heap: &impl Heap,
     ) -> Vec<Self> {
-        for meta_sub in meta_subs.iter_mut() {
-            let meta_clause = predicate_table
-                .get_meta_clause(meta_sub.clause_idx)
-                .expect("the test's meta rule is in its table");
-            meta_sub.clause_idx = predicate_table.index_of(meta_clause).unwrap();
-        }
         let mut rest = std::mem::take(meta_subs).into_vec();
         let pred_defs = Self::extract_pred_defs_from_h(&mut rest, predicate_table, heap);
         *meta_subs = rest.into();

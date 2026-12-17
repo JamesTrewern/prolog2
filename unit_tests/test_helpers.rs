@@ -8,7 +8,7 @@ use crate::{
         TreeClause,
     },
     predicate_modules::PredicateModule,
-    program::Clause,
+    program::{Clause, PredicateTable},
     ResolutionConfig,
 };
 
@@ -107,6 +107,15 @@ impl TestWrapper {
 pub(crate) fn test_symbols() -> &'static SymbolDB {
     static SYMBOLS: std::sync::OnceLock<SymbolDB> = std::sync::OnceLock::new();
     SYMBOLS.get_or_init(SymbolDB::new)
+}
+
+/// Where the table's copy of `clause` sits in its clause arena: what a
+/// `MetaSub` records as its `clause_idx`.
+pub(crate) fn clause_index(table: &PredicateTable, clause: &Clause) -> usize {
+    (0..)
+        .map_while(|index| table.clause_at(index))
+        .position(|stored| stored == clause)
+        .expect("the clause is in the table")
 }
 
 /// Build the one clause in `source` onto `heap`, without adding it to a

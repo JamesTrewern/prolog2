@@ -12,7 +12,7 @@ use crate::{
     program::{Clause, PredicateTable},
     resolution::build,
     sld::Proof,
-    test_helpers::parse_clause,
+    test_helpers::{clause_index, parse_clause},
     top_set::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };
@@ -29,7 +29,7 @@ fn get_const_ids<const N: usize>(symbols: &SymbolDB, names: [&'static str; N]) -
     res
 }
 
-/// A predicate table holding `rules`, for looking meta clauses up by id.
+/// A predicate table holding `rules`.
 fn table_of(prog: &ProgramHeap, rules: &[&Clause]) -> PredicateTable {
     let mut table = PredicateTable::new();
     for rule in rules {
@@ -65,6 +65,7 @@ fn instantiate_meta_rule(
 fn build_hypothesis<const N: usize, const M: usize>(
     meta_rules: [(&Clause, usize); N],
     meta_binds: [(usize, &[VarBind]); M],
+    table: &PredicateTable,
     heap: &mut QueryHeap,
 ) -> ActiveHypothesis {
     let mut h = ActiveHypothesis::default();
@@ -89,15 +90,11 @@ fn build_hypothesis<const N: usize, const M: usize>(
             .map(|(i, bind)| (i + reg_offset, *bind))
             .collect();
         let (_, arg_regs) = instantiate_meta_rule(heap, meta_rule, &bindings);
-        // The rule's id for now: the table is built after the
-        // hypotheses, so the test-only
-        // `PredDefTable::extract_pred_defs_from_h` swaps it for the
-        // arena index.
         let meta_data = meta_rule.meta_data.as_ref().unwrap();
         h.push_clause(
             MetaSub::from_arg_regs(
                 &arg_regs,
-                meta_data.id,
+                clause_index(table, meta_rule),
                 meta_data.meta_var_threshold,
                 meta_rule.max_arg,
             ),
@@ -149,6 +146,7 @@ fn identical_definitions_collapse_to_one_entry() {
             (0, &[Addr(p), VarId(0)]),
             (1, &[VarId(0), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
     let mut h2 = build_hypothesis(
@@ -157,6 +155,7 @@ fn identical_definitions_collapse_to_one_entry() {
             (0, &[Addr(p), VarId(1)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -191,6 +190,7 @@ fn differing_definitions_stay_separate() {
             (0, &[Addr(p), VarId(0)]),
             (1, &[VarId(0), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
     let mut h2 = build_hypothesis(
@@ -199,6 +199,7 @@ fn differing_definitions_stay_separate() {
             (0, &[Addr(p), VarId(1)]),
             (1, &[VarId(1), Addr(q), Addr(s)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -234,6 +235,7 @@ fn clause_order_within_a_definition_does_not_matter() {
             (1, &[VarId(0), Addr(q), Addr(r)]),
             (1, &[VarId(0), Addr(r), Addr(q)]),
         ],
+        &table,
         &mut heap,
     );
     // Same two clauses, discovered the other way round.
@@ -244,6 +246,7 @@ fn clause_order_within_a_definition_does_not_matter() {
             (1, &[VarId(1), Addr(r), Addr(q)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -302,6 +305,7 @@ fn dependencies_are_defined_before_their_dependents() {
             (0, &[VarId(0), VarId(1)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -344,6 +348,7 @@ fn a_recursive_dependency_is_still_defined_first() {
             (0, &[VarId(0), VarId(1)]),
             (0, &[VarId(1), VarId(1)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -393,6 +398,7 @@ fn more_than_eight_invented_predicates_are_ordered() {
             (0, &[VarId(7), VarId(8)]),
             (1, &[VarId(8), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -435,6 +441,7 @@ fn more_than_eight_invented_predicates_all_ground() {
             (0, &[VarId(7), VarId(8)]),
             (1, &[VarId(8), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -475,6 +482,7 @@ fn inserting_in_order_grounds_the_shared_variable() {
             (0, &[VarId(0), VarId(1)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -527,6 +535,7 @@ fn one_clause_pred() {
             (0, &[Addr(p), VarId(0)]),
             (1, &[VarId(0), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -536,6 +545,7 @@ fn one_clause_pred() {
             (0, &[Addr(p), VarId(1)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -580,6 +590,7 @@ fn two_clause_pred() {
             (1, &[VarId(0), Addr(q), Addr(r)]),
             (1, &[VarId(0), Addr(r), Addr(q)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -590,6 +601,7 @@ fn two_clause_pred() {
             (1, &[VarId(1), Addr(q), Addr(r)]),
             (1, &[VarId(1), Addr(r), Addr(q)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -633,6 +645,7 @@ fn dependent_pred() {
             (0, &[VarId(0), VarId(1)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -643,6 +656,7 @@ fn dependent_pred() {
             (0, &[VarId(2), VarId(3)]),
             (1, &[VarId(3), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -705,6 +719,7 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
             (0, &[VarId(0), VarId(1)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
     let mut h2 = build_hypothesis(
@@ -713,6 +728,7 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
             (0, &[Addr(p), VarId(2)]),
             (1, &[VarId(2), Addr(r), Addr(q)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -789,6 +805,7 @@ fn dependend_different() {
             (0, &[VarId(0), Addr(p)]),
             (1, &[VarId(1), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
     let mut h2 = build_hypothesis(
@@ -798,6 +815,7 @@ fn dependend_different() {
             (0, &[VarId(2), VarId(3)]),
             (1, &[VarId(3), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -839,6 +857,7 @@ fn simple_mutual() {
             (0, &[VarId(0), VarId(1)]),
             (0, &[VarId(1), VarId(0)]),
         ],
+        &table,
         &mut heap,
     );
     let mut h2 = build_hypothesis(
@@ -848,6 +867,7 @@ fn simple_mutual() {
             (0, &[VarId(2), VarId(3)]),
             (0, &[VarId(3), VarId(2)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -903,6 +923,7 @@ fn mutual_dependent() {
             (0, &[VarId(1), VarId(0)]),
             (1, &[VarId(2), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
     let mut h2 = build_hypothesis(
@@ -914,6 +935,7 @@ fn mutual_dependent() {
             (0, &[VarId(4), VarId(3)]),
             (1, &[VarId(5), Addr(q), Addr(r)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -964,6 +986,7 @@ fn a_mutual_pair_is_not_one_predicate() {
             (1, &[VarId(0), VarId(0), Addr(x)]),
             (1, &[VarId(0), VarId(0), Addr(y)]),
         ],
+        &table,
         &mut heap,
     );
     // p1:-p2,x.  p2:-p1,y.
@@ -974,6 +997,7 @@ fn a_mutual_pair_is_not_one_predicate() {
             (1, &[VarId(1), VarId(2), Addr(x)]),
             (1, &[VarId(2), VarId(1), Addr(y)]),
         ],
+        &table,
         &mut heap,
     );
 
@@ -1018,7 +1042,7 @@ fn table_len(
                     }
                 })
                 .collect();
-            let clause = build_hypothesis([(&meta, offset)], [(0, &binds)], &mut heap);
+            let clause = build_hypothesis([(&meta, offset)], [(0, &binds)], &table, &mut heap);
             h.meta_subs.extend(clause.meta_subs.iter().cloned());
         }
         pdt.extract_pred_defs_from_h(&mut h.meta_subs, &table, symbols, &mut heap);

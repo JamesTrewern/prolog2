@@ -300,8 +300,7 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
     }
 
     let merged = |rule: &Clause| {
-        let id = rule.meta_data.as_ref().unwrap().id;
-        let clause_idx = table.index_of(table.get_meta_clause(id).unwrap()).unwrap();
+        let clause_idx = crate::test_helpers::clause_index(&table, rule);
         let message = |order: [usize; 3]| {
             // As a worker sends it: addressed past the program's cells.
             let mut heap = QueryHeap::detached();

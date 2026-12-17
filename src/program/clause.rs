@@ -7,10 +7,7 @@ use crate::{
     LITERALS_DEFAULT_SIZE,
 };
 use smallvec::SmallVec;
-use std::{
-    ops::{Deref, DerefMut},
-    sync::atomic::{AtomicUsize, Ordering::Relaxed},
-};
+use std::ops::{Deref, DerefMut};
 use thin_dst::ThinBox;
 
 pub(crate) const MAX_ARG: usize = 64;
@@ -33,8 +30,6 @@ fn flags(vars: Vec<usize>) -> BitFlag64 {
     }
     BitFlag64::from_indices(vars)
 }
-
-static META_CLAUSE_COUNT: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub struct MetaData {
@@ -61,7 +56,6 @@ pub struct MetaData {
     /// `pred_vars`: a constant-headed rule with a meta-variable body functor
     /// also has its first predicate variable at the threshold.
     pub head_pred: bool,
-    pub id: usize,
 }
 
 /// A meta clause's [`MetaData`] and its symmetries, in one allocation behind
@@ -136,7 +130,6 @@ impl Clause {
                 ),
                 pred_vars: BitFlag64::default(),
                 head_pred: false,
-                id: META_CLAUSE_COUNT.fetch_add(1, Relaxed),
             };
             MetaBox::new(meta_data, Vec::new())
         });

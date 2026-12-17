@@ -19,11 +19,12 @@ fn prog_with_meta_rule() -> (ProgramHeap, PredicateTable, usize) {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let meta = crate::test_helpers::parse_clause(&mut prog, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let id = meta.meta_data.as_ref().unwrap().id;
     let mut table = PredicateTable::new();
     let symbol_arity = prog.symbol_arity(meta.head());
-    table.add_clause_to_predicate(meta, symbol_arity).unwrap();
-    let clause_idx = table.index_of(table.get_meta_clause(id).unwrap()).unwrap();
+    table
+        .add_clause_to_predicate(meta.clone(), symbol_arity)
+        .unwrap();
+    let clause_idx = crate::test_helpers::clause_index(&table, &meta);
     (prog, table, clause_idx)
 }
 
