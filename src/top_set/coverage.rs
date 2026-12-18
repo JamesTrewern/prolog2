@@ -31,8 +31,8 @@ use crate::{
 
 /// A set of examples, a bit each: those a hypothesis proves.
 ///
-/// The width the pipeline after profiling is written for. An [`HProfile`]
-/// can be of any [`BitFlag`].
+/// The default width. An [`HProfile`] can be of any [`ExampleSet`], and the
+/// pipeline picks the narrowest that holds the examples.
 pub(super) type Coverage = u128;
 
 /// What the stages after profiling ask of the set an [`HProfile`] holds.

@@ -279,12 +279,12 @@ fn key_continues(key: std::io::Result<console::Key>) -> Option<bool> {
 /// `QuerySession` also implements [`Iterator`]`<Item = `[`Solution`]`>`, so it
 /// can be used directly in `for` loops or with iterator adaptors.
 ///
-/// Backtracking state is maintained between calls, so each call to
-/// `next_solution` resumes the proof search from where it left off.
+/// Backtracking state is kept between calls, so each `next` resumes the
+/// proof search from where it left off.
 pub struct QuerySession<'a> {
     heap: QueryHeap<'a>,
     proof: Proof<'a>,
-    vars: Vec<(Arc<str>, usize)>, // (variable_name, heap_address)
+    vars: Vec<(Arc<str>, usize)>, // (variable name, var id)
     state: AppState<'a>,
 }
 

@@ -166,7 +166,7 @@ pub(super) fn merge_messages(
         }
 
         // One message per hypothesis is too many for the status line, so
-        // repaint it only every so often; the caller prints the final state.
+        // repaint it only every so often.
         if merged % 128 == 0 {
             eprint!(
                 "\rGeneralise: {progress}, {} hypotheses merged \

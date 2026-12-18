@@ -1,3 +1,7 @@
+//! Cell-by-cell walks over a term, following bound variables: [`TermWalk`]
+//! for one term, [`SubWalk`] for a sub term of it, and `DualWalk` for two
+//! terms in step.
+
 use crate::bindings::{
     Substitution,
     VarBind::{self, *},
@@ -71,9 +75,8 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
         top_frame.1 -= elements;
     }
 
-    /// Decrease cells left counter
-    /// If cells left would equal zero pop stack and return last ref address
-    /// If last frame in stack, pass true in postion 0 of return
+    /// The address of the next cell, popping every finished frame first.
+    /// `None` once the stack is empty.
     fn next_addr(&mut self) -> Option<usize> {
         let mut frame = self.last_mut()?;
         loop {

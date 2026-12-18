@@ -1,3 +1,6 @@
+//! [`ArgRegs`]: one register per `Arg` id of a clause, inline for the
+//! common small clause and boxed up to the 64 variable limit.
+
 use std::ops::{Deref, DerefMut};
 
 use super::VarReg;

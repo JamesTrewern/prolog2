@@ -1,3 +1,6 @@
+//! [`Program`]: the predicates a program defines and the arena holding
+//! their clauses.
+
 use std::ops::{Deref, Range};
 
 use crate::predicate_modules::PredicateFunction;
@@ -29,7 +32,7 @@ pub(crate) enum Predicate {
 
 /// A predicate as handed to a caller: the function, or the clauses themselves.
 ///
-/// [`Predicate`] stores a range into the arena, which is useful only to the
+/// `Predicate` stores a range into the arena, which is useful only to the
 /// table. This is the resolved form, so a caller reads
 /// `PredicateRef::Clauses(clauses)` and gets a slice it can iterate.
 #[derive(Debug, Clone, Copy)]
@@ -78,19 +81,18 @@ struct ArityBlock {
 /// The program's predicate table.
 ///
 /// Maps `(symbol, arity)` pairs to predicates (clause runs or built-in
-/// functions). Clauses live in one arena; see [`Predicate`] and
-/// [`ArityBlock`].
+/// functions). Clauses live in one arena; see `Predicate` and
+/// `ArityBlock`.
 ///
 /// Which predicates are body predicates is not stored separately: a
 /// predicate is a body predicate exactly when its clause range lies inside
-/// the body run at the front of its arity block. Keeping it derived rather
-/// than listed removes a class of bug -- the previous `body_list` held
-/// *positional* indices into `predicates`, which every insertion shifts.
+/// the body run at the front of its arity block. It is derived rather than
+/// listed, as a list of positions would shift with every insertion.
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
 pub struct Program {
     predicates: Vec<PredicateEntry>,
-    /// Every clause in the program, laid out as described on [`ArityBlock`].
+    /// Every clause in the program, laid out as described on `ArityBlock`.
     clauses: Vec<Clause>,
     /// One per arity present, ascending.
     blocks: Vec<ArityBlock>,
@@ -309,7 +311,7 @@ impl Program {
     ///
     /// One slice rather than an iterator over several, because the body
     /// clauses of an arity are packed at the front of its block; see
-    /// [`ArityBlock`]. Empty when no body predicate has this arity.
+    /// `ArityBlock`. Empty when no body predicate has this arity.
     pub fn body_clauses(&self, arity: usize) -> &[Clause] {
         match self.find_block(arity) {
             Ok(i) => {
@@ -388,7 +390,7 @@ impl Program {
 /// they did when the table was a bare `Vec`.
 ///
 /// Deliberately not `DerefMut`: inserting or removing an entry through the
-/// `Vec` would bypass the arena bookkeeping in [`Program::shift_up`]
+/// `Vec` would bypass the arena bookkeeping in `Program::shift_up`
 /// and leave the ranges pointing at the
 /// wrong clauses.
 impl Deref for Program {

@@ -56,12 +56,7 @@ pub(crate) enum Strategy<'a> {
 #[derive(Debug)]
 pub(super) struct Env<'a> {
     pub(super) goal: usize,
-    /// The variables this env's successful try bound, undone when it is
-    /// retried or backtracked past.
-    ///
-    /// Inline rather than `Box<[usize]>`: 84% of successful unifications
-    /// bind nothing and 99% bind at most one, so boxing cost an allocation
-    /// per accepted clause to hold almost always nothing.
+    /// The variables this env's successful try bound.
     pub(super) bound_vars: BoundVars,
     pub(super) children: usize,
     pub(super) depth: usize,

@@ -68,9 +68,7 @@ fn a_goal_that_is_not_callable_fails() {
     assert_eq!(count("call_it(X)."), 0, "an unbound variable");
 }
 
-/// A tuple goal is a conjunction. This used to reach a `todo!()` in
-/// `Env::get_tup_goals` and panic, and tuples are ordinary parser output,
-/// so any query containing one brought the engine down.
+/// A tuple goal is a conjunction: each element is proved in turn.
 #[test]
 fn tuple_goal_proves_each_element() {
     let app = app_with("a. b.");

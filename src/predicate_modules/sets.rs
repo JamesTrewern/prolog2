@@ -309,8 +309,6 @@ pub fn set_add(
     };
     let elem = goal_arg(heap, goal, 1);
 
-    // Pushed unconditionally: `build_set` would drop it as a duplicate
-    // anyway, so an already-present element needs no special case.
     if !set_contains(heap, &elements, elem) {
         elements.push(elem);
     }

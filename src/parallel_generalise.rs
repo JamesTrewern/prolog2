@@ -164,9 +164,9 @@ fn extract_hypothesis(
 }
 
 /// Translate one clause's compacted meta-variable substitution from
-/// `proof_heap`'s address space into `dst`'s, sharing `var_map` with the
-/// clause-literal cloning so a predicate variable named in both a clause head
-/// and its `MetaSub` lands on the same destination variable.
+/// `proof_heap`'s address space into `dst`'s. `var_map` is shared across the
+/// hypothesis's clauses, so a predicate variable named by several lands on
+/// one destination variable.
 fn clone_meta_sub(
     dst: &mut QueryHeap,
     proof_heap: &QueryHeap,

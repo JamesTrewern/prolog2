@@ -4,6 +4,11 @@ use crate::heap::{Cell, Heap, QueryHeap, Tag::*};
 use crate::term_utils::*;
 use smallvec::SmallVec;
 
+/// Unify the terms at `addr1` and `addr2`, binding variables on `heap`.
+///
+/// `Arg` cells are bound in the returned substitution, which has
+/// `arg_count` registers. On failure every binding made is undone and
+/// `None` is returned.
 pub fn unify(
     heap: &mut QueryHeap,
     addr1: usize,
@@ -86,11 +91,8 @@ pub(super) fn unify_from(
 }
 
 fn undo_substitution(heap: &mut QueryHeap, substitution: Substitution) -> Option<Substitution> {
-    // Borrowed. This used to go through a `get_bound_vars` that returned a
-    // `Box<[usize]>`, and `into_boxed_slice` allocates however few ids are
-    // held -- so every *failed* unification paid for a heap allocation just
-    // to hand `unbind` a slice it dropped immediately. Unification fails on
-    // about 95% of calls, which is why that one line cost 27% of cycles.
+    // Borrowed: unification fails on about 95% of calls, so the failing
+    // path must not allocate.
     heap.unbind(&substitution.bound_vars);
     None
 }

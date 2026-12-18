@@ -108,7 +108,31 @@ pub(super) mod fixture {
     }
 }
 
-/// Sub hypotheses over a fixed table of facts, profiled for real.
+/// A toy learning problem: sub hypotheses over a fixed table of facts,
+/// profiled for real.
+///
+/// Target `t/1`, positives `t(p1)`..`t(p5)`, negatives `t(n1)`..`t(n3)`,
+/// and sub hypotheses of clauses `head(X):-body(X)` over background
+/// predicates that each hold of the examples listed:
+///
+/// | body | positives | negatives  |
+/// |------|-----------|------------|
+/// | a    | p1, p2    |            |
+/// | b    | p2, p3    | n1         |
+/// | c    | p3        | n1, n2     |
+/// | d    | p4        | n1         |
+/// | e    | p4        | n2         |
+/// | f    | p4        | n1, n2, n3 |
+/// | g    | p4        | n1, n2     |
+/// | h    | p4        | n1, n3     |
+/// | i    | p2        |            |
+/// | k    | p3        | n1         |
+/// | m    | p1, p2, p3| n2         |
+///
+/// With one hypothesis `t(X):-body(X)` for each of `a`..`f` ([`BASE`]):
+/// `p1` and `p2` are covered cleanly, `p3` only with `n1` (and `b` needs
+/// nothing more), `p4` only with a negative but no one negative in
+/// particular, and nothing covers `p5`.
 pub(super) mod toy_model {
     use super::fixture::{fixture_with_facts, Fixture};
     use crate::{

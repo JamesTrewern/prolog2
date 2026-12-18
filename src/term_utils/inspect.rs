@@ -16,8 +16,8 @@ pub trait TermInspect: Heap {
         false
     }
 
-    /// Collect all Var or Arg ids in term
-    /// @ args: true -> collect args, false -> collect refss
+    /// The distinct ids in the term at `addr`: of its `Arg` cells if `args`,
+    /// of its `Var` cells otherwise.
     fn term_vars(&self, addr: usize, args: bool) -> Vec<usize> {
         let mut walk = TermWalk::new(addr);
         let mut vars = Vec::new();

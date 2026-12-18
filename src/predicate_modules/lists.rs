@@ -1,9 +1,9 @@
 //! Built-in list predicates.
 //!
-//! Lists in Prolog² are singly-linked cons cells terminated by `ELis`.
-//! A proper list `[a, b, c]` is stored as:
-//!   `(Lis, ptr) → head | (Lis, ptr) → head | … | (ELis, 0)`
-//! Partial lists like `[a | T]` have a `Var` cell as the tail.
+//! A list is a chain of `(Lis, 0)` cells, each followed inline by its head
+//! and its tail, ending in `ELis`. `[a, b]` is stored as:
+//!   `(Lis, 0) | a | (Lis, 0) | b | ELis`
+//! A partial list such as `[a | T]` has a `Var` cell as its last tail.
 
 use crate::app::AppState;
 use crate::term_utils::*;

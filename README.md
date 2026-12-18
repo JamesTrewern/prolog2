@@ -57,7 +57,7 @@ P(X,Y):- Q(X,A), R(Y,B), {P,Q,R}, [A,B].
 P(A,B), {P}, [A,B]. % Meta fact
 ```
 
-With this notation we can create many interesting second-order/meta clauses </br> 
+With this notation we can create many interesting second-order/meta clauses<br>
 for example, we can introduce certain constant predicate symbols either in the head or body to allow us to have greater control over the clauses that will be learnt.
 We can also create meta clauses with only constant predicate symbols but existentially and universally quantified variables to denote the introduction of some constants
 
@@ -93,7 +93,11 @@ $ cargo run [CONFIG_FILE]
 $ prolog2 [CONFIG_FILE]
 ```
 
+With no argument the binary reads `config.json` from the current directory. A config file is required: without one the binary exits with an error, and there is no bare REPL.
+
 Paths inside a config file (`files`, and `pos`/`neg` when they name a file) are resolved against the directory the command is run from, not the config file's own directory. The examples in this repository are written to be run from its root.
+
+The binary loads the default, maths, meta-predicate, list and string predicate modules. The set predicates (`SETS`) are not loaded by it; a program using the library adds them with `App::load_module`.
 
 ## Configuration Options
 Configured in a JSON file (default: `config.json`):
@@ -160,15 +164,15 @@ The TPC has three stages: **Generalise** generalise from each positive example i
 
 ### Generalise
 
-Top set construction starts with a **Generalise** step. Running in parallel, each positve example starts a Prolog<sup>2</sup> query. Each query is exhaustively searched to find all proofs (and learnt hypotheses) for that example. These proofs are collected and sent to the next step as each thread produces them.
+Top set construction starts with a **Generalise** step. Running in parallel, each positive example starts a Prolog<sup>2</sup> query. Each query is exhaustively searched to find all proofs (and learnt hypotheses) for that example. These proofs are collected and sent to the next step as each thread produces them.
 
-### Predicate Defintion Table
+### Predicate Definition Table
 
-Each sub-hypothesis produced by generalisation threads may contain invented predicates, left as unbound vars. variable predicate clauses are extracted from incoming sub-hypotheses, grouped by the variable in the head, into an *ungrounded* **Predicate Defintion**. In the case of mutually recursive predicates these are grouped together into a single **Predicate Defintion** describing two (or more) predicates. These are then sorted by depdency, so that predicates appearing in the body literals of another defintion are unified against the table first.
+Each sub-hypothesis produced by generalisation threads may contain invented predicates, left as unbound vars. variable predicate clauses are extracted from incoming sub-hypotheses, grouped by the variable in the head, into an *ungrounded* **Predicate Definition**. In the case of mutually recursive predicates these are grouped together into a single **Predicate Definition** describing two (or more) predicates. These are then sorted by dependency, so that predicates appearing in the body literals of another definition are unified against the table first.
 
-Once **Predicate Defintions** are extracted and ordered they are inserted to the table. If a defintion can unifiy with another in the table no new defintion is inserted but variables shared by other incoming defintions are grounded through the unification. If the defintion can not unify with any in the table a new constant `pred_$n$` is coined for each head predicate in the defintion, and this *grounded* **Predicate Defintion** is added to the table.
+Once **Predicate Definitions** are extracted and ordered they are inserted to the table. If a definition can unify with another in the table no new definition is inserted but variables shared by other incoming definitions are grounded through the unification. If the definition can not unify with any in the table a new constant `pred_$n$` is coined for each head predicate in the definition, and this *grounded* **Predicate Definition** is added to the table.
 
-A the end of this process all predicate symbols are grounded and the sub-hypothesis (now only containing the top level clauses) is described by a unified global set of invented predicate symbols, allowing for easy deduplication, a reduced memory usage for sub-hypotheses sharing **Predicate Definitions**.
+At the end of this process all predicate symbols are grounded and the sub-hypothesis (now only containing the top level clauses) is described by a unified global set of invented predicate symbols, allowing for easy deduplication, a reduced memory usage for sub-hypotheses sharing **Predicate Definitions**.
 
 ### Profiling
 
@@ -251,7 +255,7 @@ The number in an invented predicate's name, and the order of the body literals, 
         `{P/p, X/a, Y/b}`
 4. From this binding a new goal is generated, Q becomes an unbound variable
         `_100(a,b)`
-5. Then, as this is a higher order clause, a new 1st order clause is created from the binding. The existentially quantified variables P and Q take their bindings, while the universally quantified variables X and Y are not bound to a and b and remain variables</br>
+5. Then, as this is a higher order clause, a new 1st order clause is created from the binding. The existentially quantified variables P and Q take their bindings, while the universally quantified variables X and Y are not bound to a and b and remain variables<br>
 `p(X,Y):- _100(X,Y)`
 6. Finally as the new clause has an unbound variable we add a constraint to our unification rules saying that _100 can not be bound to the value p
 
@@ -259,7 +263,7 @@ The number in an invented predicate's name, and the order of the body literals, 
 
 ## Family relations
 
-first, we lay out our background knowledge.</br> 
+first, we lay out our background knowledge.<br>
 What would have been called meta-rules is now better described as second-order clauses, where {P,Q} denotes that P and Q are variables which are existentially quantified, meaning they will become constants in new clauses derived from these meta rules. 
 
 ``` prolog

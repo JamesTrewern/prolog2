@@ -80,7 +80,7 @@ impl Default for ResolutionConfig {
 }
 
 /// A body predicate declaration in the config file.
-/// Deserialized from a string whith predicate and arity seperated by '/'
+/// Deserialized from a string with predicate and arity separated by '/'
 /// e.g `"p/2"`.
 #[derive(Serialize, Debug)]
 pub struct BodyPred {
@@ -115,8 +115,7 @@ impl TryFrom<&str> for BodyPred {
 ///   `String`) — parses the `"name/arity"` format.
 ///
 /// This trait is the bound on [`App::add_body_predicates`](super::App::add_body_predicates), so you can pass
-/// either a `Vec<BodyPred>` or a plain string slice like `&["p/2", "q/1"]`
-/// without any intermediate allocation.
+/// either a `Vec<BodyPred>` or a plain string slice like `&["p/2", "q/1"]`.
 pub trait TryIntoBodyPred {
     fn try_into_body_pred(self) -> crate::Result<BodyPred>;
 }
@@ -379,28 +378,16 @@ pub struct Examples {
 // An omitted field takes its value from `Default`, not the zero of its type.
 #[serde(default, deny_unknown_fields)]
 pub struct ParallelConfig {
-    /// Run Plotkin's program reduction over each learned hypothesis,
-    /// dropping clauses the remaining ones already cover.
-    /// Off by default, which is useful for profiling or for inspecting the
-    /// hypotheses as the top set gives them.
+    /// Run Plotkin's program reduction over each learned hypothesis. Off by
+    /// default.
     pub reduce: bool,
     /// Break ties between equally-sized sub hypotheses by literal count.
     pub tie_break_by_literals: bool,
     /// How many hypotheses to return, the best first.
     pub hypothesis_count: usize,
     /// How many negative examples a hypothesis may entail. Defaults to 0.
-    ///
-    /// Sub hypotheses entailing more are set aside, and the hypotheses
-    /// returned are those entailing fewest, each printed with the negatives
-    /// it entails. A positive that only the sub hypotheses set aside entail
-    /// cannot be covered within this: the run ends with a report on it,
-    /// unless [`Self::pos_noise`] lets it be left.
     pub neg_noise: usize,
     /// How many positive examples may be left uncovered. Defaults to 0.
-    ///
-    /// When no more than this many positives cannot be covered within
-    /// [`Self::neg_noise`], they are left uncovered, with a note, and the
-    /// run goes on with the rest.
     pub pos_noise: usize,
 }
 

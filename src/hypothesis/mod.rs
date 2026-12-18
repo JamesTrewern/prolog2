@@ -2,11 +2,10 @@
 //!
 //! A learned clause is held as a `MetaSub`, the meta clause it
 //! instantiates and the bindings of that clause's meta variables.
-//! [`ActiveHypothesis`](crate::hypothesis::Hypothesis) is the form a proof adds
-//! to; `Hypothesis` covers every form a proof can resolve against or
-//! that can be printed.
+//! [`ActiveHypothesis`](crate::hypothesis::ActiveHypothesis) is the form a proof adds to; the `Hypothesis` trait
+//! covers every form a proof can resolve against or that can be printed.
 //!
-//! `Hypothesis` appears in the signature of a predicate function (see
+//! `ActiveHypothesis` appears in the signature of a predicate function (see
 //! [`PredicateFunction`](crate::predicate_modules::PredicateFunction)), so
 //! it is public; the rest is internal.
 

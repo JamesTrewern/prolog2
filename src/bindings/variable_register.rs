@@ -1,3 +1,6 @@
+//! [`VarReg`]: a register packed into one word, and the [`VarBind`] it
+//! holds when bound.
+
 use self::VarBind::{Addr, VarId};
 
 const VAR_MASK: usize = 1 << (usize::BITS - 1);

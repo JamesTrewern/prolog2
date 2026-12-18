@@ -1,3 +1,6 @@
+//! [`QueryHeap`]: the working heap of one proof, layered over the program
+//! heap, with the registers of its variables.
+
 use super::{Cell, Heap, Tag::*};
 use crate::bindings::{
     VarBind::{self, *},
@@ -59,25 +62,13 @@ impl<'a> QueryHeap<'a> {
     /// variable registers of their own.
     ///
     /// **Every term a branch reads from this heap must be ground.** A `Var`
-    /// cell would dereference against an empty register table, which panics
-    /// rather than reading a stale binding. Callers ground what they want
-    /// read first, which is cheaper than copying the registers into every
-    /// branch -- so this is the right branch when the work is read-only
-    /// against finished terms, as testing a grounded hypothesis against the
-    /// negative examples is.
+    /// cell would dereference against an empty register table and panic.
+    /// The branch's variable ids are its own, and it inherits no variable
+    /// names; see [`Self::branch_inherit`] for the branch that does.
     ///
-    /// Because the registers start empty, the branch's variable ids do not
-    /// correspond to this heap's: its id 0 is a different variable. It
-    /// therefore does not inherit variable names either -- see
-    /// [`Self::branch_inherit`] for the case that does.
-    ///
-    /// Nothing has to be undone afterwards. A branch cannot write this
-    /// heap's cells (`IndexMut` refuses them) and binds only registers it
-    /// created, so dropping it leaves this heap exactly as it was.
-    ///
-    /// Borrows `self` for as long as the branches live, so this heap cannot
-    /// allocate while they exist -- which is exactly the invariant their
-    /// addresses depend on.
+    /// A branch cannot write this heap's cells and binds only its own
+    /// registers, so dropping it leaves this heap as it was. `self` stays
+    /// borrowed while the branches live, so it cannot allocate under them.
     pub fn branch_ground<'b>(&'b self, count: usize) -> Vec<QueryHeap<'b>> {
         self.branches(count, false)
     }
@@ -85,18 +76,12 @@ impl<'a> QueryHeap<'a> {
     /// `count` heaps that inherit this one's bindings and variable names.
     ///
     /// Each clones the variable registers, so a branch can read any term
-    /// this heap holds, bound or not, and bind those variables for itself
-    /// without the others or this heap seeing it. That is what a nested
-    /// sub-proof needs: one goal explored several ways, or explored once and
-    /// then discarded.
+    /// this heap holds, bound or not, and bind those variables without the
+    /// others or this heap seeing it. Variable ids match this heap's, so
+    /// inherited names stay correct.
     ///
-    /// Cloning the registers keeps the branch's variable ids equal to this
-    /// heap's, so the inherited names stay correct and a variable parsed as
-    /// `X` still prints as `X` inside the branch. New variables the branch
-    /// creates sit above the inherited range and are named, or not, locally.
-    ///
-    /// Costs a register vector per branch, where [`Self::branch_ground`]
-    /// costs nothing; prefer that one when the terms are already ground.
+    /// Costs a register vector per branch; prefer [`Self::branch_ground`]
+    /// when the terms are ground.
     ///
     /// # Panics
     ///
@@ -109,12 +94,9 @@ impl<'a> QueryHeap<'a> {
     ///
     /// # Panics
     ///
-    /// If this heap is itself a branch. A branch holds exactly one ancestor's
-    /// cells, so a branch of a branch would have two ranges to stitch
-    /// together between the program heap and its own. Lifting this needs the
-    /// `root` field to become a list of ancestors, and until it does, a
-    /// sub-proof that itself wants a sub-proof -- `not(not(G))` -- cannot be
-    /// built on these.
+    /// If this heap is itself a branch. A branch holds one ancestor's
+    /// cells, so a sub-proof inside a sub-proof, such as `not(not(G))`,
+    /// cannot be built on these.
     fn branches<'b>(&'b self, count: usize, inherit: bool) -> Vec<QueryHeap<'b>> {
         assert!(
             self.root.is_none(),
@@ -202,10 +184,7 @@ impl Heap for QueryHeap<'_> {
         }
     }
 
-    /// Bind variable of var_id
-    /// @var_id: variable id/bindinging index
-    /// @value: value to set in binding
-    /// @var: is binding to another variable id or an address
+    /// Bind variable `var_id` to `binding`, another variable or an address.
     fn bind(&mut self, var_id: usize, binding: VarBind) {
         self.var_regs[var_id].bind(binding);
     }

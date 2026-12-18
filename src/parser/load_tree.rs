@@ -198,11 +198,9 @@ fn check_variable_count(literals: &[Term]) -> Result<Vec<String>, ParserError> {
 
 /// Check what [`build_clause`] assumes about a meta rule before it encodes it.
 ///
-/// `build_clause` looks every declared meta variable up in the map it builds
-/// while encoding the literals, and indexes argument registers by the number
-/// of variables. Both are invariants of the *source*, so they are checked
-/// here, where the meta rule is still in hand and the failure can name it,
-/// rather than surfacing as a panic from inside the encoder.
+/// `build_clause` looks up every declared meta variable among the variables
+/// of the literals, and indexes argument registers by their number. Checked
+/// here so the error can name the meta rule.
 fn check_meta_rule_vars(literals: &[Term], meta_vars: &[String]) -> Result<(), ParserError> {
     let declared = check_variable_count(literals)?;
 

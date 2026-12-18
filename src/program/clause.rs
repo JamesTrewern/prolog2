@@ -33,28 +33,16 @@ fn flags(vars: Vec<usize>) -> BitFlag64 {
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub struct MetaData {
-    /// The lowest arg id that is a meta variable.
-    ///
-    /// Equivalent to the bit set it replaces, because the compiler packs a
-    /// meta rule's *non*-meta variables into the lower ids before encoding
-    /// its literals -- see the pre-ordering in `build_clause`. So the meta
-    /// variables are always the contiguous run
-    /// `meta_var_threshold..arg_count`, and one bound says everything the
-    /// bit set did while turning the substitution extraction into a slice
-    /// copy.
-    ///
-    /// Equal to `arg_count` when nothing is meta.
+    /// The lowest arg id that is a meta variable; the meta variables are
+    /// `meta_var_threshold..arg_count`. Equal to `arg_count` when none is.
     pub meta_var_threshold: usize,
-    /// Which meta variables may not take the same value, a bit each. Bit
-    /// `i` is meta variable `meta_var_threshold + i`: index `i` of a
-    /// `MetaSub`'s bindings.
+    /// Which meta variables may not take the same value. Bit `i` is meta
+    /// variable `meta_var_threshold + i`.
     pub constrained_meta_vars: BitFlag64,
     /// Arg ids of the meta variables in a predicate position: the functor of
     /// a literal. Set by [`Clause::with_pred_vars`].
     pub pred_vars: BitFlag64,
-    /// Whether the head's functor is one of them. Not derivable from
-    /// `pred_vars`: a constant-headed rule with a meta-variable body functor
-    /// also has its first predicate variable at the threshold.
+    /// Whether the head's functor is one of them.
     pub head_pred: bool,
 }
 
@@ -114,9 +102,8 @@ impl Clause {
                     sorted.iter().copied().eq(meta_var_threshold..arg_count)
                 },
                 "meta variables {meta_vars:?} of a clause with {arg_count} variables are not the \
-                 contiguous top run {meta_var_threshold}..{arg_count}. A single threshold \
-                 can only stand in for the bit set while the compiler keeps packing \
-                 non-meta variables into the lower ids.",
+                 contiguous top run {meta_var_threshold}..{arg_count}. The compiler \
+                 must pack non-meta variables into the lower ids.",
             );
             let meta_data = MetaData {
                 meta_var_threshold,

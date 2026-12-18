@@ -1,3 +1,5 @@
+//! [`Substitution`]: the result of one unification.
+
 use std::ops::{Deref, DerefMut};
 
 use super::{
@@ -11,8 +13,7 @@ use smallvec::SmallVec;
 /// The variables one unification bound, in the order they were bound.
 ///
 /// Held inline because unification runs tens of millions of times and almost
-/// always binds nothing: a `Box<[usize]>` here cost an allocation per call
-/// even when empty.
+/// always binds nothing.
 pub type BoundVars = SmallVec<[usize; BOUND_VARS_DEFAULT_SIZE]>;
 
 /// Substitution mapping clause `Arg` cells to heap addresses.

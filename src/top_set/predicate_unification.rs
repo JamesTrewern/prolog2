@@ -1,3 +1,10 @@
+//! Invented predicate definitions, de-duplicated across sub hypotheses.
+//!
+//! Each worker names the predicates it invents with its own variables. A
+//! [`PredDef`] is the clauses defining one such predicate, and the
+//! `PredDefTable` stores each distinct definition once, under a coined
+//! constant, by unifying an incoming definition with those already held.
+
 use crate::app::SymbolDB;
 use crate::term_utils::*;
 use std::{
@@ -28,6 +35,8 @@ use crate::{
 /// bounds the number of clause sets too.
 pub(super) const MAX_PRED_DEFS: usize = 16;
 
+/// The clauses defining one invented predicate, or one group of mutually
+/// recursive ones.
 #[derive(Debug)]
 pub(crate) struct PredDef {
     /// Sorted by `clause_idx`.
@@ -56,23 +65,14 @@ impl PredDef {
     /// Ground every substitution in this definition, coining a fresh constant
     /// for the predicate it defines.
     ///
-    /// Only the first substitution of each `MetaSub` can need a new constant.
-    /// That position is the functor of the clause head -- the predicate this
-    /// definition defines -- and it is the only variable the definition itself
-    /// introduces. Every other position is a body predicate, and a definition
-    /// is only inserted once the definitions it depends on are already in the
-    /// table (see [`Self::extract_pred_defs_from_h`], which orders them), so
-    /// by now those are bound to the constants coined for *their* heads.
+    /// Only the first binding of each `MetaSub`, the head predicate, can need
+    /// a new constant. The others are body predicates, whose definitions are
+    /// already in the table (see [`Self::extract_pred_defs_from_h`], which
+    /// orders them), so they are bound to the constants coined there.
     ///
-    /// Body positions are still rewritten from `Var` to the address they
-    /// dereference to. Leaving them as variable registers would strand them:
-    /// the merge loop resets its variable window after each worker result, so
-    /// a stored `Var` would later read back unbound and unify with anything.
-    ///
-    /// An unbound body position means a definition reached the table before
-    /// the one it depends on, which the debug assertion below reports rather
-    /// than papering over by coining a constant for a predicate that already
-    /// has one.
+    /// Body positions are rewritten from `Var` to the address they
+    /// dereference to. The merge loop resets its variables after each
+    /// worker result, so a stored `Var` would later read back unbound.
     pub(super) fn make_const(&mut self, heap: &mut impl Heap, symbols: &SymbolDB) {
         // Heads first, across every clause. A mutually recursive group is
         // collected into a single definition, so one clause's body predicate
@@ -298,13 +298,9 @@ struct Pairings<G> {
     /// definition's clauses.
     stored_heads: SmallVec<[usize; 4]>,
     /// Row by row, the bindings each pairing needs. Empty for clauses that
-    /// cannot be paired: a pairing always binds the incoming clause's head.
-    /// [`Self::branches`] for a pairing that can be made under more than
-    /// one set of bindings, which are then in `branches`.
+    /// cannot be paired.
     table: SmallVec<[G; 16]>,
     /// `(cell, bindings)` for each way of making a pairing that has several.
-    /// Only a meta clause with a symmetry between body literals that name
-    /// the definition's own predicates gives a pairing more than one.
     branches: SmallVec<[(u16, G); 4]>,
 }
 
@@ -547,37 +543,24 @@ pub(super) trait PredDefLike {
     /// [`key_from_profile`] derives the bucket keys for definitions that
     /// could unify; `None` for a definition that cannot be keyed.
     ///
-    /// Two definitions [`Self::unify`] would merge are identical except for
-    /// the names of the predicates they define: the incoming one has unbound
-    /// variables where the table entry has its coined constants. So the
-    /// profile keeps everything unification requires to match -- meta clause
-    /// ids and the ground terms' addresses -- and replaces the parts
-    /// allowed to differ with the [`OWN`] marker on both sides.
+    /// Two definitions [`Self::unify`] would merge differ only in the names
+    /// of the predicates they define: unbound variables on the incoming
+    /// side, coined constants in the table. So the profile keeps the meta
+    /// clause ids and the addresses of ground terms, and gives every
+    /// position resolving to one of the definition's own heads the [`OWN`]
+    /// marker. Recursive and mutually recursive groups key like any other.
     ///
-    /// A position resolving to one of the definition's own heads is `Own`:
-    /// before grounding that is an unbound in-group variable (the head of
-    /// this clause, or of a mutually recursive sibling), after grounding the
-    /// constant `make_const` coined for it. Both sides of a unifiable pair
-    /// classify such a position `Own`, so recursive and mutually recursive
-    /// groups key like any other definition.
+    /// The two sides can still disagree where the incoming definition
+    /// already refers, ground, to the entry's own head: it records the
+    /// address, the entry `OWN`. [`PredDefTable::insert`] covers that by
+    /// probing keys with those addresses flipped to `OWN`.
     ///
-    /// The one disagreement left is an *already ground* reference to a
-    /// constant that happens to be the candidate entry's own head: the
-    /// incoming side records its address, the entry `OWN`.
-    /// [`PredDefTable::insert`] covers exactly that case by probing
-    /// alternate keys with those addresses flipped to `OWN`.
+    /// `None` only when a position resolves to an unbound variable heading
+    /// no clause of this definition: a dependency inserted out of order.
     ///
-    /// `None` is returned only when a position resolves to an unbound
-    /// variable that heads no clause of this definition -- a dependency
-    /// inserted out of order, which `make_const` separately asserts against.
-    /// Such a definition takes the signature-scan fallback.
-    ///
-    /// Ground terms are keyed by address, so equal terms must share one
-    /// address: the collector interns every term it is sent, and
-    /// `make_const` coins each constant once. Two equal terms at different
-    /// addresses would key apart and never be compared. Like any hash,
-    /// equality of keys is necessary but not sufficient for unifiability --
-    /// the caller confirms with [`Self::unify`].
+    /// Ground terms are keyed by address, so equal terms must share one.
+    /// Equal keys do not prove a match; the caller confirms with
+    /// [`Self::unify`].
     fn key_profile(&self, heap: &impl Heap) -> Option<KeyProfile> {
         let resolve = |var_reg: VarReg| match var_reg.binding() {
             Some(VarId(var_id)) => Some(heap.var_deref(var_id)),
@@ -716,39 +699,33 @@ pub(super) fn key_from_profile(profile: &KeyProfile, flips: &[usize], program: &
     hasher.finish()
 }
 
+/// Every predicate definition found so far, each stored once.
 #[derive(Default, Debug)]
 pub(super) struct PredDefTable {
     /// Every definition, grounded, one group each.
     pred_defs: PackedMetaSubGroups,
-    /// Symbol id of each constant coined to name a predicate defined here,
-    /// mapped to the index of its definition; recorded as each definition
-    /// is inserted.
+    /// Symbol id of each coined predicate constant, mapped to the index of
+    /// its definition.
     symbol_defs: HashMap<usize, u32>,
-    /// [`PredDef::canonical_key`] of each grounded definition, mapped to its
-    /// indices in `pred_defs`. Almost always a single index: two definitions
-    /// share a key only on a genuine hash collision or when they differ in
-    /// ways the key deliberately leaves out (set contents, the wiring of a
-    /// mutually recursive group's own heads).
+    /// The key of each grounded definition (see [`key_from_profile`]),
+    /// mapped to its indices in `pred_defs`.
     buckets: HashMap<u64, SmallVec<[usize; 2]>>,
     /// [`PredDef::signature_key`] of each definition, mapped to its indices
-    /// in `pred_defs`: every definition a given one could conceivably unify
-    /// with, for incoming definitions `canonical_key` cannot key.
+    /// in `pred_defs`.
     signature_index: HashMap<u64, Vec<usize>>,
 }
 
 impl PredDefTable {
-    /// Merge `pred_def` into an existing definition, or ground it and add it.
-    ///
-    /// A keyable definition (see [`PredDef::canonical_key`]) is matched
-    /// against only the definitions in its key's bucket -- normally one or
-    /// none. One that cannot be keyed (a mutually recursive group, still
-    /// carrying unbound in-group references) falls back to scanning every
-    /// definition with the same signature, which is what the whole table used
-    /// to do for every insert.
     /// Most distinct invented-predicate constants worth enumerating flip
     /// subsets for: past this, `2^n` probes lose to one signature scan.
     const MAX_FLIPPABLE: usize = 8;
 
+    /// Merge `pred_def` into an existing definition, or ground it and add it.
+    ///
+    /// A definition is matched against only those in its key's bucket,
+    /// normally one or none. One that cannot be keyed (see
+    /// [`PredDef::key_profile`]) is matched against every definition with
+    /// the same signature.
     pub(super) fn insert(
         &mut self,
         pred_def: PredDef,
@@ -758,7 +735,7 @@ impl PredDefTable {
     ) {
         let Some(profile) = pred_def.key_profile(heap) else {
             // Unkeyable (a dependency inserted out of order): scan everything
-            // with the same signature, as the whole table once was.
+            // with the same signature.
             if self.unify_against(None, &pred_def, program, heap) {
                 return;
             }

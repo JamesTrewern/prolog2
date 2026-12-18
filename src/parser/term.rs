@@ -58,8 +58,7 @@ impl Term {
         }
     }
 
-    /// Convenience wrapper function for encode, returns address of new term
-    /// Helps to maintian old code
+    /// Encode this term onto `heap` and return its address.
     pub(super) fn encode(
         self,
         heap: &mut impl Heap,

@@ -17,7 +17,9 @@
 //! A predicate computing the length of something looks like:
 //!
 //! ```ignore
-//! let text = read_text(heap, goal_arg(heap, goal, 0), symbols)?;
+//! let Some(text) = read_text(heap, goal_arg(heap, goal, 0), symbols) else {
+//!     return PredReturn::False;
+//! };
 //! unify_with_int(heap, goal_arg(heap, goal, 1), text.chars().count() as isize)
 //! ```
 //!

@@ -56,22 +56,12 @@ pub(crate) type FnChoice = Vec<(usize, VarBind)>;
 
 /// Return type for predicate functions.
 ///
-/// A predicate either succeeds ([`PredReturn::True`]), fails ([`PredReturn::False`]),
-/// or succeeds with heap mutations and/or new sub-goals ([`PredReturn::Success`]).
-///
-/// # Variants
-///
-/// The three variants cover the full range of outcomes a predicate function can produce:
-///
-/// - [`PredReturn::True`] — pure success with no heap side-effects; equivalent to
-///   `Success(vec![], vec![])` but avoids allocating empty vecs for the common case.
-/// - [`PredReturn::False`] — deterministic failure; the engine backtracks.
-/// - [`PredReturn::Success`] — success with the variables it bound and/or new
-///   sub-goals to schedule. Either field may be empty:
-///   - `Success(bound_vars, vec![])` — binds heap cells and succeeds (the former `VarBind` case).
-///   - `Success(vec![], goals)` — schedules new sub-goals without touching the heap.
-///   - `Success(bound_vars, goals)` — both; the engine resolves
-///     the additional goals as if they had been in the clause body.
+/// - [`PredReturn::True`] — success that bound nothing and adds no goals.
+/// - [`PredReturn::False`] — failure; the engine backtracks.
+/// - [`PredReturn::Success`] — success with the variables it bound, new
+///   sub-goals to resolve, or both. Either field may be empty.
+/// - [`PredReturn::Choices`] — several alternative successes, tried in turn
+///   on backtracking.
 pub enum PredReturn {
     True,
     False,
@@ -130,10 +120,9 @@ impl PredReturn {
 ///
 /// Arguments:
 /// - `&mut QueryHeap` — the current proof's working heap
-/// - `&Hypothesis` — the current learned hypothesis
+/// - `&ActiveHypothesis` — the hypothesis learned so far
 /// - `usize` — heap address of the goal term being resolved
-/// - `&Program` — the program's predicate table
-/// - `ResolutionConfig` — engine configuration
+/// - `AppState` — the program, symbols and resolution settings
 pub type PredicateFunction =
     for<'a> fn(&mut QueryHeap<'a>, &ActiveHypothesis, usize, AppState) -> PredReturn;
 

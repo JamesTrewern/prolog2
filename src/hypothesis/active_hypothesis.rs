@@ -25,18 +25,8 @@ pub struct ActiveHypothesis {
     /// Parallel to `meta_subs`: which of each one's bindings may not take
     /// the same value, a bit per binding.
     pub constraints: SmallVec<[BitFlag64; HYPOTHESIS_DEFAULT_SIZE]>,
-    /// Var ids of predicate variables that name an invented predicate.
-    ///
-    /// A predicate variable enters this set the first time it becomes the head
-    /// of a hypothesis clause. Membership changes how goals on that variable
-    /// are resolved: `Env::choices` offers such a goal only meta clauses
-    /// and existing hypothesis clauses, never background facts, which is what
-    /// forces the search to *define* the predicate rather than alias it to a
-    /// background relation.
-    ///
-    /// Held as a list rather than a set because entries are removed on
-    /// backtracking; the [`Env`] that added an id records it so that undoing
-    /// removes the right one.
+    /// Var ids that are the head predicate of a hypothesis clause: the
+    /// invented predicates.
     invented_preds: SmallVec<[usize; HYPOTHESIS_DEFAULT_SIZE - 1]>,
 }
 
@@ -47,7 +37,7 @@ impl ActiveHypothesis {
     /// aliases one to the other, so the id recorded at invention time and the
     /// id a later goal presents may differ while naming the same predicate.
     /// Comparing raw ids would let an aliased goal escape the gate in
-    /// `Env::choices` and pick up the background facts.
+    /// `resolution::call` and pick up the background facts.
     pub fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {
         self.invented_preds
             .iter()

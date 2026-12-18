@@ -1,3 +1,6 @@
+//! [`MetaSub`]: a learned clause as a meta clause and the bindings of its
+//! meta variables, with its packed forms for storing many.
+
 use smallvec::SmallVec;
 
 use crate::bindings::{
@@ -20,13 +23,10 @@ pub(crate) type PackedMetaSub = [usize];
 
 #[derive(Debug, Clone)]
 pub struct MetaSub {
-    /// Where the meta clause sits in the predicate table's clause arena.
-    /// Only good while that table is unchanged; see
-    /// [`MetaSubTrait::template`].
+    /// Index of the meta clause in the program's clause arena.
     pub clause_idx: usize,
-    /// Inline: one `MetaSub` is recorded for every clause the search adds to
-    /// a hypothesis, so a `Vec` here cost an allocation per candidate clause
-    /// to hold a handful of registers.
+    /// Held inline: one `MetaSub` is recorded for every clause the search
+    /// adds to a hypothesis, and it holds a handful of registers.
     pub bindings: SmallVec<[VarReg; META_SUB_DEFAULT_SIZE]>,
 }
 

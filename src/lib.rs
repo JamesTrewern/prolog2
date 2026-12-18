@@ -64,8 +64,9 @@
 //! A predicate function, `pred_fn` for short, is a Rust function with the
 //! signature defined by
 //! [`predicate_modules::PredicateFunction`]. It receives the current heap, the
-//! hypothesis being constructed, the heap address of the goal term, the predicate
-//! table, and the engine configuration. It returns a [`predicate_modules::PredReturn`]
+//! hypothesis being constructed, the heap address of the goal term, and the
+//! [`AppState`](app::AppState): the program, symbols and resolution settings.
+//! It returns a [`predicate_modules::PredReturn`]
 //! indicating:
 //!
 //! - [`predicate_modules::PredReturn::True`] — success with no heap side-effects.
@@ -142,7 +143,7 @@
 
 /// Literals in a clause -- its head plus body.
 ///
-/// Measured over `colreg/setup_take_action`: 84% of clauses have 3, none had
+/// Measured over `examples/colreg/take_action.json`: 84% of clauses have 3, none had
 /// more than 5.
 pub const LITERALS_DEFAULT_SIZE: usize = 5;
 

@@ -17,7 +17,7 @@ use crate::{
 /// besides the program's own, in whichever form they are held:
 ///
 /// * [`ActiveHypothesis`] -- the proof learns: it may add clauses.
-/// * `&Hypothesis` -- read only, for testing a hypothesis that is not
+/// * `&ActiveHypothesis` -- read only, for testing a hypothesis that is not
 ///   ground and so still needs its constraints and invented predicates.
 /// * `&PackedH` -- ground clauses as packed `MetaSub`s
 ///   (`[clause_idx, bindings...]`); read only.

@@ -7,18 +7,12 @@ use crate::heap::{Heap, Tag::*};
 pub trait TermCompare: Heap {
     /// Are the terms at these two addresses structurally equal?
     ///
-    /// Both terms are walked in step with [`TermWalk`], which normalises
-    /// variables as it goes: one bound to a term is followed into it, and one
-    /// aliased to another unbound variable is reported under its
-    /// representative. That matters because variable bindings live in the
-    /// registers rather than in the cells, so two cells naming the same
-    /// variable -- `(Var, i)` where `i` is aliased to `j`, against
-    /// `(Var, j)` -- are only equal once the walk has resolved them.
+    /// Both terms are walked in step with [`TermWalk`], which follows a
+    /// bound variable into its term and reports an aliased one under its
+    /// representative, so two cells naming the same variable compare equal.
     ///
-    /// Sets are the exception to walking in step: their elements are
-    /// unordered, so they cannot be compared position by position. Each
-    /// element is matched against any element of the other set, and both
-    /// subterms are then consumed so the surrounding walk resumes after them.
+    /// Set elements are unordered, so each is matched against any element
+    /// of the other set rather than by position.
     fn term_equal(&self, addr1: usize, addr2: usize) -> bool {
         if addr1 == addr2 {
             return true;
@@ -56,26 +50,16 @@ pub trait TermCompare: Heap {
 
     /// Feed a content hash of the term at `addr` into `hasher`.
     ///
-    /// The invariant this provides is one-directional:
-    /// `term_equal(a, b)` implies equal hashes. The converse does not hold
-    /// (hash collisions, and the `Set` case below), so a hash match must
-    /// always be confirmed by [`Self::term_equal`] or unification.
+    /// `term_equal(a, b)` implies equal hashes. The converse does not hold,
+    /// so a hash match must be confirmed by [`Self::term_equal`] or
+    /// unification.
     ///
-    /// Mirrors [`Self::term_equal`] case by case:
-    ///   - the walk dereferences variables through the registers, so a bound
-    ///     variable hashes as the term it is bound to and an aliased one
-    ///     under its representative;
-    ///   - heap *addresses* are never hashed -- only tags, values, and
-    ///     symbol ids -- so the hash is stable across heap relocation
-    ///     (`shift_addrs`) and agrees between terms cloned onto different
-    ///     heaps, exactly as `term_equal` does;
-    ///   - strings hash by content, since equal text may be interned twice;
-    ///   - sets hash as their tag and length only. `sets_equal` is
-    ///     one-directional ("every element of the first matches some element
-    ///     of the second"), which no element-wise hash can reproduce without
-    ///     breaking the invariant above, so set contents are deliberately
-    ///     left out and a content mismatch is caught by the confirming
-    ///     `term_equal` instead.
+    /// - Variables are dereferenced as in [`Self::term_equal`].
+    /// - Addresses are never hashed, only tags, values and symbol ids, so
+    ///   terms cloned onto different heaps hash alike.
+    /// - Strings hash by content, since equal text may be interned twice.
+    /// - Sets hash as their tag and length only, as their elements are
+    ///   unordered.
     fn term_hash(&self, addr: usize, hasher: &mut impl std::hash::Hasher) {
         use std::hash::Hash;
         let mut walk = TermWalk::new(addr);

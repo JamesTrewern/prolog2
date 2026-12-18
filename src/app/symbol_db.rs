@@ -109,14 +109,9 @@ pub struct SymbolDB {
     /// cells are equal exactly when their values are.
     strings: RwLock<Interned>,
     /// Id the next invented symbol takes, or 0 before the first is invented.
-    ///
-    /// 0 can stand for "none" because the preloaded symbols hold the low ids.
-    /// Invented ids start at the number of interned constants, so no
-    /// constant may be interned after the first invention.
     next_inv: AtomicUsize,
     /// Source names of clause variables, keyed by the address of the `Arg`
-    /// cell: `Arg` ids are clause-local, so only the cell's position
-    /// identifies a variable within the program.
+    /// cell.
     arg_symbols: RwLock<Names<usize>>,
     /// Source names of query variables, keyed by `(var_id, heap_id)`.
     var_symbols: RwLock<Names<(usize, usize)>>,

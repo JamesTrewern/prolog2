@@ -16,14 +16,14 @@ use crate::{
 //
 //   * The program heap (`QueryHeap::prog_cells`, an immutable `&[Cell]`)
 //     holds compiled clause templates. Their variables are `Arg` cells.
-//     `Ref` cells are query-time objects and never appear here.
+//     `Var` cells are query-time objects and never appear here.
 //
 //   * The query heap (`QueryHeap::cells`) holds goals and every term
 //     `build` produces. `Arg` cells appear here only inside hypothesis
 //     clause templates learned during the proof.
 //
 // Tests therefore put clause templates in the program heap and goals in
-// the query heap, matching what `env.rs` actually does. This is not just
+// the query heap, matching what `step.rs` actually does. This is not just
 // realism: with an empty program heap the two address spaces both start at
 // zero and overlap exactly, so a bug that confuses a source address with a
 // destination address, or a term root with an arg id, can land on a
@@ -49,7 +49,7 @@ fn check_prog(symbols: &SymbolDB, cells: Vec<Cell>) -> Vec<Cell> {
     );
     assert!(
         !cells.iter().any(|c| c.0 == Var),
-        "program heap must not contain Ref cells; clause variables are Arg cells"
+        "program heap must not contain Var cells; clause variables are Arg cells"
     );
     cells
 }
@@ -58,7 +58,7 @@ fn check_prog(symbols: &SymbolDB, cells: Vec<Cell>) -> Vec<Cell> {
 // rebuild_bound_arg_terms: program space -> query space
 //---------------------------------------------------------------------
 //
-// `unify`'s `(Lis | Func | Set | Tup, Ref)` arm binds the goal's `Ref` to
+// `unify`'s `(Lis | Func | Set | Tup, Var)` arm binds the goal's `Var` to
 // the *head* address. The head is a clause template, so that address is in
 // the program heap and the term behind it may contain `Arg` cells. `Arg`
 // ids are clause-local and the program heap is shared, so leaving a query
@@ -316,7 +316,7 @@ fn rebuild_expands_arg_bound_to_query_term() {
 /// Two variables bound to the *same* program term are rebuilt
 /// independently, producing two separate copies.
 ///
-/// The copies share variables (both hold the same fresh `Ref`), so this is
+/// The copies share variables (both hold the same fresh `Var`), so this is
 /// sound, but the storage is duplicated and the two registers point at
 /// different addresses. Recorded here so that if the loop ever grows a
 /// cache, the change is deliberate.
@@ -361,7 +361,7 @@ fn two_vars_bound_to_same_term_get_separate_copies() {
 // build with meta_vars = None: clause body -> new goals
 //---------------------------------------------------------------------
 //
-// This is the `env.rs` path
+// This is the `step.rs` path
 //   `clause.body().iter().map(|&l| build(heap, &mut substitution, None, l))`.
 // The body literal is a clause template in the program heap; the goal it
 // produces must be a self-contained query-space term with every `Arg`
@@ -833,7 +833,7 @@ fn non_meta_args_pass_through_unchanged() {
 /// The unflagged guard is checked *before* the substitution, so an
 /// unflagged arg is emitted verbatim even when a binding for it exists.
 ///
-/// `env.rs` relies on this: it builds the body goals with `None` first,
+/// `step.rs` relies on this: it builds the body goals with `None` first,
 /// which populates the substitution for every arg, and only then builds
 /// the clause literals with `Some(..)`.
 #[test]
@@ -881,8 +881,7 @@ fn non_meta_arg_ignores_an_existing_binding() {
 /// leaving a free variable in predicate position.
 ///
 /// This is the state when predicate invention did not fire. Recorded to
-/// pin the current behaviour rather than to endorse it — `env.rs` still
-/// has a `todo!("push invented pred, could be ignored")` on that path.
+/// pin the current behaviour rather than to endorse it.
 #[test]
 fn unbound_meta_var_creates_fresh_var() {
     let mut prog = ProgramHeap::new();
@@ -947,7 +946,7 @@ fn meta_var_bound_to_var_emits_var() {
     assert_eq!(heap.var_regs.len(), 2, "no variable should be invented");
 }
 
-/// The full `env.rs` sequence for a meta clause: body goals are built with
+/// The full `step.rs` sequence for a meta clause: body goals are built with
 /// `None`, then the clause literals with `Some(meta_vars)`.
 ///
 /// Metarule `P(X,Y) :- Q(X,Y)` with `P = p` and `Q = q` must yield the goal
@@ -988,9 +987,9 @@ fn metarule_end_to_end_matches_env_ordering() {
     sub.set_arg(2, Addr(9)); // P
     sub.set_arg(3, Addr(10)); // Q
 
-    // env.rs: build the body goals first, with no threshold.
+    // step.rs: build the body goals first, with no threshold.
     let goal = build(&mut heap, &mut sub, None, 5);
-    // env.rs: then build the clause literals, with Some(threshold).
+    // step.rs: then build the clause literals, with Some(threshold).
     let new_head = build(&mut heap, &mut sub, Some(meta_threshold), 1);
     let new_body = build(&mut heap, &mut sub, Some(meta_threshold), 5);
 
@@ -1117,20 +1116,12 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
 // Hypothesis clauses: query space -> query space
 //---------------------------------------------------------------------
 //
-// Learned clauses are the one place `Arg` cells live in mutable memory.
-// They are produced by `build(.., Some(meta_vars), ..)` into `cells`, and
-// when such a clause is later selected as a candidate its literals are read
-// straight back out of `cells` — source and destination in the same buffer.
+// `build` reading a clause that itself sits in the query heap, source and
+// destination in the same buffer. The engine resolves a learned clause from
+// its `MetaSub` instead, so this pins `build` alone.
 //
-// They can also hold `Ref` cells, because a substituted meta var may emit
-// one. `next_cell` dereferences refs and inlines whatever they point at, so
-// a ref that is bound by the time the clause is read materialises its value
-// into the new term. That is how a constant enters a learned clause: the
-// clause is stored holding a variable, and reading it later yields the
-// constant that variable acquired.
-//
-// A consequence worth stating plainly: a hypothesis clause's meaning is not
-// fixed when it is stored, only when it is read.
+// Such a clause can hold `Var` cells. `next_cell` dereferences them, so a
+// variable bound by the time the clause is read is built as its value.
 
 /// A bound ref materialises its value. This is the constant-introduction
 /// mechanism.
@@ -1400,7 +1391,7 @@ fn hypothesis_var_binding_is_time_dependent() {
 //
 // Groups A-C hand-construct substitutions, which proves `build` does what
 // it is told but not that it is ever told the right thing. These tests run
-// the sequence `env.rs` actually runs -- unify, then
+// the sequence `step.rs` actually runs -- unify, then
 // `rebuild_bound_arg_terms`, then `build` for each body literal -- so the
 // contract between `unify` and `build` is exercised rather than assumed.
 // ---------------------------------------------------------------------
@@ -1439,7 +1430,7 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
 
     let mut sub = unify(&mut heap, 1, q, 31).expect("p(A0) must unify with p(X)");
 
-    // `Arg` against `Ref` records a variable binding, not an address, so
+    // `Arg` against `Var` records a variable binding, not an address, so
     // nothing was bound in the heap and there is nothing to rebuild.
     assert_eq!(sub.arg(0), Some(VarId(0)));
     assert!(sub.is_empty(), "no heap variable was bound");

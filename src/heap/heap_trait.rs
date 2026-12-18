@@ -1,3 +1,6 @@
+//! [`Heap`]: cell storage and variable bindings, shared by the program
+//! heap and the query heap.
+
 use super::{Cell, HeapPoint, Tag::*};
 use crate::bindings::VarBind::{self, *};
 use std::ops::{Index, IndexMut, Range, RangeFrom};
