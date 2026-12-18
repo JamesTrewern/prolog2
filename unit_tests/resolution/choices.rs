@@ -67,10 +67,10 @@ fn hypothesis_clauses_added_later_are_not_offered() {
 /// skipping, since it needs the clause's substitution to decide.
 #[test]
 fn a_protected_cursor_reports_it_and_still_indexes_every_clause() {
-    let protected = Choices::with_protected_hypothesis(2);
-    assert!(protected.protects_hypothesis());
+    let protected = Choices::with_protected_inv_preds(2);
+    assert!(protected.protects_inv_preds());
     assert_eq!(drain(protected), vec![101, 100]);
-    assert!(!Choices::with_hypothesis(2).protects_hypothesis());
+    assert!(!Choices::with_hypothesis(2).protects_inv_preds());
 }
 
 #[test]

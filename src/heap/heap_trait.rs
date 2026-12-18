@@ -23,7 +23,7 @@ pub trait Heap:
     /// Which heap this is, for naming its variables: a variable id means
     /// nothing outside the heap that created it. `usize::MAX` for a heap
     /// whose variables are never named.
-    fn get_id(&self) -> usize {
+    fn id(&self) -> usize {
         usize::MAX
     }
 
@@ -46,7 +46,7 @@ pub trait Heap:
     /// Or return Addr(addr)
     fn var_deref(&self, var_id: usize) -> VarBind;
 
-    fn get_deref_cell(&self, addr: usize) -> Cell {
+    fn deref_cell(&self, addr: usize) -> Cell {
         if let (Var, var_id) = self[addr] {
             match self.var_deref(var_id) {
                 VarId(var_id) => (Var, var_id),
@@ -58,7 +58,7 @@ pub trait Heap:
     }
 
     /// Is `addr` a program cell? Only those have parsed `Arg` names.
-    fn prog_addr(&self, _addr: usize) -> bool {
+    fn is_prog_addr(&self, _addr: usize) -> bool {
         true
     }
 

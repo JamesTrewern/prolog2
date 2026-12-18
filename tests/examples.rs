@@ -460,7 +460,7 @@ const COLREG_CONF: ResolutionConfig = ResolutionConfig {
     max_depth: 5,
     max_clause: 2,
     debug: false,
-    protect_h_preds: true,
+    protect_inv_preds: true,
 };
 
 #[test]

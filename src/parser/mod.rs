@@ -3,23 +3,23 @@
 //! Converts Prolog source text into compiled heap terms via three stages:
 //! tokenisation ([`tokeniser`](crate::parser::tokeniser)), syntax tree
 //! construction ([`build_tree`](crate::parser::build_tree)), and heap encoding
-//! ([`execute_tree`](crate::parser::execute_tree)).
+//! ([`load_tree`](crate::parser::load_tree)).
 
 mod build_tree;
-mod execute_tree;
+mod load_tree;
 mod symmetry;
 mod term;
 mod tokeniser;
 
 pub(crate) use build_tree::TokenStream;
-pub(crate) use execute_tree::{build_clause, execute_tree, Namespaces};
+pub(crate) use load_tree::{build_clause, load_tree, Namespaces};
 pub(crate) use tokeniser::tokenise;
 
 // What the test helpers build a clause from source with.
 #[cfg(test)]
 pub(crate) use build_tree::TreeClause;
 #[cfg(test)]
-pub(crate) use execute_tree::{extract_meta_rule_vars, extract_var_names_from_set};
+pub(crate) use load_tree::{extract_meta_rule_vars, extract_var_names_from_set};
 
 use std::fmt;
 

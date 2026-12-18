@@ -1,7 +1,7 @@
 use super::{symmetries, Rule};
 use crate::parser::{
     build_tree::TreeClause,
-    execute_tree::{extract_meta_rule_vars, strip_namespaces},
+    load_tree::{extract_meta_rule_vars, strip_namespaces},
     term::Term,
     tokenise, TokenStream,
 };

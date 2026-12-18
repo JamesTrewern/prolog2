@@ -39,7 +39,7 @@ fn clone_var_reg_reuses_var_map_for_repeated_unbound_variable() {
     let second = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut var_map);
 
     assert!(
-        first.var(),
+        first.is_var(),
         "an unbound variable should clone to another variable"
     );
     assert_eq!(
@@ -52,7 +52,7 @@ fn clone_var_reg_reuses_var_map_for_repeated_unbound_variable() {
 fn clone_var_reg_clones_a_direct_address_binding() {
     let symbols = test_symbols();
     let mut proof_heap = QueryHeap::new(&[]);
-    let sym = symbols.set_const("q");
+    let sym = symbols.insert_const("q");
     let addr_q = proof_heap.heap_push((Con, sym));
 
     let mut dst = QueryHeap::detached();
@@ -65,7 +65,7 @@ fn clone_var_reg_clones_a_direct_address_binding() {
         &mut var_map,
     );
 
-    assert!(cloned.addr());
+    assert!(cloned.is_addr());
     assert_eq!(dst[cloned.value()], (Con, sym));
 }
 
@@ -76,7 +76,7 @@ fn clone_var_reg_inlines_a_variable_bound_since_the_meta_sub_was_recorded() {
     // unbound variable, with the proof later binding that variable to an
     // address before extraction runs.
     let mut proof_heap = QueryHeap::new(&[]);
-    let sym = symbols.set_const("p");
+    let sym = symbols.insert_const("p");
     let addr_p = proof_heap.heap_push((Con, sym));
     let v = proof_heap.new_var(VarReg::UNBOUND);
     proof_heap.bind(v, Addr(addr_p));
@@ -87,7 +87,7 @@ fn clone_var_reg_inlines_a_variable_bound_since_the_meta_sub_was_recorded() {
     let cloned = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut var_map);
 
     assert!(
-        cloned.addr(),
+        cloned.is_addr(),
         "a variable bound to an address must be inlined, not left as a stale variable reference"
     );
     assert_eq!(dst[cloned.value()], (Con, sym));
@@ -109,7 +109,7 @@ fn clone_meta_sub_preserves_clause_idx_and_translates_subs() {
 
     assert_eq!(cloned.clause_idx, 7);
     assert_eq!(cloned.bindings.len(), 2);
-    assert!(cloned.bindings[0].var() && cloned.bindings[1].var());
+    assert!(cloned.bindings[0].is_var() && cloned.bindings[1].is_var());
     assert_ne!(
         cloned.bindings[0], cloned.bindings[1],
         "distinct source variables should map to distinct destination variables"
@@ -123,8 +123,8 @@ fn extract_hypothesis_keeps_constant_headed_clauses() {
     // whose only predicate variable is in its body.
     let (prog, table, clause_idx) = prog_with_meta_rule();
     let mut proof_heap = QueryHeap::new(&prog);
-    let p = proof_heap.heap_push((Con, test_symbols().set_const("p")));
-    let q = proof_heap.heap_push((Con, test_symbols().set_const("q")));
+    let p = proof_heap.heap_push((Con, test_symbols().insert_const("p")));
+    let q = proof_heap.heap_push((Con, test_symbols().insert_const("q")));
     let body_var = proof_heap.new_var(VarReg::UNBOUND);
     let meta_subs = vec![
         MetaSub {
@@ -176,7 +176,7 @@ fn extract_hypothesis_lifts_predicate_variable_headed_clauses() {
     let bindings = &pred_defs[0].meta_subs[0].bindings;
     assert_eq!(bindings.len(), 2);
     assert!(
-        bindings[0].var(),
+        bindings[0].is_var(),
         "an unbound predicate clones to a variable"
     );
     assert_eq!(
@@ -195,7 +195,7 @@ fn extract_hypothesis_uses_a_fresh_var_map_each_call() {
     let (prog, table, clause_idx) = prog_with_meta_rule();
     let mut proof_heap = QueryHeap::new(&prog);
     let pred_var = proof_heap.new_var(VarReg::UNBOUND);
-    let q = proof_heap.heap_push((Con, test_symbols().set_const("q")));
+    let q = proof_heap.heap_push((Con, test_symbols().insert_const("q")));
     let meta_sub = MetaSub {
         clause_idx,
         bindings: smallvec![VarReg::from_var(pred_var), VarReg::from_addr(q)],

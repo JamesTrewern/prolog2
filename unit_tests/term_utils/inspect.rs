@@ -10,9 +10,9 @@ use crate::term_utils::*;
 #[test]
 fn symbol_arity() {
     let symbols = test_symbols();
-    let p = symbols.set_const("p");
-    let f = symbols.set_const("f");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let f = symbols.insert_const("f");
+    let a = symbols.insert_const("a");
 
     let mut heap = QueryHeap::new(&[]);
 

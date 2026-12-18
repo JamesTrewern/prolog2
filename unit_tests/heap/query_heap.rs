@@ -4,7 +4,7 @@ impl super::QueryHeap<'_> {
         println!("Var Regs");
         println!("------------");
         for (i, var_reg) in self.var_regs.iter().enumerate() {
-            match var_reg.get_bind() {
+            match var_reg.binding() {
                 Some(bind) => println!("{i:3}: {bind:?}"),
                 None => println!("{i:3}: UNBOUND"),
             }
@@ -19,17 +19,17 @@ mod branch_tests {
     use crate::test_helpers::test_symbols;
 
     fn name(heap: &QueryHeap, var_id: usize) -> Option<&'static str> {
-        test_symbols().var_symbol(var_id, heap.get_id())
+        test_symbols().var_symbol(var_id, heap.id())
     }
 
     /// A heap with one named, bound variable and one named, unbound one.
     fn parent() -> QueryHeap<'static> {
         let mut heap = QueryHeap::new(&[]);
-        let a = test_symbols().set_const("a");
+        let a = test_symbols().insert_const("a");
         let bound = heap.set_var(None); // var 0, cell 0
         let unbound = heap.set_var(None); // var 1, cell 1
-        test_symbols().set_var_symbol(bound, heap.get_id(), "X");
-        test_symbols().set_var_symbol(unbound, heap.get_id(), "Y");
+        test_symbols().set_var_symbol(bound, heap.id(), "X");
+        test_symbols().set_var_symbol(unbound, heap.id(), "Y");
         let a_addr = heap.heap_push((Con, a));
         heap.bind(bound, Addr(a_addr));
         heap
@@ -78,7 +78,7 @@ mod branch_tests {
         // Above the inherited registers, so it cannot collide with X or Y.
         let fresh = branch.set_var(None);
         assert_eq!(fresh, 2);
-        test_symbols().set_var_symbol(fresh, branch.get_id(), "Z");
+        test_symbols().set_var_symbol(fresh, branch.id(), "Z");
 
         assert_eq!(name(branch, fresh).unwrap(), "Z");
         assert_eq!(name(branch, 0).unwrap(), "X", "inherited name intact");

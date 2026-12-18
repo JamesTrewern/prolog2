@@ -10,8 +10,8 @@ use crate::term_utils::*;
 #[test]
 fn dereference() {
     let symbols = test_symbols();
-    let f = symbols.set_const("f");
-    let a = symbols.set_const("a");
+    let f = symbols.insert_const("f");
+    let a = symbols.insert_const("a");
 
     let mut heap = QueryHeap::new(&[]);
     heap.var_regs.extend_from_slice(&[
@@ -63,7 +63,7 @@ fn dereference() {
 #[test]
 fn an_invented_symbol_is_named_by_its_number() {
     let symbols = &crate::app::SymbolDB::new();
-    let constant = symbols.set_const("named");
+    let constant = symbols.insert_const("named");
     let first = symbols.next_inv();
     let second = symbols.next_inv();
 

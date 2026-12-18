@@ -92,7 +92,7 @@ mod template_tests {
         program
             .add_clause_to_predicate(meta.clone(), (0, 2))
             .unwrap();
-        let p = symbols.set_const("p");
+        let p = symbols.insert_const("p");
         let p = prog_heap.heap_push((Con, p));
         let meta_sub = MetaSub {
             clause_idx: crate::test_helpers::clause_index(&program, &meta),
@@ -143,7 +143,7 @@ mod template_tests {
 }
 
 mod constraint_tests {
-    use super::super::check_constraints;
+    use super::super::constraints_hold;
     use crate::bindings::{
         VarBind::{Addr, VarId},
         VarReg,
@@ -155,7 +155,7 @@ mod constraint_tests {
     /// Constrain every one of `vars`, each held as a register naming it.
     fn check(heap: &QueryHeap, vars: &[usize]) -> bool {
         let regs: Vec<VarReg> = vars.iter().map(|&var| VarReg::from_var(var)).collect();
-        check_constraints(heap, &regs, BitFlag::full(vars.len()))
+        constraints_hold(heap, &regs, BitFlag::full(vars.len()))
     }
 
     /// A heap with `n` unbound variable registers and nothing else.
@@ -202,8 +202,8 @@ mod constraint_tests {
     #[test]
     fn members_bound_to_distinct_constants_pass() {
         let mut heap = heap_with_vars(2);
-        let a = test_symbols().set_const("a");
-        let b = test_symbols().set_const("b");
+        let a = test_symbols().insert_const("a");
+        let b = test_symbols().insert_const("b");
         let addr_a = heap.heap_push((Con, a));
         let addr_b = heap.heap_push((Con, b));
         heap.bind(0, Addr(addr_a));
@@ -216,8 +216,8 @@ mod constraint_tests {
     #[test]
     fn structurally_equal_terms_at_different_addresses_fail() {
         let mut heap = heap_with_vars(2);
-        let p = test_symbols().set_const("p");
-        let a = test_symbols().set_const("a");
+        let p = test_symbols().insert_const("p");
+        let a = test_symbols().insert_const("a");
         let first = heap.heap_push((Comp, 2));
         heap.heap_push((Con, p));
         heap.heap_push((Con, a));
@@ -239,7 +239,7 @@ mod constraint_tests {
     #[test]
     fn a_bound_and_an_unbound_member_pass() {
         let mut heap = heap_with_vars(2);
-        let a = test_symbols().set_const("a");
+        let a = test_symbols().insert_const("a");
         let addr = heap.heap_push((Con, a));
         heap.bind(0, Addr(addr));
         assert!(check(&heap, &[0, 1]));
@@ -276,38 +276,38 @@ mod constraint_tests {
     #[test]
     fn registers_holding_equal_terms_fail() {
         let mut heap = heap_with_vars(0);
-        let a = test_symbols().set_const("a");
+        let a = test_symbols().insert_const("a");
         let first = heap.heap_push((Con, a));
         let second = heap.heap_push((Con, a));
         let regs = [VarReg::from_addr(first), VarReg::from_addr(second)];
-        assert!(!check_constraints(&heap, &regs, 0b11));
+        assert!(!constraints_hold(&heap, &regs, 0b11));
     }
 
     /// A term register against a variable bound to an equal term.
     #[test]
     fn a_term_register_and_a_variable_bound_to_the_same_term_fail() {
         let mut heap = heap_with_vars(1);
-        let a = test_symbols().set_const("a");
+        let a = test_symbols().insert_const("a");
         let first = heap.heap_push((Con, a));
         let second = heap.heap_push((Con, a));
         heap.bind(0, Addr(second));
         let regs = [VarReg::from_addr(first), VarReg::from_var(0)];
-        assert!(!check_constraints(&heap, &regs, 0b11));
+        assert!(!constraints_hold(&heap, &regs, 0b11));
     }
 
     /// Only flagged registers are compared.
     #[test]
     fn unflagged_registers_are_ignored() {
         let mut heap = heap_with_vars(1);
-        let a = test_symbols().set_const("a");
+        let a = test_symbols().insert_const("a");
         let addr = heap.heap_push((Con, a));
         let regs = [
             VarReg::from_addr(addr),
             VarReg::from_addr(addr),
             VarReg::from_var(0),
         ];
-        assert!(check_constraints(&heap, &regs, 0b101));
-        assert!(check_constraints(&heap, &regs, 0b110));
-        assert!(!check_constraints(&heap, &regs, 0b011));
+        assert!(constraints_hold(&heap, &regs, 0b101));
+        assert!(constraints_hold(&heap, &regs, 0b110));
+        assert!(!constraints_hold(&heap, &regs, 0b011));
     }
 }

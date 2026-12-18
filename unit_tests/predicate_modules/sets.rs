@@ -89,7 +89,7 @@ fn set_intersection_empty() {
     let results = query_result("set_intersection({a, b}, {c, d}, X).");
     assert_eq!(results.len(), 1);
     // Empty set — should be `{}`? Actually an empty set is (Set, 0) which displays as... let's check
-    // With 0 elements the set_string would produce "{" then pop -> "" then "}" = "}"
+    // With 0 elements the insert_string would produce "{" then pop -> "" then "}" = "}"
     // That's a display edge case. Let's just check it succeeds.
 }
 

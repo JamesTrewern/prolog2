@@ -50,7 +50,7 @@ fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
     assert!(head_is_invented(&heap, &hypothesis, &substitution, head));
 
     // Bound to a constant since, the predicate is no longer invented.
-    let p = test_symbols().set_const("step_tests_p");
+    let p = test_symbols().insert_const("step_tests_p");
     let p_addr = heap.heap_push((Con, p));
     heap.var_regs[0] = Addr(p_addr).into();
     assert!(!head_is_invented(&heap, &hypothesis, &substitution, head));
@@ -60,7 +60,7 @@ fn a_head_register_recorded_before_its_variable_was_bound_is_dereferenced() {
 fn a_head_bound_to_a_constant_is_not_invented() {
     let mut heap = QueryHeap::new(&[]);
     let head = template_head(&mut heap);
-    let p = test_symbols().set_const("step_tests_p");
+    let p = test_symbols().insert_const("step_tests_p");
     let p_addr = heap.heap_push((Con, p));
     let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);
@@ -73,7 +73,7 @@ fn a_head_bound_to_a_constant_is_not_invented() {
 #[test]
 fn a_constant_headed_template_is_not_invented() {
     let mut heap = QueryHeap::new(&[]);
-    let p = test_symbols().set_const("step_tests_p");
+    let p = test_symbols().insert_const("step_tests_p");
     heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let mut hypothesis = ActiveHypothesis::default();
@@ -126,14 +126,14 @@ mod fixture {
     /// The program clauses of `name/arity`.
     pub(super) fn clauses<'a>(app: &'a App, name: &str, arity: usize) -> &'a [Clause] {
         app.program
-            .get_predicate_clauses((app.symbols.set_const(name), arity))
+            .predicate_clauses((app.symbols.insert_const(name), arity))
             .expect("predicate should be in the test program")
     }
 
     /// The one meta clause of the test program.
     pub(super) fn meta_clause(app: &App) -> &Clause {
         &app.program
-            .get_variable_clauses(1)
+            .variable_clauses(1)
             .expect("the test program has a meta clause")[0]
     }
 
@@ -172,7 +172,7 @@ mod call_tests {
         let Call::Clauses(mut choices) = call else {
             panic!("expected clause choices, got {call:?}");
         };
-        let protected = choices.protects_hypothesis();
+        let protected = choices.protects_inv_preds();
         let mut program = Vec::new();
         while let Some(clause) = choices.next() {
             program.push(clause.to_string(heap, &app.symbols));
@@ -504,7 +504,7 @@ mod expand_tests {
             .meta_sub
             .bindings
             .iter()
-            .map(|reg| format!("{:?}", reg.get_bind()))
+            .map(|reg| format!("{:?}", reg.binding()))
             .collect();
         bindings.sort();
         assert_eq!(bindings.len(), 2);
@@ -549,7 +549,7 @@ mod head_constraint_tests {
         let goal = goal(&app, &mut heap, query);
         let meta_fact = &app
             .program
-            .get_variable_clauses(2)
+            .variable_clauses(2)
             .expect("the test program has a meta fact")[0];
         try_clause(&mut heap, goal, meta_fact, &ActiveHypothesis::default()).is_some()
     }

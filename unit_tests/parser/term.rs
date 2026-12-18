@@ -49,7 +49,7 @@ fn encode_var() {
 fn encode_unit() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
+    let a = symbols.insert_const("a");
 
     let mut heap = QueryHeap::new(&prog);
     let unit = Constant("a".into());
@@ -99,9 +99,9 @@ fn encode_unit() {
 fn program_encode_compound() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p_id = symbols.set_const("p");
-    let a_id = symbols.set_const("a");
-    let f_id = symbols.set_const("f");
+    let p_id = symbols.insert_const("p");
+    let a_id = symbols.insert_const("a");
+    let f_id = symbols.insert_const("f");
 
     let p = Constant("p".into());
     let q = Variable("Q".into());
@@ -230,9 +230,9 @@ fn program_encode_compound() {
 fn query_encode_compound() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p_id = symbols.set_const("p");
-    let a_id = symbols.set_const("a");
-    let f_id = symbols.set_const("f");
+    let p_id = symbols.insert_const("p");
+    let a_id = symbols.insert_const("a");
+    let f_id = symbols.insert_const("f");
 
     let p = Constant("p".into());
     let q = Variable("Q".into());
@@ -356,9 +356,9 @@ fn query_encode_compound() {
 fn program_encode_tuple() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p_id = symbols.set_const("p");
-    let a_id = symbols.set_const("a");
-    let f_id = symbols.set_const("f");
+    let p_id = symbols.insert_const("p");
+    let a_id = symbols.insert_const("a");
+    let f_id = symbols.insert_const("f");
 
     let p = Constant("p".into());
     let q = Variable("Q".into());
@@ -488,9 +488,9 @@ fn program_encode_tuple() {
 fn query_encode_tuple() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p_id = symbols.set_const("p");
-    let a_id = symbols.set_const("a");
-    let f_id = symbols.set_const("f");
+    let p_id = symbols.insert_const("p");
+    let a_id = symbols.insert_const("a");
+    let f_id = symbols.insert_const("f");
 
     let p = Constant("p".into());
     let q = Variable("Q".into());
@@ -614,9 +614,9 @@ fn query_encode_tuple() {
 fn program_encode_set() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p_id = symbols.set_const("p");
-    let a_id = symbols.set_const("a");
-    let f_id = symbols.set_const("f");
+    let p_id = symbols.insert_const("p");
+    let a_id = symbols.insert_const("a");
+    let f_id = symbols.insert_const("f");
 
     let p = Constant("p".into());
     let q = Variable("Q".into());
@@ -736,9 +736,9 @@ fn program_encode_set() {
 fn query_encode_set() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p_id = symbols.set_const("p");
-    let a_id = symbols.set_const("a");
-    let f_id = symbols.set_const("f");
+    let p_id = symbols.insert_const("p");
+    let a_id = symbols.insert_const("a");
+    let f_id = symbols.insert_const("f");
 
     let p = Constant("p".into());
     let q = Variable("Q".into());
@@ -852,7 +852,7 @@ fn query_encode_set() {
 fn program_encode_list() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a_id = symbols.set_const("a");
+    let a_id = symbols.insert_const("a");
 
     let q = Variable("Q".into());
     let x = Variable("X".into());
@@ -924,7 +924,7 @@ fn program_encode_list() {
 fn query_encode_list() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a_id = symbols.set_const("a");
+    let a_id = symbols.insert_const("a");
 
     let q = Variable("Q".into());
     let x = Variable("X".into());

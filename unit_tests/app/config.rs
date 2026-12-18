@@ -110,9 +110,9 @@ mod builder_tests {
             .max_depth(7)
             .max_clause(2)
             .debug(true)
-            .protect_h_preds(false);
+            .protect_inv_preds(false);
         assert_eq!((config.max_depth, config.max_clause), (7, 2));
-        assert!(config.debug && !config.protect_h_preds);
+        assert!(config.debug && !config.protect_inv_preds);
     }
 
     #[test]

@@ -147,7 +147,7 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
         let mut addr = self.next_addr()?;
         let mut cell = heap[addr];
         match cell {
-            (Arg, arg_id) if let Some(var_bind) = sub.get_arg(arg_id) => {
+            (Arg, arg_id) if let Some(var_bind) = sub.arg(arg_id) => {
                 if let VarId(var_id) = var_bind {
                     self.handle_var_bind(heap.var_deref(var_id), heap, &mut addr, &mut cell);
                 } else {

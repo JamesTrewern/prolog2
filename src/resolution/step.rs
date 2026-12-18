@@ -13,7 +13,7 @@ use crate::term_utils::*;
 use crate::{
     bindings::{ArgRegs, Substitution, VarBind::VarId, VarReg},
     heap::{Heap, QueryHeap, Tag},
-    hypothesis::{check_constraints, Hypothesis, MetaSub},
+    hypothesis::{constraints_hold, Hypothesis, MetaSub},
     predicate_modules::PredicateFunction,
     program::{BitFlag64, Clause, MetaData, PredicateRef, Program},
 };
@@ -42,7 +42,7 @@ pub(crate) struct Learned {
 
 /// Find what `goal` resolves against.
 ///
-/// `protect` is `ResolutionConfig::protect_h_preds`, which keeps invented
+/// `protect_inv_preds` is `ResolutionConfig::protect_inv_preds`, which keeps invented
 /// predicates apart from the program in both directions:
 ///
 /// * a goal on an invented predicate is not offered body clauses, so it is
@@ -59,7 +59,7 @@ pub(crate) fn call<'a>(
     goal: usize,
     hypothesis: &impl Hypothesis,
     program: &'a Program,
-    protect: bool,
+    protect_inv_preds: bool,
 ) -> Call<'a> {
     match heap[goal].0 {
         Tag::Tup => return Call::Conjunction(heap.str_args(goal)),
@@ -72,25 +72,24 @@ pub(crate) fn call<'a>(
     match heap.symbol_arity(goal) {
         // A variable predicate.
         (0, arity) => {
-            let invented = protect
+            let invented = protect_inv_preds
                 && heap
                     .pred_var(goal)
                     .is_some_and(|var_id| hypothesis.is_invented_pred(heap, var_id));
             // The hypothesis is offered whole: the goal may be the invented
             // predicate, and its own clauses are the ones it needs.
-            let choices =
-                Choices::with_hypothesis(len).var_pred(program.get_variable_clauses(arity));
+            let choices = Choices::with_hypothesis(len).var_pred(program.variable_clauses(arity));
             Call::Clauses(if invented {
                 choices
             } else {
-                choices.body_preds(program.get_body_clauses(arity))
+                choices.body_preds(program.body_clauses(arity))
             })
         }
-        (symbol, arity) => match program.get_predicate((symbol, arity)) {
+        (symbol, arity) => match program.predicate((symbol, arity)) {
             Some(PredicateRef::Function(function)) => Call::Function(function),
             Some(PredicateRef::Clauses(clauses)) => {
-                let choices = if protect {
-                    Choices::with_protected_hypothesis(len)
+                let choices = if protect_inv_preds {
+                    Choices::with_protected_inv_preds(len)
                 } else {
                     Choices::with_hypothesis(len)
                 };
@@ -99,7 +98,7 @@ pub(crate) fn call<'a>(
             // Capture of an invented predicate by the target is left to the
             // constraints of the clause that introduced them.
             None => Call::Clauses(
-                Choices::with_hypothesis(len).var_pred(program.get_variable_clauses(arity)),
+                Choices::with_hypothesis(len).var_pred(program.variable_clauses(arity)),
             ),
         },
     }
@@ -121,7 +120,7 @@ pub(crate) fn try_clause(
         .as_ref()
         .is_none_or(|meta_data| check_head_constraints(heap, &substitution.arg_regs, meta_data));
     if head_holds {
-        constraints_hold(heap, hypothesis, &substitution).then_some(substitution)
+        check_constraints(heap, hypothesis, &substitution).then_some(substitution)
     } else {
         heap.unbind(&substitution.bound_vars);
         None
@@ -132,7 +131,7 @@ pub(crate) fn try_clause(
 /// the meta clause it instantiates, to [`expand_hypothesis`] with.
 ///
 /// The clause is tried through that meta clause, with the registers of its
-/// meta variables loaded as they were recorded. With `protect`, a clause
+/// meta variables loaded as they were recorded. With `protect_inv_preds`, a clause
 /// headed by an invented predicate is not tried.
 #[inline]
 pub(crate) fn try_hypothesis<'t>(
@@ -141,7 +140,7 @@ pub(crate) fn try_hypothesis<'t>(
     index: usize,
     hypothesis: &'t impl Hypothesis,
     program: &'t Program,
-    protect: bool,
+    protect_inv_preds: bool,
 ) -> Option<(&'t Clause, Substitution)> {
     let template = hypothesis.template(index, program);
     let threshold = template
@@ -156,11 +155,11 @@ pub(crate) fn try_hypothesis<'t>(
     );
 
     let head = template.head();
-    if protect && head_is_invented(heap, hypothesis, &substitution, head) {
+    if protect_inv_preds && head_is_invented(heap, hypothesis, &substitution, head) {
         return None;
     }
     let substitution = unify_from(heap, substitution, head, goal)?;
-    constraints_hold(heap, hypothesis, &substitution).then_some((template, substitution))
+    check_constraints(heap, hypothesis, &substitution).then_some((template, substitution))
 }
 
 /// Build the goals that replace `goal` after [`try_clause`] succeeded with
@@ -175,8 +174,8 @@ pub(crate) fn expand(
 ) -> (Vec<usize>, Option<Learned>) {
     let goals = body_goals(heap, clause, substitution);
     let learned = clause
-        .meta()
-        .then(|| learned(heap, goal, clause, substitution, program));
+        .is_meta()
+        .then(|| learn_clause(heap, goal, clause, substitution, program));
     (goals, learned)
 }
 
@@ -201,14 +200,14 @@ fn check_head_constraints(heap: &QueryHeap, arg_regs: &ArgRegs, meta_data: &Meta
     let meta_regs = &arg_regs[meta_data.meta_var_threshold..];
     let in_head = meta_regs
         .iter()
-        .rposition(VarReg::bound)
+        .rposition(VarReg::is_bound)
         .map_or(0, |last| last + 1);
-    check_constraints(heap, &meta_regs[..in_head], meta_data.constrained_meta_vars)
+    constraints_hold(heap, &meta_regs[..in_head], meta_data.constrained_meta_vars)
 }
 
 /// Whether the hypothesis' constraints hold under a unification; if not,
 /// its bindings are undone.
-fn constraints_hold(
+fn check_constraints(
     heap: &mut QueryHeap,
     hypothesis: &impl Hypothesis,
     substitution: &Substitution,
@@ -236,7 +235,7 @@ fn body_goals(
 
 /// The hypothesis clause made by resolving `goal` with the meta clause
 /// `clause`, once its body is built.
-fn learned(
+fn learn_clause(
     heap: &QueryHeap,
     goal: usize,
     clause: &Clause,
@@ -252,7 +251,7 @@ fn learned(
     debug_assert!(
         substitution.arg_regs[threshold..clause.max_arg]
             .iter()
-            .all(VarReg::bound),
+            .all(VarReg::is_bound),
         "a meta variable of the matched clause was left unbound"
     );
     let clause_idx = program
@@ -295,7 +294,7 @@ fn head_is_invented(
     }
     match heap[head + 1] {
         (Tag::Arg, arg_id) => matches!(
-            substitution.get_arg(arg_id),
+            substitution.arg(arg_id),
             Some(VarId(var_id)) if matches!(
                 heap.var_deref(var_id),
                 VarId(rep) if hypothesis.is_invented_pred(heap, rep)

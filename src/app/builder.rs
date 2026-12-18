@@ -8,7 +8,7 @@ use super::config::{
 };
 use crate::{
     heap::ProgramHeap,
-    parser::{execute_tree, tokenise, Namespaces, TokenStream},
+    parser::{load_tree, tokenise, Namespaces, TokenStream},
     predicate_modules::{maths::set_approx_tolerance, PredicateModule, STANDARD_MODULES},
     program::Program,
     Error, Result,
@@ -306,7 +306,7 @@ impl App {
     /// [`Error::NameSpace`] if a meta rule uses a namespace that does not exist.
     pub fn load_code(mut self, code: impl AsRef<str>) -> Result<Self> {
         let syntax_tree = TokenStream::new(tokenise(code)?).parse_all()?;
-        execute_tree(
+        load_tree(
             syntax_tree,
             &mut self.prog_heap,
             &mut self.program,
@@ -361,7 +361,7 @@ impl App {
     pub fn load_module(mut self, predicate_module: &PredicateModule) -> Result<Self> {
         for (symbol, arity, pred_fn) in predicate_module.0.iter() {
             self.program
-                .insert_predicate_function((self.symbols.set_const(*symbol), *arity), *pred_fn)
+                .insert_predicate_function((self.symbols.insert_const(*symbol), *arity), *pred_fn)
                 .map_err(|_| Error::Module(format!("{symbol}/{arity} is already defined")))?;
         }
         for &code in predicate_module.1 {
@@ -399,7 +399,7 @@ impl App {
     ) -> Result<Self> {
         for item in body_preds {
             let BodyPred { symbol, arity } = item.try_into_body_pred()?;
-            let sym = self.symbols.set_const(symbol.clone());
+            let sym = self.symbols.insert_const(symbol.clone());
             self.program
                 .set_body((sym, arity), true)
                 .map_err(|e| Error::BodyPred(format!("{e}: {symbol}/{arity}")))?;

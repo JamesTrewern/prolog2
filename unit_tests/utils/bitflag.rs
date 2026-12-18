@@ -247,7 +247,7 @@ fn table_agrees_with_its_cells<T: BitTable + Debug>() {
         let (model, other_model) = (cells(&table), cells(&other));
 
         let (row, column) = (pick(side), pick(side));
-        assert_eq!(table.get_cell(row, column), model.contains(&(row, column)));
+        assert_eq!(table.cell(row, column), model.contains(&(row, column)));
         assert_eq!(
             cells(&table.transposed()),
             model.iter().map(|&(row, column)| (column, row)).collect(),
@@ -293,7 +293,7 @@ fn table_agrees_with_its_cells<T: BitTable + Debug>() {
             );
         }
     }
-    assert!(!T::empty().get_cell(side, 0) && !T::empty().get_cell(0, side));
+    assert!(!T::empty().cell(side, 0) && !T::empty().cell(0, side));
 }
 
 #[test]

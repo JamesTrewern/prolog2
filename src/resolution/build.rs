@@ -50,7 +50,7 @@ fn build_arg(
         // Below the threshold: a first-order variable of the template, which
         // stays an `Arg` so the clause remains a template.
         Some(threshold) if arg_id < threshold => _ = heap.heap_push((Arg, arg_id)),
-        _ => match substitution.get_arg(arg_id) {
+        _ => match substitution.arg(arg_id) {
             Some(Addr(bound_addr)) => _ = build(heap, substitution, meta_threshold, bound_addr),
             Some(VarId(var_id)) => _ = heap.heap_push((Var, var_id)),
             None => {

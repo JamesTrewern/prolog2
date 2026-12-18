@@ -231,7 +231,7 @@ impl Clause {
         &self[1..]
     }
 
-    pub fn meta(&self) -> bool {
+    pub fn is_meta(&self) -> bool {
         self.meta_data.is_some()
     }
 

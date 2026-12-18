@@ -56,13 +56,13 @@ impl MetaSub {
 
 /// Whether the registers of `regs` flagged in `constrained` all hold
 /// different values. Each must be bound.
-pub(crate) fn check_constraints(heap: &impl Heap, regs: &[VarReg], constrained: BitFlag64) -> bool {
+pub(crate) fn constraints_hold(heap: &impl Heap, regs: &[VarReg], constrained: BitFlag64) -> bool {
     let derefs: SmallVec<[VarBind; 8]> = regs
         .iter()
         .enumerate()
         .filter_map(|(index, reg)| {
             if constrained.get(index) {
-                match reg.get_bind() {
+                match reg.binding() {
                     Some(VarId(var_id)) => Some(heap.var_deref(var_id)),
                     Some(addr) => Some(addr),
                     None => unreachable!("a constrained register is bound"),

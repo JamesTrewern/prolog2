@@ -11,9 +11,9 @@ use crate::term_utils::*;
 #[test]
 fn clone_term() {
     let symbols = test_symbols();
-    let a = symbols.set_const("a");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
 
     //Test simple
     let mut heap = QueryHeap::new(&[]);
@@ -131,7 +131,7 @@ mod clone_term_tests {
     fn repeated_variables_stay_shared() {
         let symbols = test_symbols();
         let mut heap = QueryHeap::new(&[]);
-        let f = symbols.set_const("f");
+        let f = symbols.insert_const("f");
 
         // Deliberately make the variable's id differ from the term's
         // address. With them equal -- the natural first thing to write, `X`
@@ -168,8 +168,8 @@ mod clone_term_tests {
     fn a_shared_var_map_links_separate_terms() {
         let symbols = test_symbols();
         let mut heap = QueryHeap::new(&[]);
-        let p = symbols.set_const("p");
-        let q = symbols.set_const("q");
+        let p = symbols.insert_const("p");
+        let q = symbols.insert_const("q");
 
         let x = heap.new_var(crate::bindings::VarReg::UNBOUND);
         heap.cells.extend([(Comp, 2), (Con, p), (Var, x)]); // p(X) at 0

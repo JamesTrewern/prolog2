@@ -79,25 +79,25 @@ impl<'a> Env<'a> {
             depth,
             got_choices: false,
             heap_point,
-            // Default to an empty clause strategy; overwritten by get_choices.
+            // Default to an empty clause strategy; overwritten by choices.
             strategy: Strategy::Unset,
         }
     }
 
     // ── choice gathering ────────────────────────────────────────────────
 
-    /// Call the goal and hold what it resolves against. `protect` is
-    /// `ResolutionConfig::protect_h_preds`.
-    pub(super) fn get_choices<H: Hypothesis>(
+    /// Call the goal and hold what it resolves against. `protect_inv_preds` is
+    /// `ResolutionConfig::protect_inv_preds`.
+    pub(super) fn choices<H: Hypothesis>(
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
         program: &'a Program,
-        protect: bool,
+        protect_inv_preds: bool,
     ) {
         self.got_choices = true;
         self.heap_point = heap.heap_point();
-        self.strategy = match call(heap, self.goal, hypothesis, program, protect) {
+        self.strategy = match call(heap, self.goal, hypothesis, program, protect_inv_preds) {
             Call::Conjunction(goals) => Strategy::Conjunction {
                 goals,
                 expanded: false,
@@ -317,7 +317,7 @@ impl<'a> Env<'a> {
 
             choices_tried += 1;
 
-            if clause.meta() && !allow_new_clause {
+            if clause.is_meta() && !allow_new_clause {
                 continue;
             }
 
@@ -419,7 +419,7 @@ impl<'a> Env<'a> {
                 unreachable!()
             };
             let index = choices.next_hypothesis()?;
-            let protect = choices.protects_hypothesis();
+            let protect_inv_preds = choices.protects_inv_preds();
             debug_assert!(
                 index < hypothesis.len(),
                 "the hypothesis shrank below this goal's cursor: index {index} of {}. \
@@ -433,9 +433,14 @@ impl<'a> Env<'a> {
                 eprintln!("[CALL|H{index}] {}", template.to_string(heap, symbols));
             }
 
-            let Some((template, mut substitution)) =
-                try_hypothesis(heap, self.goal, index, hypothesis, program, protect)
-            else {
+            let Some((template, mut substitution)) = try_hypothesis(
+                heap,
+                self.goal,
+                index,
+                hypothesis,
+                program,
+                protect_inv_preds,
+            ) else {
                 continue;
             };
 
@@ -488,7 +493,7 @@ impl<'a> Env<'a> {
         } else {
             *expanded = true;
             // Taken, not copied: an expanded conjunction is not read again
-            // before `get_choices` replaces the strategy.
+            // before `choices` replaces the strategy.
             let goals = std::mem::take(goals);
             Some(self.spawn_children(heap, goals))
         }

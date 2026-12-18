@@ -3,7 +3,7 @@
 //! Gathering choices used to build a `Vec<Clause>` per goal, cloning the
 //! hypothesis, the goal's own predicate and every applicable body clause into
 //! it. A `Clause` is 96 bytes, a goal sees around eighteen of them, and
-//! `get_choices` runs hundreds of millions of times in a learning run -- which
+//! `choices` runs hundreds of millions of times in a learning run -- which
 //! came to hundreds of gigabytes of memcpy, plus the reallocation as the
 //! vector grew, plus the cache it displaced while doing it.
 //!
@@ -65,12 +65,12 @@ pub(crate) struct Choices<'a> {
     /// snapshot semantics the cloned vector had: a clause the search adds to
     /// the hypothesis after this goal gathered its choices sits above the
     /// starting count and so is never visited.
-    hypothesis: usize,
+    hypothesis_left: usize,
     /// Withhold hypothesis clauses headed by an invented predicate.
     ///
     /// Only set for a goal on a predicate the program defines; see
     /// `Env::try_hypothesis`.
-    protect_hypothesis: bool,
+    protect_inv_preds: bool,
 }
 
 impl Default for Choices<'_> {
@@ -78,8 +78,8 @@ impl Default for Choices<'_> {
         Self {
             slices: [&[]; CATEGORIES],
             categories_left: CATEGORIES,
-            hypothesis: 0,
-            protect_hypothesis: false,
+            hypothesis_left: 0,
+            protect_inv_preds: false,
         }
     }
 }
@@ -92,16 +92,16 @@ impl<'a> Choices<'a> {
     /// `len` is the hypothesis's current length.
     pub(super) fn with_hypothesis(len: usize) -> Self {
         Self {
-            hypothesis: len,
+            hypothesis_left: len,
             ..Self::default()
         }
     }
 
     /// Offer the hypothesis, minus clauses headed by an invented predicate.
     /// `len` is its current length.
-    pub(super) fn with_protected_hypothesis(len: usize) -> Self {
+    pub(super) fn with_protected_inv_preds(len: usize) -> Self {
         Self {
-            protect_hypothesis: true,
+            protect_inv_preds: true,
             ..Self::with_hypothesis(len)
         }
     }
@@ -131,7 +131,7 @@ impl<'a> Choices<'a> {
             .iter()
             .map(|clauses| clauses.len())
             .sum::<usize>()
-            + self.hypothesis
+            + self.hypothesis_left
     }
 
     /// Take the next program clause to try, or `None` once every category
@@ -159,17 +159,17 @@ impl<'a> Choices<'a> {
     /// answered with that substitution in hand, so both are left to
     /// `Env`.
     pub(crate) fn next_hypothesis(&mut self) -> Option<usize> {
-        if self.hypothesis == 0 {
+        if self.hypothesis_left == 0 {
             return None;
         }
-        self.hypothesis -= 1;
-        Some(self.hypothesis)
+        self.hypothesis_left -= 1;
+        Some(self.hypothesis_left)
     }
 
     /// Whether hypothesis clauses headed by an invented predicate are
     /// withheld from this goal.
-    pub(crate) fn protects_hypothesis(&self) -> bool {
-        self.protect_hypothesis
+    pub(crate) fn protects_inv_preds(&self) -> bool {
+        self.protect_inv_preds
     }
 }
 

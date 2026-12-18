@@ -40,7 +40,7 @@ impl<T: BitTable> DirGraph<T> {
         for from in 0..self.size {
             let row: String = (0..self.size)
                 .map(|to| {
-                    if self.edges.get_cell(from, to) {
+                    if self.edges.cell(from, to) {
                         "1|"
                     } else {
                         "0|"

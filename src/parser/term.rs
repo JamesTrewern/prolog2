@@ -87,7 +87,7 @@ impl Term {
             EmptyList => _ = heap.heap_push(EMPTY_LIS),
             EmptySet => _ = heap.heap_push((Tag::Set, 0)),
             Constant(symbol) => {
-                let id = symbols.set_const(symbol.clone());
+                let id = symbols.insert_const(symbol.clone());
                 heap.heap_push((Tag::Con, id));
             }
             Variable(symbol) => encode_var(symbol, heap, var_values, query, symbols),
@@ -98,7 +98,7 @@ impl Term {
                 heap.heap_push(flt_cell(value));
             }
             Text(text) => {
-                let str_id = symbols.set_string(text.clone());
+                let str_id = symbols.insert_string(text.clone());
                 heap.heap_push((Tag::Stri, str_id));
             }
             AnonVar => _ = heap.heap_push((Tag::AVar, 0)),
@@ -140,20 +140,20 @@ fn encode_var(
         // so this occurrence needs naming as well as the first.
         Some(&arg) => {
             let addr = heap.heap_push((Tag::Arg, arg));
-            if heap.prog_addr(addr) {
+            if heap.is_prog_addr(addr) {
                 symbols.set_arg_symbol(addr, symbol);
             }
         }
         None if query => {
             let var_id = heap.set_var(None);
             var_values.insert(symbol.clone(), var_id);
-            symbols.set_var_symbol(var_id, heap.get_id(), symbol);
+            symbols.set_var_symbol(var_id, heap.id(), symbol);
         }
         None => {
             let arg = var_values.len();
             var_values.insert(symbol.clone(), arg);
             let addr = heap.heap_push((Tag::Arg, arg));
-            if heap.prog_addr(addr) {
+            if heap.is_prog_addr(addr) {
                 symbols.set_arg_symbol(addr, symbol);
             }
         }

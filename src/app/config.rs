@@ -22,16 +22,16 @@ pub struct ResolutionConfig {
     #[serde(default)]
     pub debug: bool,
     /// Keep invented predicates insulated from the rest of the program.
-    #[serde(default = "protect_h_preds_default")]
-    pub protect_h_preds: bool,
+    #[serde(default = "protect_inv_preds_default")]
+    pub protect_inv_preds: bool,
 }
 
-/// Default for [`ResolutionConfig::protect_h_preds`]: absent means enabled.
+/// Default for [`ResolutionConfig::protect_inv_preds`]: absent means enabled.
 ///
 /// `#[serde(default)]` on a `bool` would use `bool::default()`, which is
 /// `false` — the opposite of the intended default — so the field needs an
 /// explicit default function.
-fn protect_h_preds_default() -> bool {
+fn protect_inv_preds_default() -> bool {
     true
 }
 
@@ -51,10 +51,10 @@ impl ResolutionConfig {
         Self { debug, ..self }
     }
 
-    /// Set [`Self::protect_h_preds`].
-    pub fn protect_h_preds(self, protect_h_preds: bool) -> Self {
+    /// Set [`Self::protect_inv_preds`].
+    pub fn protect_inv_preds(self, protect_inv_preds: bool) -> Self {
         Self {
-            protect_h_preds,
+            protect_inv_preds,
             ..self
         }
     }
@@ -65,7 +65,7 @@ impl ResolutionConfig {
 ///     max_depth: 100,
 ///     max_clause: 4,
 ///     debug: false,
-///     protect_h_preds: true,
+///     protect_inv_preds: true,
 /// }
 /// ```
 impl Default for ResolutionConfig {
@@ -74,7 +74,7 @@ impl Default for ResolutionConfig {
             max_depth: 100,
             max_clause: 4,
             debug: false,
-            protect_h_preds: protect_h_preds_default(),
+            protect_inv_preds: protect_inv_preds_default(),
         }
     }
 }

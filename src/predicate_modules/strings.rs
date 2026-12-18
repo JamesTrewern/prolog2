@@ -70,7 +70,7 @@ fn code_char(cell: Cell, _: &SymbolDB) -> Option<char> {
 }
 
 fn char_cell(c: char, symbols: &SymbolDB) -> Cell {
-    (Con, symbols.set_const(c.to_string()))
+    (Con, symbols.insert_const(c.to_string()))
 }
 
 fn code_cell(c: char, _: &SymbolDB) -> Cell {
@@ -99,13 +99,13 @@ pub fn atom_string_pred(
     let (con_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
     let (stri_cell, _) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
     match (con_cell, stri_cell) {
-        ((Con, id), (Stri, idx)) => (const_string(id, symbols) == symbols.get_string(idx)).into(),
+        ((Con, id), (Stri, idx)) => (const_string(id, symbols) == symbols.string(idx)).into(),
         ((Con, id), (Var, var_id)) => {
             let result = push_string(heap, &const_string(id, symbols), symbols);
             PredReturn::bind_addr(heap, var_id, result)
         }
         ((Var, var_id), (Stri, idx)) => {
-            let result = push_const(heap, symbols.get_string(idx), symbols);
+            let result = push_const(heap, symbols.string(idx), symbols);
             PredReturn::bind_addr(heap, var_id, result)
         }
         _ => PredReturn::False,

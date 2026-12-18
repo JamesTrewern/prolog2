@@ -210,7 +210,7 @@ fn attempt(
         Addr(addr) => heap.term_string(addr, symbols),
     };
     let args = (0..n_args)
-        .map(|arg_id| match substitution.get_arg(arg_id) {
+        .map(|arg_id| match substitution.arg(arg_id) {
             None => "_".to_string(),
             Some(VarId(var_id)) => value(heap, var_id),
             Some(Addr(addr)) => heap.term_string(addr, symbols),
@@ -222,7 +222,7 @@ fn attempt(
         .zip(&substitution.needs_rebuild)
         .map(|(&var_id, &needs_rebuild)| {
             let to_arg_term = matches!(
-                heap.var_regs[var_id].get_bind(),
+                heap.var_regs[var_id].binding(),
                 Some(Addr(addr)) if holds_arg(heap, addr)
             );
             let name = heap.var_string(var_id, symbols);
@@ -877,7 +877,7 @@ fn occurs_arg_bound_to_structure_then_var() {
 /// `X` is bound to `Y` — so `A` transitively *is* `Y`, and binding
 /// `Y → (A,B)` closes a cycle (`Y = (Y,B)`).
 ///
-/// But `occurs` collects `bound_args` by comparing `get_arg(0)` (== X)
+/// But `occurs` collects `bound_args` by comparing `arg(0)` (== X)
 /// directly against `bound_addr` (== Y). It does not chase `X → Y` via
 /// `bound()`, so `A` is NOT added to `bound_args`, the tuple walk finds an
 /// `Arg` that isn't flagged, and the cycle slips through.
@@ -923,9 +923,9 @@ fn var_occurs_arg_var_chain() {
 fn needs_rebuild_false_for_ground_complex() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     //X = p(a,b)
@@ -965,8 +965,8 @@ fn needs_rebuild_false_for_ground_complex() {
 fn needs_rebuild_true_for_complex_with_args() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     //p(A) = X  -- ref on the rhs
@@ -1020,7 +1020,7 @@ fn needs_rebuild_true_for_complex_with_args() {
 fn needs_rebuild_false_for_var_and_atomic_bindings() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
+    let a = symbols.insert_const("a");
     let mut heap = QueryHeap::new(&prog);
 
     //X = Y  -- (Ref, Ref)
@@ -1073,8 +1073,8 @@ fn needs_rebuild_false_for_var_and_atomic_bindings() {
 fn needs_rebuild_follows_bound_var_into_arg_term() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let q = symbols.set_const("q");
+    let p = symbols.insert_const("p");
+    let q = symbols.insert_const("q");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1126,8 +1126,8 @@ fn needs_rebuild_follows_bound_var_into_arg_term() {
 fn needs_rebuild_true_when_arg_already_bound() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1145,7 +1145,7 @@ fn needs_rebuild_true_when_arg_already_bound() {
     heap.var_regs = vec![VarReg::UNBOUND];
 
     let sub = unify(&mut heap, 0, 5, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(6)));
+    assert_eq!(sub.arg(0), Some(Addr(6)));
     assert_eq!(sub.bound_vars.as_slice(), &[0]);
     assert_eq!(sub.needs_rebuild.as_slice(), &[true]);
     assert_eq!(heap.var_regs[0], Addr(2).into());
@@ -1158,10 +1158,10 @@ fn needs_rebuild_true_when_arg_already_bound() {
 fn needs_rebuild_aligns_with_bound_vars() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let p = symbols.set_const("p");
-    let q = symbols.set_const("q");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let p = symbols.insert_const("p");
+    let q = symbols.insert_const("q");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1199,8 +1199,8 @@ fn needs_rebuild_aligns_with_bound_vars() {
 fn needs_rebuild_empty_when_no_vars_bind() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     //Ground vs ground: nothing is recorded at all.
@@ -1213,7 +1213,7 @@ fn needs_rebuild_empty_when_no_vars_bind() {
     //bound_vars and needs_rebuild both stay empty.
     heap.cells = vec![(Arg, 0), (Comp, 2), (Con, p), (Con, a)];
     let sub = unify(&mut heap, 0, 1, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(1)));
+    assert_eq!(sub.arg(0), Some(Addr(1)));
     assert!(sub.bound_vars.is_empty());
     assert!(sub.needs_rebuild.is_empty());
 }
@@ -1238,11 +1238,11 @@ fn needs_rebuild_empty_when_no_vars_bind() {
 fn head_list_tail_arg_reused_in_comp() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let c = symbols.insert_const("c");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1271,7 +1271,7 @@ fn head_list_tail_arg_reused_in_comp() {
 
     let sub = unify(&mut heap, 0, 8, 15).unwrap();
     //A is the tail [b,c], which starts at the second cons cell.
-    assert_eq!(sub.get_arg(0), Some(Addr(12)));
+    assert_eq!(sub.arg(0), Some(Addr(12)));
     //X takes the head's f(A) as-is; build must expand the arg later.
     assert_eq!(sub.bound_vars.as_slice(), &[0]);
     assert_eq!(sub.needs_rebuild.as_slice(), &[true]);
@@ -1288,10 +1288,10 @@ fn head_list_tail_arg_reused_in_comp() {
 fn head_arg_shared_between_tuple_and_list() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let c = symbols.insert_const("c");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1321,14 +1321,14 @@ fn head_arg_shared_between_tuple_and_list() {
     heap.var_regs = vec![VarReg::UNBOUND];
 
     let sub = unify(&mut heap, 0, 10, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(13)));
+    assert_eq!(sub.arg(0), Some(Addr(13)));
     assert_eq!(sub.bound_vars.as_slice(), &[0]);
     //X is bound to a plain constant, so nothing needs rebuilding.
     assert_eq!(sub.needs_rebuild.as_slice(), &[false]);
     assert_eq!(heap.var_regs[0], Addr(13).into());
 
     //Same head against p((a,b), [d,c]) must fail: A is already a.
-    let d = symbols.set_const("d");
+    let d = symbols.insert_const("d");
     heap.cells[16] = (Con, d);
     heap.var_regs = vec![VarReg::UNBOUND];
     assert!(unify(&mut heap, 0, 10, 31).is_none());
@@ -1345,10 +1345,10 @@ fn head_arg_shared_between_tuple_and_list() {
 fn head_arg_jump_meets_goal_var_jump() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1381,7 +1381,7 @@ fn head_arg_jump_meets_goal_var_jump() {
 
     let sub = unify(&mut heap, 0, 8, 15).unwrap();
     //A is the [b] tail living inside Y's term.
-    assert_eq!(sub.get_arg(0), Some(Addr(18)));
+    assert_eq!(sub.arg(0), Some(Addr(18)));
     assert!(sub.bound_vars.is_empty());
     assert!(sub.needs_rebuild.is_empty());
     //Y is untouched.
@@ -1389,7 +1389,7 @@ fn head_arg_jump_meets_goal_var_jump() {
 
     //If the goal's second argument disagrees with the tail found inside Y
     //the whole thing must fail: p(Y, [c]).
-    let c = symbols.set_const("c");
+    let c = symbols.insert_const("c");
     heap.cells[12] = (Con, c);
     heap.var_regs = vec![Addr(14).into()];
     assert!(unify(&mut heap, 0, 8, 31).is_none());
@@ -1404,10 +1404,10 @@ fn head_arg_jump_meets_goal_var_jump() {
 fn goal_var_bound_then_rechecked_through_list() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1453,11 +1453,11 @@ fn goal_var_bound_then_rechecked_through_list() {
 fn head_comp_inside_partial_list() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let f = symbols.set_const("f");
-    let g = symbols.set_const("g");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let f = symbols.insert_const("f");
+    let g = symbols.insert_const("g");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1484,9 +1484,9 @@ fn head_comp_inside_partial_list() {
     ];
 
     let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(12)));
+    assert_eq!(sub.arg(0), Some(Addr(12)));
     //B is the whole [g(b)] tail.
-    assert_eq!(sub.get_arg(1), Some(Addr(13)));
+    assert_eq!(sub.arg(1), Some(Addr(13)));
     assert!(sub.bound_vars.is_empty());
 
     //A functor mismatch inside the list head must still fail.
@@ -1503,10 +1503,10 @@ fn head_comp_inside_partial_list() {
 fn head_set_inside_list_with_tail_arg() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let c = symbols.insert_const("c");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1531,7 +1531,7 @@ fn head_set_inside_list_with_tail_arg() {
     ];
 
     let sub = unify(&mut heap, 0, 7, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(13)));
+    assert_eq!(sub.arg(0), Some(Addr(13)));
     assert!(sub.bound_vars.is_empty());
 
     //{a,b} vs {b,c} is not the same set, so the whole head fails.
@@ -1552,9 +1552,9 @@ fn head_set_inside_list_with_tail_arg() {
 fn head_arg_through_var_then_into_comp() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1579,7 +1579,7 @@ fn head_arg_through_var_then_into_comp() {
 
     let sub = unify(&mut heap, 0, 7, 15).unwrap();
     //The arg no longer holds Var(0): binding X rewrote it to the list.
-    assert_eq!(sub.get_arg(0), Some(Addr(10)));
+    assert_eq!(sub.arg(0), Some(Addr(10)));
     assert_eq!(sub.bound_vars.as_slice(), &[0, 1]);
     assert_eq!(sub.needs_rebuild.as_slice(), &[false, true]);
     assert_eq!(heap.var_regs[0], Addr(10).into());
@@ -1595,12 +1595,12 @@ fn head_arg_through_var_then_into_comp() {
 fn head_deeply_mixed_nesting() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let d = symbols.set_const("d");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let c = symbols.insert_const("c");
+    let d = symbols.insert_const("d");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1635,7 +1635,7 @@ fn head_deeply_mixed_nesting() {
     ];
 
     let sub = unify(&mut heap, 0, 13, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(24)));
+    assert_eq!(sub.arg(0), Some(Addr(24)));
     assert!(sub.bound_vars.is_empty());
 
     //Break the innermost tuple and the whole nest must fail.
@@ -1652,10 +1652,10 @@ fn head_deeply_mixed_nesting() {
 fn head_arg_bound_to_list_inside_comp() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let b = symbols.insert_const("b");
+    let c = symbols.insert_const("c");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1684,7 +1684,7 @@ fn head_arg_bound_to_list_inside_comp() {
     ];
 
     let sub = unify(&mut heap, 0, 8, 15).unwrap();
-    assert_eq!(sub.get_arg(0), Some(Addr(12)));
+    assert_eq!(sub.arg(0), Some(Addr(12)));
     assert!(sub.bound_vars.is_empty());
 
     //p(f([b]), [[c]]) must fail — the two occurrences of A disagree.
@@ -1699,8 +1699,8 @@ fn head_arg_bound_to_list_inside_comp() {
 fn mismatched_arity_must_not_unify() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1727,8 +1727,8 @@ fn mismatched_arity_must_not_unify() {
 fn comp_and_tup_must_not_unify() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1753,7 +1753,7 @@ fn comp_and_tup_must_not_unify() {
 fn int_zero_and_empty_list_must_not_unify() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     heap.cells = vec![
@@ -1783,11 +1783,11 @@ fn int_zero_and_empty_list_must_not_unify() {
 fn failed_unify_must_undo_bindings() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
-    let f = symbols.set_const("f");
-    let p = symbols.set_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let c = symbols.insert_const("c");
+    let f = symbols.insert_const("f");
+    let p = symbols.insert_const("p");
     let mut heap = QueryHeap::new(&prog);
 
     //Head p(f(a), b) vs goal p(X, c) -- exits via the catch-all arm.

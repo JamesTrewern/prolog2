@@ -244,10 +244,7 @@ pub(crate) trait HeapDebug: TermPrint {
                 }
                 Tup => println!("[{i:3}]| Tup |{value:w$}| {}", self.term_string(i, symbols)),
                 Set => println!("[{i:3}]| Set |{value:w$}| {}", self.term_string(i, symbols)),
-                Stri => println!(
-                    "[{i:3}]|Stri |{value:w$}| \"{}\"",
-                    symbols.get_string(value)
-                ),
+                Stri => println!("[{i:3}]|Stri |{value:w$}| \"{}\"", symbols.string(value)),
                 _ => println!("[{i:3}]|{tag:w$?}|{value:w$}|"),
             };
             println!("{:-<w$}--------{:-<w$}", "", "");

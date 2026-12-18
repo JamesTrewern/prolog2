@@ -91,11 +91,11 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                         );
                     }
                 } else {
-                    self.stack[self.pointer].get_choices(
+                    self.stack[self.pointer].choices(
                         heap,
                         &mut self.hypothesis,
                         program,
-                        config.protect_h_preds,
+                        config.protect_inv_preds,
                     );
                     if config.debug {
                         eprintln!(

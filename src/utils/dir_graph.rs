@@ -38,7 +38,7 @@ impl<T: BitTable> DirGraph<T> {
         for k in 0..self.size {
             let from_k = reach.line(k);
             for i in 0..self.size {
-                if reach.get_cell(i, k) {
+                if reach.cell(i, k) {
                     reach.add_line(i, from_k);
                 }
             }
@@ -52,7 +52,7 @@ impl<T: BitTable> DirGraph<T> {
     /// a cycle.
     fn groups(&self) -> Option<SmallVec<[Group<T>; 16]>> {
         let reach = self.closure();
-        if !(0..self.size).any(|node| reach.get_cell(node, node)) {
+        if !(0..self.size).any(|node| reach.cell(node, node)) {
             return None;
         }
         let reached_by = reach.transposed();

@@ -102,7 +102,7 @@ Configured in a JSON file (default: `config.json`):
     "resolution" : {
         "max_depth": 20,
         "max_clause": 4,
-        "protect_h_preds": true,
+        "protect_inv_preds": true,
         "debug": false
     },
 
@@ -119,7 +119,7 @@ Configured in a JSON file (default: `config.json`):
 `resolution` is used by the solver, to limit the possible search size.<br>
 `max_depth`: how many sub_goals deep the solver is allowed to go.<br>
 `max_clause`: number of clauses that can be added to hypothesis. This also bounds predicate invention, which has no setting of its own: an invented predicate needs a clause defining it on top of the clause that calls it, so a hypothesis can hold at most `max_clause - 1` invented predicates.<br>
-`protect_h_preds`: Optional, defaults to true. A hypothesis can contain clauses with a variable predicate in the head literal. If this option is on variable predicates in the head position are prevented from unifying with existing constants, but may still unify with variable predicates in body literals from the hypothesis.
+`protect_inv_preds`: Optional, defaults to true. A hypothesis can contain clauses with a variable predicate in the head literal. If this option is on variable predicates in the head position are prevented from unifying with existing constants, but may still unify with variable predicates in body literals from the hypothesis.
 `debug`: Optional, defaults to false. With this option on each resolution step during the proof will print to console.
 
 `examples`, `auto`, `parallel`, `namespaces`, and `approx_tolerance_pct` are all optional fields. Any other key is an error rather than being ignored, so a typo or a field name from an older version is reported instead of silently taking its default.

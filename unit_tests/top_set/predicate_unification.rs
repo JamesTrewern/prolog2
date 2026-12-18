@@ -93,7 +93,7 @@ impl PredDefTable {
             for msub in pred_def.iter() {
                 let bindings: Vec<String> = msub
                     .bindings()
-                    .map(|binding| match binding.get_bind() {
+                    .map(|binding| match binding.binding() {
                         Some(Addr(addr)) => heap.term_string(addr, symbols),
                         Some(VarId(var_id)) => format!("Var_{var_id}"),
                         None => "UNBOUND".to_string(),
@@ -107,11 +107,11 @@ impl PredDefTable {
 }
 
 /// Intern `names` in `symbols`.
-fn get_const_ids<const N: usize>(symbols: &SymbolDB, names: [&'static str; N]) -> [usize; N] {
+fn const_ids<const N: usize>(symbols: &SymbolDB, names: [&'static str; N]) -> [usize; N] {
     let mut res = [0; N];
 
     for i in 0..N {
-        res[i] = symbols.set_const(names[i])
+        res[i] = symbols.insert_const(names[i])
     }
 
     res
@@ -225,7 +225,7 @@ fn identical_definitions_collapse_to_one_entry() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -268,7 +268,7 @@ fn differing_definitions_stay_separate() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r, s] = get_const_ids(symbols, ["p", "q", "r", "s"]);
+    let [p, q, r, s] = const_ids(symbols, ["p", "q", "r", "s"]);
     let [p, q, r, s] = [p, q, r, s].map(|con_id| heap.heap_push((Con, con_id)));
 
     // Var_0 is q-then-r, Var_1 is q-then-s: different definitions.
@@ -313,7 +313,7 @@ fn clause_order_within_a_definition_does_not_matter() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -354,7 +354,7 @@ fn clause_order_within_a_definition_does_not_matter() {
 /// definitions were returned.
 fn definition_heads(defs: &[PredDef]) -> Vec<usize> {
     defs.iter()
-        .map(|def| match def.meta_subs[0].bindings[0].get_bind() {
+        .map(|def| match def.meta_subs[0].bindings[0].binding() {
             Some(VarId(var_id)) => var_id,
             other => panic!("expected an unbound head predicate variable, got {other:?}"),
         })
@@ -383,7 +383,7 @@ fn dependencies_are_defined_before_their_dependents() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -426,7 +426,7 @@ fn a_recursive_dependency_is_still_defined_first() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p] = get_const_ids(symbols, ["p"]);
+    let [p] = const_ids(symbols, ["p"]);
     let [p] = [p].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -469,7 +469,7 @@ fn more_than_eight_invented_predicates_are_ordered() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -512,7 +512,7 @@ fn more_than_eight_invented_predicates_all_ground() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -560,7 +560,7 @@ fn inserting_in_order_grounds_the_shared_variable() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h = build_hypothesis(
@@ -588,9 +588,9 @@ fn inserting_in_order_grounds_the_shared_variable() {
     // coined for Var_1's head.
     let var_0_def = (0..pdt.len())
         .map(|index| pdt.get(index))
-        .find(|def| matches!(def.get(0).bindings().next().unwrap().get_bind(), Some(Addr(a)) if heap[a] == heap[var0]))
+        .find(|def| matches!(def.get(0).bindings().next().unwrap().binding(), Some(Addr(a)) if heap[a] == heap[var0]))
         .expect("Var_0 should have a definition in the table");
-    let Some(Addr(body)) = var_0_def.get(0).bindings().nth(1).unwrap().get_bind() else {
+    let Some(Addr(body)) = var_0_def.get(0).bindings().nth(1).unwrap().binding() else {
         panic!("the body predicate should be ground");
     };
     assert_eq!(heap[body], heap[var1]);
@@ -614,7 +614,7 @@ fn one_clause_pred() {
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -668,7 +668,7 @@ fn two_clause_pred() {
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -723,7 +723,7 @@ fn dependent_pred() {
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -762,7 +762,7 @@ fn dependent_pred() {
 fn pack_grounded(h: &mut ActiveHypothesis, heap: &QueryHeap, packed: &mut PackedMetaSubGroups) {
     for meta_sub in &mut h.meta_subs {
         for binding in &mut meta_sub.bindings {
-            if let Some(VarId(var_id)) = binding.get_bind() {
+            if let Some(VarId(var_id)) = binding.binding() {
                 let bound = heap.var_deref(var_id);
                 assert!(
                     matches!(bound, Addr(_)),
@@ -797,7 +797,7 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
     let table = table_of(&prog_heap, &[&meta0, &meta1, &q_fact, &r_fact]);
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
 
     let mut h1 = build_hypothesis(
@@ -844,7 +844,7 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
         max_depth: 10,
         max_clause: 0,
         debug: false,
-        protect_h_preds: true,
+        protect_inv_preds: true,
     };
     // Which of `p(a,b)` and `p(b,a)` each hypothesis proves, given
     // `q(a)` and `r(b)`.
@@ -883,7 +883,7 @@ fn dependend_different() {
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
     let mut h1 = build_hypothesis(
         meta_rules,
@@ -936,7 +936,7 @@ fn simple_mutual() {
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, _, _] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
     let mut h1 = build_hypothesis(
         meta_rules,
@@ -1000,7 +1000,7 @@ fn mutual_dependent() {
 
     //Build hypotheses
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, q, r] = get_const_ids(symbols, ["p", "q", "r"]);
+    let [p, q, r] = const_ids(symbols, ["p", "q", "r"]);
     let [p, q, r] = [p, q, r].map(|con_id| heap.heap_push((Con, con_id)));
     let mut h1 = build_hypothesis(
         meta_rules,
@@ -1063,7 +1063,7 @@ fn a_mutual_pair_is_not_one_predicate() {
     let table = table_of(&prog_heap, &meta_rules.map(|(rule, _)| rule));
 
     let mut heap = QueryHeap::new(&prog_heap);
-    let [p, x, y] = get_const_ids(symbols, ["p", "x", "y"]);
+    let [p, x, y] = const_ids(symbols, ["p", "x", "y"]);
     let [p, x, y] = [p, x, y].map(|con_id| heap.heap_push((Con, con_id)));
 
     // c:-c,x.  c:-c,y.
@@ -1114,7 +1114,7 @@ fn table_len(
 
     let mut heap = QueryHeap::new(&prog_heap);
     // `Addr(n)` in a hypothesis is the `n`th constant.
-    let constants = get_const_ids(symbols, constants).map(|con_id| heap.heap_push((Con, con_id)));
+    let constants = const_ids(symbols, constants).map(|con_id| heap.heap_push((Con, con_id)));
     let mut pdt = PredDefTable::default();
     let mut vars = 0;
     for clauses in hypotheses {

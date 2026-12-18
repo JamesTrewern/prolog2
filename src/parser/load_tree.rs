@@ -418,7 +418,7 @@ fn expand_namespaces(
 ///
 /// Returns [`Error::NameSpace`] if a meta rule uses a namespace that does not
 /// exist.
-pub(crate) fn execute_tree(
+pub(crate) fn load_tree(
     syntax_tree: Vec<TreeClause>,
     heap: &mut impl Heap,
     program: &mut Program,
@@ -467,5 +467,5 @@ pub(crate) fn execute_tree(
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/parser/execute_tree.rs"]
+#[path = "../../unit_tests/parser/load_tree.rs"]
 mod tests;

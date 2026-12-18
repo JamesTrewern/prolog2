@@ -21,7 +21,7 @@ pub(super) mod fixture {
         ResolutionConfig {
             max_depth: 10,
             debug: false,
-            protect_h_preds: false,
+            protect_inv_preds: false,
             ..ResolutionConfig::default()
         }
     }
@@ -62,7 +62,7 @@ pub(super) mod fixture {
                 .add_clause_to_predicate(clause, symbol_arity)
                 .unwrap();
         }
-        let rule = program.get_variable_clauses(1).unwrap();
+        let rule = program.variable_clauses(1).unwrap();
         let clause_idx = program.index_of(&rule[0]).unwrap();
 
         let mut hypotheses = PackedMetaSubGroups::default();
@@ -71,7 +71,7 @@ pub(super) mod fixture {
                 .iter()
                 .map(|(head, body)| {
                     let bindings = [head, body].map(|name| {
-                        let symbol = symbols.set_const(*name);
+                        let symbol = symbols.insert_const(*name);
                         VarReg::from_addr(prog_heap.heap_push((Con, symbol)))
                     });
                     MetaSub {

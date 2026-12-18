@@ -149,7 +149,7 @@ pub fn read_structure_addrs(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>>
 pub fn read_text<'s>(heap: &QueryHeap, addr: usize, symbols: &'s SymbolDB) -> Option<Cow<'s, str>> {
     match resolve_to_cell(heap, addr) {
         (Con, id) => Some(const_string(id, symbols)),
-        (Stri, idx) => Some(Cow::Borrowed(symbols.get_string(idx))),
+        (Stri, idx) => Some(Cow::Borrowed(symbols.string(idx))),
         _ => None,
     }
 }
@@ -163,13 +163,13 @@ pub fn read_text<'s>(heap: &QueryHeap, addr: usize, symbols: &'s SymbolDB) -> Op
 
 /// Intern `text` as an atom and push a `Con` cell for it.
 pub fn push_const(heap: &mut QueryHeap, text: &str, symbols: &SymbolDB) -> usize {
-    let id = symbols.set_const(text);
+    let id = symbols.insert_const(text);
     heap.heap_push((Con, id))
 }
 
 /// Intern `text` as a string and push a `Stri` cell for it.
 pub fn push_string(heap: &mut QueryHeap, text: &str, symbols: &SymbolDB) -> usize {
-    let idx = symbols.set_string(text);
+    let idx = symbols.insert_string(text);
     heap.heap_push((Stri, idx))
 }
 
@@ -246,7 +246,7 @@ pub fn unify_with_string(
             let addr = push_string(heap, text, symbols);
             PredReturn::bind_addr(heap, var_id, addr)
         }
-        (Stri, idx) => (symbols.get_string(idx) == text).into(),
+        (Stri, idx) => (symbols.string(idx) == text).into(),
         _ => PredReturn::False,
     }
 }

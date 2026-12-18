@@ -21,7 +21,7 @@ fn inlined_with(source: &[&str], program: &Program) -> Vec<String> {
         .iter()
         .map(|clause| parse_clause(&mut prog, clause, symbols))
         .collect();
-    let t = symbols.set_const("t");
+    let t = symbols.insert_const("t");
     let mut heap = QueryHeap::new(&prog);
     // Rebuilt in query space with every variable left an `Arg`, as the
     // clauses of a hypothesis are.

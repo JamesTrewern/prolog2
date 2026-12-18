@@ -23,16 +23,16 @@ impl VarReg {
     pub const UNBOUND: Self = Self(UNBOUND_VALUE);
 
     /// Is the register bound?
-    pub fn bound(&self) -> bool {
+    pub fn is_bound(&self) -> bool {
         self.0 != UNBOUND_VALUE
     }
     /// Is the register bound to another variable?
-    pub fn var(&self) -> bool {
-        self.bound() && self.0 & VAR_MASK != 0
+    pub fn is_var(&self) -> bool {
+        self.is_bound() && self.0 & VAR_MASK != 0
     }
     /// Is the register bound to a heap address
-    pub fn addr(&self) -> bool {
-        self.bound() && self.0 & VAR_MASK == 0
+    pub fn is_addr(&self) -> bool {
+        self.is_bound() && self.0 & VAR_MASK == 0
     }
 
     /// Quick accessor for usize value represent by either address or variable binding.
@@ -43,9 +43,9 @@ impl VarReg {
 
     /// If the register is bound convert to VarBind type,
     /// else return None
-    pub fn get_bind(&self) -> Option<VarBind> {
+    pub fn binding(&self) -> Option<VarBind> {
         if *self != Self::UNBOUND {
-            if self.addr() {
+            if self.is_addr() {
                 Some(Addr(self.0))
             } else {
                 Some(VarId(self.value()))
@@ -60,14 +60,14 @@ impl VarReg {
         debug_assert!(
             *self == Self::UNBOUND,
             "Should not overwrite existing binding {:?}",
-            self.get_bind()
+            self.binding()
         );
         *self = binding.into();
     }
 
     /// Unbind register, guards against unbinding unbound
     pub fn unbind(&mut self) {
-        debug_assert!(self.bound(), "Can't unbind unbound");
+        debug_assert!(self.is_bound(), "Can't unbind unbound");
         self.0 = UNBOUND_VALUE
     }
 

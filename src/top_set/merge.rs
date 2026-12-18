@@ -104,7 +104,7 @@ pub(super) fn merge_messages(
         //Inline variable bindings from pred def unification
         for addr in offset..acc_heap.heap_len() {
             if acc_heap[addr].0 == Var {
-                let resolved = acc_heap.get_deref_cell(addr);
+                let resolved = acc_heap.deref_cell(addr);
                 if resolved.0 == Var {
                     panic!("Not all variable predicates given constant terms");
                 }
@@ -115,7 +115,7 @@ pub(super) fn merge_messages(
         // A binding to a variable names a predicate grounded above.
         for meta_sub in &mut hypothesis {
             for binding in &mut meta_sub.bindings {
-                if let Some(VarId(var_id)) = binding.get_bind() {
+                if let Some(VarId(var_id)) = binding.binding() {
                     match acc_heap.var_deref(var_id) {
                         bound @ Addr(_) => *binding = bound.into(),
                         VarId(_) => panic!("Not all variable predicates given constant terms"),
@@ -213,7 +213,7 @@ impl TermIndex {
         acc_heap: &mut QueryHeap,
     ) {
         for binding in &mut meta_sub.bindings {
-            if let Some(Addr(addr)) = binding.get_bind() {
+            if let Some(Addr(addr)) = binding.binding() {
                 *binding = VarReg::from_addr(self.intern(addr, msg_heap, acc_heap));
             }
         }

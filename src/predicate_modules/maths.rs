@@ -245,7 +245,7 @@ impl PartialOrd for Number {
 /// Evaluate a functor/structure term as an arithmetic expression.
 /// Returns `None` if the functor is not a known arithmetic operator of that
 /// many arguments.
-fn evaluate_str(addr: usize, heap: &QueryHeap) -> Option<Number> {
+fn evaluate_compound(addr: usize, heap: &QueryHeap) -> Option<Number> {
     let symbol = heap[addr + 1].1;
     // A compound's length counts its functor.
     let args = heap[addr].1 - 1;
@@ -266,7 +266,7 @@ fn evaluate_str(addr: usize, heap: &QueryHeap) -> Option<Number> {
 fn evaluate_term(addr: usize, heap: &QueryHeap) -> Option<Number> {
     let (cell, addr) = resolve_to_cell_and_addr(heap, addr);
     match cell {
-        (Comp, _) => evaluate_str(addr, heap),
+        (Comp, _) => evaluate_compound(addr, heap),
         (tag @ (Int | Flt), value) => Some(Number::from_cell((tag, value))),
         _ => None,
     }

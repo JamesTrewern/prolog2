@@ -87,7 +87,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
         .bindings()
         .next()
         .unwrap()
-        .get_bind()
+        .binding()
         .and_then(|b| if let Addr(a) = b { Some((a, ())) } else { None })
         .expect("first pred_def's binding should be a resolved address");
     let (second_const_addr, _) = pdt
@@ -96,7 +96,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
         .bindings()
         .next()
         .unwrap()
-        .get_bind()
+        .binding()
         .and_then(|b| if let Addr(a) = b { Some((a, ())) } else { None })
         .expect("second pred_def's binding should be a resolved address");
     assert_ne!(cells[first_const_addr], cells[second_const_addr]);
@@ -105,8 +105,8 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
 #[test]
 fn merge_shifts_substitution_addresses_between_messages() {
     let symbols = &SymbolDB::new();
-    let sym_p = symbols.set_const("merge_test_shift_p");
-    let sym_q = symbols.set_const("merge_test_shift_q");
+    let sym_p = symbols.insert_const("merge_test_shift_p");
+    let sym_q = symbols.insert_const("merge_test_shift_q");
 
     let message = |sym: usize| {
         let mut heap = thread_heap();
@@ -141,7 +141,7 @@ fn merge_shifts_substitution_addresses_between_messages() {
 #[test]
 fn merge_drops_duplicate_hypotheses_found_across_messages() {
     let symbols = &SymbolDB::new();
-    let sym_p = symbols.set_const("merge_test_dup_p");
+    let sym_p = symbols.insert_const("merge_test_dup_p");
 
     let message = || {
         let mut heap = thread_heap();
@@ -167,7 +167,7 @@ fn merge_drops_duplicate_hypotheses_found_across_messages() {
 #[test]
 fn merge_stores_a_term_named_by_several_messages_once() {
     let symbols = &SymbolDB::new();
-    let sym_p = symbols.set_const("merge_test_share_p");
+    let sym_p = symbols.insert_const("merge_test_share_p");
 
     // Different meta clauses, so the hypotheses differ, but the same
     // constant.
@@ -194,8 +194,8 @@ fn merge_stores_a_term_named_by_several_messages_once() {
 #[test]
 fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
     let symbols = &SymbolDB::new();
-    let sym_f = symbols.set_const("merge_test_sub_f");
-    let sym_a = symbols.set_const("merge_test_sub_a");
+    let sym_f = symbols.insert_const("merge_test_sub_f");
+    let sym_a = symbols.insert_const("merge_test_sub_a");
 
     // `f(a)`, then `a` on its own.
     let mut compound = thread_heap();
@@ -237,7 +237,7 @@ fn merge_panics_if_a_var_cell_survives_grounding() {
     // A term holding a variable that no pred_def grounds must trip the
     // same guard `learn` relies on never firing.
     let symbols = &SymbolDB::new();
-    let sym_f = symbols.set_const("merge_test_stray_f");
+    let sym_f = symbols.insert_const("merge_test_stray_f");
     let mut heap = thread_heap();
     let stray_var = heap.new_var(VarReg::UNBOUND);
     let term = heap.heap_push((Comp, 2));
@@ -284,7 +284,7 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
         parse_clause(&mut prog, "P(X):-Q(X),R(X),{P,Q,R}.", symbol_db),
         parse_clause(&mut prog, "P(X,Y):-Q(X,Z),R(Z,Y),{P,Q,R}.", symbol_db),
     ];
-    let symbols = ["p", "q", "r"].map(|name| symbol_db.set_const(name));
+    let symbols = ["p", "q", "r"].map(|name| symbol_db.insert_const(name));
     let prog: &'static ProgramHeap = Box::leak(Box::new(prog));
     let mut table = Program::new();
     crate::test_helpers::add_clauses(

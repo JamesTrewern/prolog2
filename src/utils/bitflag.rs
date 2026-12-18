@@ -372,7 +372,7 @@ pub(crate) trait BitTable: BitFlag {
     fn column(column: usize) -> Self;
 
     /// Whether the cell is set. A cell outside the table is not.
-    fn get_cell(&self, row: usize, column: usize) -> bool {
+    fn cell(&self, row: usize, column: usize) -> bool {
         row < Self::SIDE && column < Self::SIDE && self.get(row * Self::SIDE + column)
     }
 

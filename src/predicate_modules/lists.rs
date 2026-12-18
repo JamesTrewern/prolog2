@@ -105,7 +105,7 @@ pub fn sort(
                 .into_iter()
                 .map(|a| {
                     let s = match resolve_to_cell(heap, a) {
-                        (Stri, idx) => Cow::Borrowed(symbols.get_string(idx)),
+                        (Stri, idx) => Cow::Borrowed(symbols.string(idx)),
                         (Con, id) => const_string(id, symbols),
                         _ => unreachable!("sort: tag changed unexpectedly"),
                     };

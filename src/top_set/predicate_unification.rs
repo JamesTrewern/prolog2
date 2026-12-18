@@ -82,7 +82,7 @@ impl PredDef {
             let Some(head) = meta_sub.bindings.first_mut() else {
                 continue;
             };
-            if let Some(VarId(var_id)) = head.get_bind() {
+            if let Some(VarId(var_id)) = head.binding() {
                 match heap.var_deref(var_id) {
                     // Already coined -- by an earlier clause of this same
                     // definition, or by unification against the table.
@@ -99,7 +99,7 @@ impl PredDef {
 
         for meta_sub in self.iter_mut() {
             for var_reg in meta_sub.bindings.iter_mut().skip(1) {
-                if let Some(VarId(var_id)) = var_reg.get_bind() {
+                if let Some(VarId(var_id)) = var_reg.binding() {
                     let bound = heap.var_deref(var_id);
                     debug_assert!(
                         matches!(bound, Addr(_)),
@@ -129,7 +129,7 @@ impl PredDef {
     ) -> Vec<Self> {
         /// The predicate variable a substitution names, if it still names one.
         fn pred_var(meta_sub: &MetaSub, sub_idx: usize, heap: &impl Heap) -> Option<usize> {
-            match meta_sub.bindings.get(sub_idx)?.get_bind()? {
+            match meta_sub.bindings.get(sub_idx)?.binding()? {
                 VarId(var_id) => match heap.var_deref(var_id) {
                     VarId(var_id) => Some(var_id),
                     Addr(_) => None,
@@ -235,7 +235,7 @@ fn definition_groups<T: BitTable>(
 /// What a substitution currently stands for: an address, or a variable that
 /// is still unbound.
 fn resolve(var_reg: VarReg, heap: &QueryHeap) -> VarBind {
-    if var_reg.var() {
+    if var_reg.is_var() {
         heap.var_deref(var_reg.value())
     } else {
         Addr(var_reg.value())
@@ -579,7 +579,7 @@ pub(super) trait PredDefLike {
     /// equality of keys is necessary but not sufficient for unifiability --
     /// the caller confirms with [`Self::unify`].
     fn key_profile(&self, heap: &impl Heap) -> Option<KeyProfile> {
-        let resolve = |var_reg: VarReg| match var_reg.get_bind() {
+        let resolve = |var_reg: VarReg| match var_reg.binding() {
             Some(VarId(var_id)) => Some(heap.var_deref(var_id)),
             Some(bound @ Addr(_)) => Some(bound),
             None => None,
@@ -884,7 +884,7 @@ impl PredDefTable {
         defs: &mut SmallVec<[u32; 8]>,
     ) {
         for binding in meta_sub.bindings() {
-            let Some(Addr(addr)) = binding.get_bind() else {
+            let Some(Addr(addr)) = binding.binding() else {
                 continue;
             };
             let (Con, symbol) = heap[addr] else {
@@ -954,7 +954,7 @@ impl PredDefTable {
             if let Some(Addr(addr)) = meta_sub
                 .bindings
                 .first()
-                .and_then(|binding| binding.get_bind())
+                .and_then(|binding| binding.binding())
             {
                 if let (Con, symbol) = heap[addr] {
                     self.symbol_defs.insert(symbol, index);

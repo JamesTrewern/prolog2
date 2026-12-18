@@ -18,7 +18,7 @@ mod meta_sub;
 pub use active_hypothesis::ActiveHypothesis;
 pub(crate) use hypothesis_trait::Hypothesis;
 pub(crate) use meta_sub::{
-    check_constraints, MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSub, PackedMetaSubGroups,
+    constraints_hold, MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSub, PackedMetaSubGroups,
 };
 
 use crate::program::Clause;

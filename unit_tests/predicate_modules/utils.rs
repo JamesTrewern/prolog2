@@ -3,7 +3,7 @@ use crate::heap::{Cell, Heap, QueryHeap};
 use crate::test_helpers::test_symbols;
 
 fn con_cell(name: &str) -> Cell {
-    (Con, test_symbols().set_const(name))
+    (Con, test_symbols().insert_const(name))
 }
 
 /// `f(a)` laid out as the cells of a finished term.

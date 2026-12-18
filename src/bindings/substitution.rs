@@ -60,8 +60,8 @@ impl Substitution {
         }
     }
 
-    pub fn get_arg(&self, arg_id: usize) -> Option<VarBind> {
-        self.arg_regs[arg_id].get_bind()
+    pub fn arg(&self, arg_id: usize) -> Option<VarBind> {
+        self.arg_regs[arg_id].binding()
     }
 
     pub fn set_arg(&mut self, arg_id: usize, binding: VarBind) {

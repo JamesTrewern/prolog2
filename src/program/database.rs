@@ -56,7 +56,7 @@ pub struct PredicateEntry {
 ///
 /// Within a block, the clauses of *body* predicates are packed at the front,
 /// in `range.start..body_end`. That is what lets
-/// [`Program::get_body_clauses`] return a single slice: the body
+/// [`Program::body_clauses`] return a single slice: the body
 /// clauses of a given arity are contiguous even though they belong to several
 /// different predicates, because grouping by arity is a coarser partition
 /// than grouping by predicate, so both runs can be contiguous at once.
@@ -284,7 +284,7 @@ impl Program {
     }
 
     //Get predicate by SymbolArity key
-    pub fn get_predicate(&self, symbol_arity: SymbolArity) -> Option<PredicateRef<'_>> {
+    pub fn predicate(&self, symbol_arity: SymbolArity) -> Option<PredicateRef<'_>> {
         Some(
             match &self[self.find_predicate(symbol_arity).ok()?].predicate {
                 Predicate::Function(f) => PredicateRef::Function(*f),
@@ -294,15 +294,15 @@ impl Program {
     }
 
     /// The clauses of a predicate, or `None` if it is unknown or a function.
-    pub fn get_predicate_clauses(&self, symbol_arity: SymbolArity) -> Option<&[Clause]> {
+    pub fn predicate_clauses(&self, symbol_arity: SymbolArity) -> Option<&[Clause]> {
         let range = self.clause_range(symbol_arity)?;
         Some(&self.clauses[range])
     }
 
     /// The meta clauses for `arity` -- those stored under the variable
     /// predicate symbol `0`.
-    pub fn get_variable_clauses(&self, arity: usize) -> Option<&[Clause]> {
-        self.get_predicate_clauses((0, arity))
+    pub fn variable_clauses(&self, arity: usize) -> Option<&[Clause]> {
+        self.predicate_clauses((0, arity))
     }
 
     /// Every body-predicate clause of this arity, as one slice.
@@ -310,7 +310,7 @@ impl Program {
     /// One slice rather than an iterator over several, because the body
     /// clauses of an arity are packed at the front of its block; see
     /// [`ArityBlock`]. Empty when no body predicate has this arity.
-    pub fn get_body_clauses(&self, arity: usize) -> &[Clause] {
+    pub fn body_clauses(&self, arity: usize) -> &[Clause] {
         match self.find_block(arity) {
             Ok(i) => {
                 let block = &self.blocks[i];

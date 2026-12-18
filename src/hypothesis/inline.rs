@@ -122,7 +122,7 @@ fn unfoldable(
         };
         keys.iter().filter(|&&other| other == key).count() == 1
             && !keep.contains(&key)
-            && program.get_predicate(key).is_none()
+            && program.predicate(key).is_none()
             && !calls(def)
             && head_arg_ids(def.head(), heap).is_some()
             && clauses.iter().any(calls)

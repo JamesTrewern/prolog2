@@ -160,9 +160,9 @@ fn clause(literals: Vec<usize>) -> Clause {
 /// what makes the body-packing rotation observable.
 fn setup() -> (Program, usize, usize, usize) {
     let symbols = test_symbols();
-    let p = symbols.set_const("p");
-    let q = symbols.set_const("q");
-    let pred_func = symbols.set_const("func");
+    let p = symbols.insert_const("p");
+    let q = symbols.insert_const("q");
+    let pred_func = symbols.insert_const("func");
 
     let mut table = Program::new();
     add_clauses(
@@ -195,7 +195,7 @@ fn index_of_finds_each_arena_clause_and_nothing_else() {
         assert_eq!(table.clause_at(index), Some(stored));
     }
     // An equal clause that is not the table's own storage.
-    let copy = table.get_predicate_clauses((p, 2)).unwrap()[0].clone();
+    let copy = table.predicate_clauses((p, 2)).unwrap()[0].clone();
     assert_eq!(table.index_of(&copy), None);
     assert_eq!(table.clause_at(table.clauses.len()), None);
 }
@@ -205,7 +205,7 @@ fn find_predicate() {
     let symbols = test_symbols();
     let (program, p, _q, _pred_func) = setup();
 
-    let symbol = symbols.set_const("find_predicate_test_symbol");
+    let symbol = symbols.insert_const("find_predicate_test_symbol");
     let p_idx = program
         .iter()
         .position(|e| e.symbol_arity == (p, 2))
@@ -232,27 +232,27 @@ fn find_predicate() {
 }
 
 #[test]
-fn get_predicate() {
+fn predicate() {
     let (program, p, _q, pred_func) = setup();
 
-    assert_eq!(program.get_predicate((p, 3)), None);
+    assert_eq!(program.predicate((p, 3)), None);
     assert_eq!(
-        program.get_predicate((p, 2)),
+        program.predicate((p, 2)),
         Some(PredicateRef::Clauses(&[
             clause(vec![15, 19]),
             clause(vec![23, 27]),
         ]))
     );
     assert_eq!(
-        program.get_predicate((pred_func, 2)),
+        program.predicate((pred_func, 2)),
         Some(PredicateRef::Function(pred_fn_placeholder))
     );
     assert_eq!(
-        program.get_predicate_clauses((p, 2)),
+        program.predicate_clauses((p, 2)),
         Some(&[clause(vec![15, 19]), clause(vec![23, 27])][..])
     );
     assert_eq!(
-        program.get_predicate_clauses((pred_func, 2)),
+        program.predicate_clauses((pred_func, 2)),
         None,
         "a function predicate has no clauses"
     );
@@ -271,7 +271,7 @@ fn insert_predicate_function() {
         .insert_predicate_function((pred_func, 3), pred_fn_placeholder)
         .unwrap();
     assert_eq!(
-        program.get_predicate((pred_func, 3)),
+        program.predicate((pred_func, 3)),
         Some(PredicateRef::Function(pred_fn_placeholder))
     );
     program.assert_layout();
@@ -281,19 +281,19 @@ fn insert_predicate_function() {
 fn add_clause_to_predicate() {
     let symbols = test_symbols();
     let (mut program, p, _q, pred_func) = setup();
-    let r = symbols.set_const("r");
+    let r = symbols.insert_const("r");
 
     let dummy_meta = Clause::new(vec![99], Some((vec![], vec![])), 0);
 
     // Appending to an existing predicate keeps load order.
     program.add_clause_to_predicate(dummy_meta, (p, 2)).unwrap();
     assert_eq!(
-        program.get_predicate_clauses((p, 2)).unwrap().len(),
+        program.predicate_clauses((p, 2)).unwrap().len(),
         3,
         "the clause should join p/2's existing run"
     );
     assert_eq!(
-        program.get_predicate_clauses((p, 2)).unwrap()[2][0],
+        program.predicate_clauses((p, 2)).unwrap()[2][0],
         99,
         "and go at the end of it"
     );
@@ -304,17 +304,17 @@ fn add_clause_to_predicate() {
         .add_clause_to_predicate(clause(vec![100]), (r, 1))
         .unwrap();
     assert_eq!(
-        program.get_predicate_clauses((r, 1)).unwrap(),
+        program.predicate_clauses((r, 1)).unwrap(),
         &[clause(vec![100])]
     );
     program.assert_layout();
 
     // Every other predicate's clauses must have survived the shuffling.
     assert_eq!(
-        program.get_predicate_clauses((0, 2)).unwrap(),
+        program.predicate_clauses((0, 2)).unwrap(),
         &[clause(vec![0, 3]), clause(vec![7, 11])]
     );
-    assert_eq!(program.get_predicate_clauses((pred_func, 2)), None);
+    assert_eq!(program.predicate_clauses((pred_func, 2)), None);
 
     assert_eq!(
         program.add_clause_to_predicate(clause(vec![0]), (pred_func, 2)),
@@ -328,19 +328,19 @@ fn remove_predicate() {
 
     let before = program.clauses.len();
     program.remove_predicate((q, 2));
-    assert_eq!(program.get_predicate((q, 2)), None);
+    assert_eq!(program.predicate((q, 2)), None);
     assert_eq!(
         program.clauses.len(),
         before - 2,
         "q/2's two clauses should have left the arena"
     );
     assert_eq!(
-        program.get_predicate_clauses((p, 2)).unwrap(),
+        program.predicate_clauses((p, 2)).unwrap(),
         &[clause(vec![15, 19]), clause(vec![23, 27])],
         "p/2 must still resolve to its own clauses"
     );
     assert_eq!(
-        program.get_body_clauses(2),
+        program.body_clauses(2),
         &[clause(vec![15, 19]), clause(vec![23, 27])],
         "and must still be a body predicate"
     );
@@ -348,7 +348,7 @@ fn remove_predicate() {
 
     // Removing the body predicate shrinks the body run.
     program.remove_predicate((p, 2));
-    assert!(program.get_body_clauses(2).is_empty());
+    assert!(program.body_clauses(2).is_empty());
     program.assert_layout();
 
     // Removing the last clause predicate of an arity drops its block.
@@ -373,7 +373,7 @@ fn set_body() {
 
     // p/2 was set in the fixture.
     assert_eq!(
-        program.get_body_clauses(2),
+        program.body_clauses(2),
         &[clause(vec![15, 19]), clause(vec![23, 27])]
     );
 
@@ -381,17 +381,17 @@ fn set_body() {
     // clauses even though the rotation moved them.
     program.set_body((q, 2), true).unwrap();
     program.assert_layout();
-    assert_eq!(program.get_body_clauses(2).len(), 4);
+    assert_eq!(program.body_clauses(2).len(), 4);
     assert_eq!(
-        program.get_predicate_clauses((q, 2)).unwrap(),
+        program.predicate_clauses((q, 2)).unwrap(),
         &[clause(vec![31, 35]), clause(vec![39, 43])]
     );
     assert_eq!(
-        program.get_predicate_clauses((p, 2)).unwrap(),
+        program.predicate_clauses((p, 2)).unwrap(),
         &[clause(vec![15, 19]), clause(vec![23, 27])]
     );
     assert_eq!(
-        program.get_predicate_clauses((0, 2)).unwrap(),
+        program.predicate_clauses((0, 2)).unwrap(),
         &[clause(vec![0, 3]), clause(vec![7, 11])],
         "the non-body predicate was pushed back but is otherwise intact"
     );
@@ -400,11 +400,11 @@ fn set_body() {
     program.set_body((p, 2), false).unwrap();
     program.assert_layout();
     assert_eq!(
-        program.get_body_clauses(2),
+        program.body_clauses(2),
         &[clause(vec![31, 35]), clause(vec![39, 43])]
     );
     assert_eq!(
-        program.get_predicate_clauses((p, 2)).unwrap(),
+        program.predicate_clauses((p, 2)).unwrap(),
         &[clause(vec![15, 19]), clause(vec![23, 27])]
     );
 
@@ -412,37 +412,37 @@ fn set_body() {
     program.set_body((p, 2), false).unwrap();
     program.set_body((q, 2), true).unwrap();
     program.assert_layout();
-    assert_eq!(program.get_body_clauses(2).len(), 2);
+    assert_eq!(program.body_clauses(2).len(), 2);
 }
 
 #[test]
-fn get_body_clauses() {
+fn body_clauses() {
     let (mut program, _p, q, _pred_func) = setup();
 
     // No body predicate has arity 1, and no predicate has arity 7.
-    assert!(program.get_body_clauses(1).is_empty());
-    assert!(program.get_body_clauses(7).is_empty());
+    assert!(program.body_clauses(1).is_empty());
+    assert!(program.body_clauses(7).is_empty());
 
     assert_eq!(
-        program.get_body_clauses(2),
+        program.body_clauses(2),
         &[clause(vec![15, 19]), clause(vec![23, 27])]
     );
 
     program.set_body((q, 2), true).unwrap();
     assert_eq!(
-        program.get_body_clauses(2).len(),
+        program.body_clauses(2).len(),
         4,
         "both body predicates' clauses come back as one slice"
     );
 }
 
 /// Body clauses of one arity stay contiguous even with another arity
-/// interleaved, which is the property that lets `get_body_clauses`
+/// interleaved, which is the property that lets `body_clauses`
 /// return a single slice.
 #[test]
 fn body_runs_stay_contiguous_across_arities() {
     let symbols = test_symbols();
-    let [a, b] = ["arity_mix_a", "arity_mix_b"].map(|s| symbols.set_const(s));
+    let [a, b] = ["arity_mix_a", "arity_mix_b"].map(|s| symbols.insert_const(s));
 
     let mut table = Program::new();
     // Interleave the arities on insertion so the blocks cannot be
@@ -463,19 +463,13 @@ fn body_runs_stay_contiguous_across_arities() {
     table.set_body((b, 2), true).unwrap();
     table.assert_layout();
 
-    assert_eq!(table.get_body_clauses(1), &[clause(vec![6])]);
+    assert_eq!(table.body_clauses(1), &[clause(vec![6])]);
+    assert_eq!(table.body_clauses(2), &[clause(vec![2]), clause(vec![4])]);
     assert_eq!(
-        table.get_body_clauses(2),
-        &[clause(vec![2]), clause(vec![4])]
-    );
-    assert_eq!(
-        table.get_predicate_clauses((a, 1)).unwrap(),
+        table.predicate_clauses((a, 1)).unwrap(),
         &[clause(vec![1]), clause(vec![3])]
     );
-    assert_eq!(
-        table.get_predicate_clauses((a, 2)).unwrap(),
-        &[clause(vec![5])]
-    );
+    assert_eq!(table.predicate_clauses((a, 2)).unwrap(), &[clause(vec![5])]);
 }
 
 /// Adding a predicate after body designation must not corrupt the body
@@ -489,8 +483,8 @@ fn body_runs_stay_contiguous_across_arities() {
 #[test]
 fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
     let symbols = &SymbolDB::new();
-    let early = symbols.set_const("early");
-    let body = symbols.set_const("body_pred");
+    let early = symbols.insert_const("early");
+    let body = symbols.insert_const("body_pred");
     assert!(early < body, "interning order should order the symbol ids");
 
     let mut table = Program::new();
@@ -498,7 +492,7 @@ fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
         .add_clause_to_predicate(clause(vec![10]), (body, 2))
         .unwrap();
     table.set_body((body, 2), true).unwrap();
-    assert_eq!(table.get_body_clauses(2), &[clause(vec![10])]);
+    assert_eq!(table.body_clauses(2), &[clause(vec![10])]);
 
     // Inserts at entry index 0, ahead of the body predicate.
     table
@@ -512,12 +506,12 @@ fn a_predicate_added_after_body_designation_keeps_the_body_run_intact() {
     );
 
     assert_eq!(
-        table.get_body_clauses(2),
+        table.body_clauses(2),
         &[clause(vec![10])],
         "the body run must still be the body predicate's clause"
     );
     assert_eq!(
-        table.get_predicate_clauses((early, 2)).unwrap(),
+        table.predicate_clauses((early, 2)).unwrap(),
         &[clause(vec![20])]
     );
 }

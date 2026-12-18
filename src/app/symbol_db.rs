@@ -150,7 +150,7 @@ impl SymbolDB {
     }
 
     /// Intern a constant, returning its ID. Idempotent.
-    pub fn set_const(&self, symbol: impl Into<Box<str>>) -> usize {
+    pub fn insert_const(&self, symbol: impl Into<Box<str>>) -> usize {
         let symbol: Box<str> = symbol.into();
         if let Some(&id) = self.consts.read().unwrap().indexes.get(&symbol) {
             return id;
@@ -193,7 +193,7 @@ impl SymbolDB {
 
     /// The name of constant `id`, or `None` for an invented symbol, which
     /// has no stored name: see [`Self::invented_number`].
-    pub fn get_const(&self, id: usize) -> Option<&str> {
+    pub fn const_symbol(&self, id: usize) -> Option<&str> {
         let consts = self.consts.read().unwrap();
         let symbol = consts.symbols.get(id)?;
         // SAFETY: the text of a box the table owns.
@@ -234,14 +234,14 @@ impl SymbolDB {
             .set((var_id, heap_id), symbol.into());
     }
 
-    pub fn get_string(&self, index: usize) -> &str {
+    pub fn string(&self, index: usize) -> &str {
         let strings = self.strings.read().unwrap();
         // SAFETY: the text of a box the table owns.
         unsafe { outlive_guard(self, &strings.symbols[index]) }
     }
 
     /// Intern a string literal, returning its index. Idempotent.
-    pub fn set_string(&self, value: impl Into<Box<str>>) -> usize {
+    pub fn insert_string(&self, value: impl Into<Box<str>>) -> usize {
         let value: Box<str> = value.into();
         if let Some(&index) = self.strings.read().unwrap().indexes.get(&value) {
             return index;

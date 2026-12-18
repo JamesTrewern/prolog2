@@ -8,7 +8,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-/// The id the next heap takes, see [`Heap::get_id`].
+/// The id the next heap takes, see [`Heap::id`].
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
 /// (Heap cells length, Variable registers length)
@@ -169,7 +169,7 @@ impl Heap for QueryHeap<'_> {
         QueryHeap::truncate(self, heap_point)
     }
 
-    fn get_id(&self) -> usize {
+    fn id(&self) -> usize {
         self.id
     }
 
@@ -183,17 +183,17 @@ impl Heap for QueryHeap<'_> {
         self.prog_cells.len() + self.root.map_or(0, <[Cell]>::len) + self.cells.len()
     }
 
-    fn prog_addr(&self, addr: usize) -> bool {
+    fn is_prog_addr(&self, addr: usize) -> bool {
         addr < self.prog_cells.len()
     }
 
     #[inline(always)]
     fn var_deref(&self, mut var_id: usize) -> VarBind {
         loop {
-            if self.var_regs[var_id].var() {
+            if self.var_regs[var_id].is_var() {
                 var_id = self.var_regs[var_id].value()
             } else {
-                if self.var_regs[var_id].bound() {
+                if self.var_regs[var_id].is_bound() {
                     return Addr(self.var_regs[var_id].0);
                 } else {
                     return VarId(var_id);

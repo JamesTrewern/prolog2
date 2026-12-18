@@ -135,7 +135,7 @@ fn occurs(
     let mut bound_args = SmallVec::<[usize; 2]>::new();
     //TODO make this quicker perhaps SIMD?
     for (arg_id, arg_reg) in substitution.arg_regs.iter().enumerate() {
-        if let Some(VarId(var_id_2)) = arg_reg.get_bind() {
+        if let Some(VarId(var_id_2)) = arg_reg.binding() {
             if matches!(heap.var_deref(var_id_2), VarId(rep) if rep == var_id) {
                 bound_args.push(arg_id);
             }

@@ -199,7 +199,7 @@ fn clone_var_reg(
     var_map: &mut HashMap<usize, usize>,
 ) -> VarReg {
     let binding = var_reg
-        .get_bind()
+        .binding()
         .expect("MetaSub bindings are always populated from bound arg registers");
     let resolved = match binding {
         VarId(var_id) => proof_heap.var_deref(var_id),

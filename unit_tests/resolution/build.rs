@@ -36,7 +36,7 @@ use crate::{
 /// begins at address 0. Code that falls back to address 0 by accident then
 /// shows up in an assertion instead of matching a real cell.
 fn poison(symbols: &SymbolDB) -> Cell {
-    (Con, symbols.set_const("__poison__"))
+    (Con, symbols.insert_const("__poison__"))
 }
 
 /// Check a program-heap fixture against the invariants above.
@@ -108,7 +108,7 @@ fn rebuild_replaces_arg_with_fresh_var() {
     // Asserting the recording as well as the emitted cell: the cell alone
     // cannot tell us *which* arg the fresh variable was filed under.
     assert_eq!(
-        sub.get_arg(0),
+        sub.arg(0),
         Some(VarId(1)),
         "the fresh variable must be recorded against arg 0"
     );
@@ -120,8 +120,8 @@ fn rebuild_replaces_arg_with_fresh_var() {
 fn unflagged_binding_is_untouched() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let f = symbols.set_const("f");
-    let a = symbols.set_const("a");
+    let f = symbols.insert_const("f");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(
         symbols,
@@ -165,9 +165,9 @@ fn unflagged_binding_is_untouched() {
 fn rebuild_resolves_nested_args_and_preserves_sharing() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let g = symbols.set_const("g");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let g = symbols.insert_const("g");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(
         symbols,
@@ -210,8 +210,8 @@ fn rebuild_resolves_nested_args_and_preserves_sharing() {
             EMPTY_LIS,
         ]
     );
-    assert_eq!(sub.get_arg(0), Some(VarId(1)));
-    assert_eq!(sub.get_arg(1), Some(VarId(2)));
+    assert_eq!(sub.arg(0), Some(VarId(1)));
+    assert_eq!(sub.arg(1), Some(VarId(2)));
     assert!(!heap.contains_args(q), "no Arg cells may survive a rebuild");
     assert!(
         heap.var_regs[0].value() >= prog.len(),
@@ -227,7 +227,7 @@ fn rebuild_resolves_nested_args_and_preserves_sharing() {
 fn rebuild_shares_fresh_var_with_later_goal_build() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let q_sym = symbols.set_const("q");
+    let q_sym = symbols.insert_const("q");
 
     let cells = check_prog(
         symbols,
@@ -278,9 +278,9 @@ fn rebuild_shares_fresh_var_with_later_goal_build() {
 fn rebuild_expands_arg_bound_to_query_term() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
 
     let cells = check_prog(
         symbols,
@@ -379,7 +379,7 @@ fn two_vars_bound_to_same_term_get_separate_copies() {
 fn distinct_args_get_distinct_vars() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
 
     let cells = check_prog(
         symbols,
@@ -404,8 +404,8 @@ fn distinct_args_get_distinct_vars() {
         heap[q..],
         [(Comp, 4), (Con, p), (Var, 0), (Var, 0), (Var, 1)]
     );
-    assert_eq!(sub.get_arg(0), Some(VarId(0)));
-    assert_eq!(sub.get_arg(1), Some(VarId(1)));
+    assert_eq!(sub.arg(0), Some(VarId(0)));
+    assert_eq!(sub.arg(1), Some(VarId(1)));
     assert_eq!(heap.var_regs, [VarReg::UNBOUND, VarReg::UNBOUND]);
     assert!(!heap.contains_args(goal));
 }
@@ -416,7 +416,7 @@ fn distinct_args_get_distinct_vars() {
 fn arg_bound_to_var_emits_var_without_allocating() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let q_sym = symbols.set_const("q");
+    let q_sym = symbols.insert_const("q");
 
     let cells = check_prog(
         symbols,
@@ -452,10 +452,10 @@ fn arg_bound_to_var_emits_var_without_allocating() {
 fn arg_bound_to_addr_copies_structure() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let q_sym = symbols.set_const("q");
-    let f = symbols.set_const("f");
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
+    let q_sym = symbols.insert_const("q");
+    let f = symbols.insert_const("f");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
 
     let cells = check_prog(
         symbols,
@@ -495,8 +495,8 @@ fn arg_bound_to_addr_copies_structure() {
 fn arg_bound_to_addr_containing_further_args() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let q_sym = symbols.set_const("q");
-    let g = symbols.set_const("g");
+    let q_sym = symbols.insert_const("q");
+    let g = symbols.insert_const("g");
 
     let cells = check_prog(
         symbols,
@@ -523,7 +523,7 @@ fn arg_bound_to_addr_containing_further_args() {
         heap[q..],
         [(Comp, 2), (Con, q_sym), (Comp, 2), (Con, g), (Var, 0)]
     );
-    assert_eq!(sub.get_arg(1), Some(VarId(0)));
+    assert_eq!(sub.arg(1), Some(VarId(0)));
     assert!(
         !heap.contains_args(goal),
         "recursion must resolve args at every depth"
@@ -537,8 +537,8 @@ fn arg_bound_to_addr_containing_further_args() {
 fn fresh_vars_shared_across_body_literals() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let q_sym = symbols.set_const("q");
-    let r = symbols.set_const("r");
+    let q_sym = symbols.insert_const("q");
+    let r = symbols.insert_const("r");
 
     let cells = check_prog(
         symbols,
@@ -587,7 +587,7 @@ fn fresh_vars_shared_across_body_literals() {
 fn all_structure_tags_expand_args() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
 
     let cells = check_prog(
         symbols,
@@ -640,9 +640,9 @@ fn all_structure_tags_expand_args() {
 fn list_with_arg_tail_splices() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
-    let c = symbols.set_const("c");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
+    let c = symbols.insert_const("c");
 
     let cells = check_prog(
         symbols,
@@ -679,7 +679,7 @@ fn list_with_arg_tail_splices() {
 fn arg_bound_to_empty_list() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
 
     let cells = check_prog(
         symbols,
@@ -710,8 +710,8 @@ fn arg_bound_to_empty_list() {
 fn ground_template_is_copied_verbatim() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(
         symbols,
@@ -742,7 +742,7 @@ fn ground_template_is_copied_verbatim() {
         0,
         "a ground template invents no variables"
     );
-    assert_eq!(sub.get_arg(0), None, "and records nothing");
+    assert_eq!(sub.arg(0), None, "and records nothing");
 }
 
 /// A template that is a bare `Arg` — the single-cell edge case, where the
@@ -770,7 +770,7 @@ fn bare_arg_template() {
         "build returns the heap length captured before it pushes"
     );
     assert_eq!(heap[q..], [(Var, 0)]);
-    assert_eq!(sub.get_arg(0), Some(VarId(0)));
+    assert_eq!(sub.arg(0), Some(VarId(0)));
 }
 
 //---------------------------------------------------------------------
@@ -792,7 +792,7 @@ fn bare_arg_template() {
 fn non_meta_args_pass_through_unchanged() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
 
     let cells = check_prog(
         symbols,
@@ -824,7 +824,7 @@ fn non_meta_args_pass_through_unchanged() {
         "a learned clause keeps its ordinary variables as Arg cells"
     );
     assert_eq!(
-        (sub.get_arg(0), sub.get_arg(1)),
+        (sub.arg(0), sub.arg(1)),
         (None, None),
         "args below the threshold must not be recorded against the substitution"
     );
@@ -840,8 +840,8 @@ fn non_meta_args_pass_through_unchanged() {
 fn non_meta_arg_ignores_an_existing_binding() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(
         symbols,
@@ -910,7 +910,7 @@ fn unbound_meta_var_creates_fresh_var() {
     build(&mut heap, &mut sub, Some(meta_threshold), 1);
 
     assert_eq!(heap[q..], [(Comp, 3), (Var, 0), (Arg, 0), (Arg, 1)]);
-    assert_eq!(sub.get_arg(2), Some(VarId(0)));
+    assert_eq!(sub.arg(2), Some(VarId(0)));
 }
 
 /// A meta var bound to a variable rather than an address emits that
@@ -958,8 +958,8 @@ fn meta_var_bound_to_var_emits_var() {
 fn metarule_end_to_end_matches_env_ordering() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let q_sym = symbols.set_const("q");
+    let p = symbols.insert_const("p");
+    let q_sym = symbols.insert_const("q");
 
     let cells = check_prog(
         symbols,
@@ -1032,7 +1032,7 @@ fn metarule_end_to_end_matches_env_ordering() {
 fn meta_threshold_works_at_the_top_of_the_arg_range() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
 
     let cells = check_prog(
         symbols,
@@ -1075,8 +1075,8 @@ fn meta_threshold_works_at_the_top_of_the_arg_range() {
 fn meta_threshold_is_forwarded_through_a_bound_arg() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let t = symbols.set_const("t");
-    let s = symbols.set_const("s");
+    let t = symbols.insert_const("t");
+    let s = symbols.insert_const("s");
 
     let cells = check_prog(
         symbols,
@@ -1107,7 +1107,7 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
         [(Comp, 2), (Con, t), (Comp, 2), (Con, s), (Arg, 0)]
     );
     assert_eq!(
-        sub.get_arg(0),
+        sub.arg(0),
         None,
         "an arg below the threshold must not be allocated a variable, however deep it sits"
     );
@@ -1138,8 +1138,8 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
 fn hypothesis_var_bound_to_const_materialises_it() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
@@ -1171,7 +1171,7 @@ fn hypothesis_var_bound_to_const_materialises_it() {
 fn hypothesis_var_unbound_stays_a_var() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
@@ -1198,7 +1198,7 @@ fn hypothesis_var_unbound_stays_a_var() {
 fn hypothesis_var_bound_to_var_collapses_to_representative() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
+    let p = symbols.insert_const("p");
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
@@ -1230,8 +1230,8 @@ fn hypothesis_var_bound_to_var_collapses_to_representative() {
 fn hypothesis_var_bound_to_program_constant() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(
         symbols,
@@ -1267,9 +1267,9 @@ fn hypothesis_var_bound_to_program_constant() {
 fn hypothesis_var_to_structure_is_copied_per_occurrence() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
-    let b = symbols.set_const("b");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
+    let b = symbols.insert_const("b");
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
@@ -1315,8 +1315,8 @@ fn hypothesis_var_to_structure_is_copied_per_occurrence() {
 fn hypothesis_vars_and_args_built_as_goal_and_as_template() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
@@ -1365,8 +1365,8 @@ fn hypothesis_vars_and_args_built_as_goal_and_as_template() {
 fn hypothesis_var_binding_is_time_dependent() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(symbols, vec![poison(symbols)]);
     prog.extend_from_slice(&cells);
@@ -1414,8 +1414,8 @@ fn hypothesis_var_binding_is_time_dependent() {
 fn clause_head_arg_bound_to_goal_var_then_body_built() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let q_sym = symbols.set_const("q");
+    let p = symbols.insert_const("p");
+    let q_sym = symbols.insert_const("q");
 
     let cells = check_prog(
         symbols,
@@ -1441,7 +1441,7 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
 
     // `Arg` against `Ref` records a variable binding, not an address, so
     // nothing was bound in the heap and there is nothing to rebuild.
-    assert_eq!(sub.get_arg(0), Some(VarId(0)));
+    assert_eq!(sub.arg(0), Some(VarId(0)));
     assert!(sub.is_empty(), "no heap variable was bound");
 
     rebuild_bound_arg_terms(&mut heap, &mut sub);
@@ -1463,9 +1463,9 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
 fn head_structure_binds_goal_var_triggering_rebuild() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let q_sym = symbols.set_const("q");
-    let r = symbols.set_const("r");
+    let p = symbols.insert_const("p");
+    let q_sym = symbols.insert_const("q");
+    let r = symbols.insert_const("r");
 
     let cells = check_prog(
         symbols,
@@ -1497,7 +1497,7 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
     // flagged for rebuild because it contains an `Arg`.
     assert_eq!(&sub[..], &[0]);
     assert_eq!(&sub.needs_rebuild[..], &[true]);
-    assert_eq!(heap.var_regs[0].get_bind(), Some(Addr(3)));
+    assert_eq!(heap.var_regs[0].binding(), Some(Addr(3)));
     assert!(
         heap.var_regs[0].value() < prog.len(),
         "before the rebuild X points into program space"
@@ -1506,16 +1506,12 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
     rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     let rebuilt = q + 3;
-    assert_eq!(heap.var_regs[0].get_bind(), Some(Addr(rebuilt)));
+    assert_eq!(heap.var_regs[0].binding(), Some(Addr(rebuilt)));
     assert!(
         heap.var_regs[0].value() >= prog.len(),
         "after the rebuild X must point into query space"
     );
-    assert_eq!(
-        sub.get_arg(0),
-        Some(VarId(1)),
-        "A0 got a fresh query variable"
-    );
+    assert_eq!(sub.arg(0), Some(VarId(1)), "A0 got a fresh query variable");
 
     let g1 = build(&mut heap, &mut sub, None, 6);
     let g2 = build(&mut heap, &mut sub, None, 9);
@@ -1550,8 +1546,8 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
 fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let b = symbols.set_const("b");
+    let p = symbols.insert_const("p");
+    let b = symbols.insert_const("b");
 
     let cells = check_prog(
         symbols,
@@ -1582,7 +1578,7 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
     for i in 0..sub.len() {
         if sub.needs_rebuild[i] {
             assert!(
-                heap.var_regs[sub[i]].addr(),
+                heap.var_regs[sub[i]].is_addr(),
                 "a flagged variable must hold an address, not a variable id"
             );
         }
@@ -1591,10 +1587,10 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
     rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     let rebuilt = q + 4; // the four-cell goal sits between q and here
-    assert_eq!(heap.var_regs[0].get_bind(), Some(Addr(rebuilt)));
+    assert_eq!(heap.var_regs[0].binding(), Some(Addr(rebuilt)));
     assert_eq!(heap[rebuilt..], [LIS, (Var, 2), EMPTY_LIS]);
     assert_eq!(
-        heap.var_regs[1].get_bind(),
+        heap.var_regs[1].binding(),
         Some(Addr(6)),
         "an Arg-free binding is left pointing at the shared program term"
     );
@@ -1609,9 +1605,9 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
 fn head_arg_binds_to_goal_structure_and_flows_into_body() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let p = symbols.set_const("p");
-    let q_sym = symbols.set_const("q");
-    let a = symbols.set_const("a");
+    let p = symbols.insert_const("p");
+    let q_sym = symbols.insert_const("q");
+    let a = symbols.insert_const("a");
 
     let cells = check_prog(
         symbols,
@@ -1636,7 +1632,7 @@ fn head_arg_binds_to_goal_structure_and_flows_into_body() {
     let mut sub = unify(&mut heap, 1, q, 31).expect("p(A0) must unify with p([a])");
 
     assert_eq!(
-        sub.get_arg(0),
+        sub.arg(0),
         Some(Addr(q + 2)),
         "A0 points at the goal's list"
     );

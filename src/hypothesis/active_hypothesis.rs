@@ -2,7 +2,7 @@
 
 use crate::app::SymbolDB;
 
-use super::{check_constraints, Hypothesis, MetaSub, MetaSubTrait};
+use super::{constraints_hold, Hypothesis, MetaSub, MetaSubTrait};
 use crate::bindings::{VarBind::*, VarReg};
 use crate::{
     heap::{Heap, QueryHeap},
@@ -29,7 +29,7 @@ pub struct ActiveHypothesis {
     ///
     /// A predicate variable enters this set the first time it becomes the head
     /// of a hypothesis clause. Membership changes how goals on that variable
-    /// are resolved: `Env::get_choices` offers such a goal only meta clauses
+    /// are resolved: `Env::choices` offers such a goal only meta clauses
     /// and existing hypothesis clauses, never background facts, which is what
     /// forces the search to *define* the predicate rather than alias it to a
     /// background relation.
@@ -47,7 +47,7 @@ impl ActiveHypothesis {
     /// aliases one to the other, so the id recorded at invention time and the
     /// id a later goal presents may differ while naming the same predicate.
     /// Comparing raw ids would let an aliased goal escape the gate in
-    /// `Env::get_choices` and pick up the background facts.
+    /// `Env::choices` and pick up the background facts.
     pub fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {
         self.invented_preds
             .iter()
@@ -100,9 +100,7 @@ impl ActiveHypothesis {
         self.meta_subs
             .iter()
             .zip(&self.constraints)
-            .all(|(meta_sub, &constrained)| {
-                check_constraints(heap, &meta_sub.bindings, constrained)
-            })
+            .all(|(meta_sub, &constrained)| constraints_hold(heap, &meta_sub.bindings, constrained))
     }
 
     pub fn pop_clause(&mut self) {
@@ -157,7 +155,7 @@ impl Hypothesis for ActiveHypothesis {
                 return false;
             };
             meta_sub.bindings.iter().enumerate().any(|(slot, binding)| {
-                let unbound = match binding.get_bind() {
+                let unbound = match binding.binding() {
                     Some(VarId(var_id)) => matches!(heap.var_deref(var_id), VarId(_)),
                     Some(Addr(_)) => false,
                     None => true,

@@ -14,7 +14,7 @@ pub(crate) const UNNAMED_VAR_PREFIX: &str = "Ref_";
 
 /// The name of constant `id`, written out if it is an invented symbol.
 pub fn const_string(id: usize, symbols: &SymbolDB) -> Cow<'_, str> {
-    match symbols.get_const(id) {
+    match symbols.const_symbol(id) {
         Some(symbol) => Cow::Borrowed(symbol),
         None => {
             let number = symbols
@@ -35,7 +35,7 @@ pub trait TermPrint: Heap {
 
     /// The source name of variable `var_id`, or `Ref_<var_id>` without one.
     fn var_string(&self, var_id: usize, symbols: &SymbolDB) -> String {
-        match symbols.var_symbol(var_id, self.get_id()) {
+        match symbols.var_symbol(var_id, self.id()) {
             Some(symbol) => symbol.to_string(),
             None => format!("{UNNAMED_VAR_PREFIX}{var_id}"),
         }
@@ -131,7 +131,7 @@ fn term_string_rec(
         Lis => list_string(heap, addr, buf, symbols),
         ELis => write!(buf, "[]"),
         Arg => match heap
-            .prog_addr(*addr)
+            .is_prog_addr(*addr)
             .then(|| symbols.arg_symbol(*addr))
             .flatten()
         {
@@ -150,7 +150,7 @@ fn term_string_rec(
         }
         Tup => sequence_string(heap, addr, buf, symbols, ('(', ')'), heap[*addr].1),
         Set => sequence_string(heap, addr, buf, symbols, ('{', '}'), heap[*addr].1),
-        Stri => write!(buf, "\"{}\"", symbols.get_string(heap[*addr].1)),
+        Stri => write!(buf, "\"{}\"", symbols.string(heap[*addr].1)),
         AVar => write!(buf, "_"),
     }
 }
