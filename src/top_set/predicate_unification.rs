@@ -633,8 +633,8 @@ pub(super) trait PredDefLike {
     fn signature_cmp<O: PredDefLike>(&self, other: &O) -> Ordering {
         match self.clause_count().cmp(&other.clause_count()) {
             Equal => {
-                for (msub1, msub2) in self.clauses().zip(other.clauses()) {
-                    match msub1.clause_idx().cmp(&msub2.clause_idx()) {
+                for (meta_sub1, meta_sub2) in self.clauses().zip(other.clauses()) {
+                    match meta_sub1.clause_idx().cmp(&meta_sub2.clause_idx()) {
                         Equal => continue,
                         ordering => return ordering,
                     }

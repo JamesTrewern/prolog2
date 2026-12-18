@@ -213,7 +213,7 @@ impl<'a> Env<'a> {
                 H::LEARNS && hypothesis.len() < config.max_clause,
                 config.debug,
             ),
-            Strategy::Conjunction { .. } => self.try_conj(heap),
+            Strategy::Conjunction { .. } => self.try_conjunction(heap),
             Strategy::Unset => unreachable!("Shouldn't be able to try choices before getting them"),
         }
     }
@@ -486,7 +486,7 @@ impl<'a> Env<'a> {
             .collect()
     }
 
-    fn try_conj(&mut self, heap: &QueryHeap) -> Option<Vec<Env<'a>>> {
+    fn try_conjunction(&mut self, heap: &QueryHeap) -> Option<Vec<Env<'a>>> {
         let Strategy::Conjunction { goals, expanded } = &mut self.strategy else {
             unreachable!()
         };

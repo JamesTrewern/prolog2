@@ -104,16 +104,16 @@ impl Clause {
         meta_constrained_vars: Option<(Vec<usize>, Vec<usize>)>,
         arg_count: usize,
     ) -> Self {
-        let meta_data = meta_constrained_vars.map(|(mvs, cvs)| {
-            let meta_var_threshold = mvs.iter().copied().min().unwrap_or(arg_count);
+        let meta_data = meta_constrained_vars.map(|(meta_vars, constrained_vars)| {
+            let meta_var_threshold = meta_vars.iter().copied().min().unwrap_or(arg_count);
             debug_assert!(
                 {
-                    let mut sorted = mvs.clone();
+                    let mut sorted = meta_vars.clone();
                     sorted.sort_unstable();
                     sorted.dedup();
                     sorted.iter().copied().eq(meta_var_threshold..arg_count)
                 },
-                "meta variables {mvs:?} of a clause with {arg_count} variables are not the \
+                "meta variables {meta_vars:?} of a clause with {arg_count} variables are not the \
                  contiguous top run {meta_var_threshold}..{arg_count}. A single threshold \
                  can only stand in for the bit set while the compiler keeps packing \
                  non-meta variables into the lower ids.",
@@ -121,7 +121,8 @@ impl Clause {
             let meta_data = MetaData {
                 meta_var_threshold,
                 constrained_meta_vars: flags(
-                    cvs.into_iter()
+                    constrained_vars
+                        .into_iter()
                         .map(|var| {
                             var.checked_sub(meta_var_threshold)
                                 .expect("a constrained variable is a meta variable")

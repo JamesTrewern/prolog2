@@ -227,10 +227,10 @@ fn next_cell_with_addr() {
 trait WalkDebug: Walk {
     fn print_jump_stack(&self) {
         println!("|---------|");
-        println!("|Addr|N2Go|");
+        println!("|Addr|Cells Left|");
         println!("|---------|");
-        for (addr, n2go) in self.iter() {
-            println!("|{addr:4}|{n2go:4}|");
+        for (addr, cells_left) in self.iter() {
+            println!("|{addr:4}|{cells_left:10}|");
             println!("|---------|");
         }
     }

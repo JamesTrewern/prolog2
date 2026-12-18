@@ -90,8 +90,8 @@ impl PredDefTable {
     pub(in crate::top_set) fn _print_defs(&self, heap: &impl Heap, symbols: &SymbolDB) {
         for (i, pred_def) in (0..self.len()).map(|i| (i, self.get(i))) {
             println!("====== Definition {i} ======");
-            for msub in pred_def.iter() {
-                let bindings: Vec<String> = msub
+            for meta_sub in pred_def.iter() {
+                let bindings: Vec<String> = meta_sub
                     .bindings()
                     .map(|binding| match binding.binding() {
                         Some(Addr(addr)) => heap.term_string(addr, symbols),
@@ -99,7 +99,11 @@ impl PredDefTable {
                         None => "UNBOUND".to_string(),
                     })
                     .collect();
-                println!("meta clause {}: {}", msub.clause_idx(), bindings.join(", "));
+                println!(
+                    "meta clause {}: {}",
+                    meta_sub.clause_idx(),
+                    bindings.join(", ")
+                );
             }
             println!("===========================");
         }
