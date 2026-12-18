@@ -327,9 +327,9 @@ fn specialise_and_reduce_as<B: ExampleSet>(
 
 /// `hypothesis` as Prolog source, a clause to a line, with the predicates
 /// it defines in one clause unfolded apart from `targets`. Printed as well,
-/// as the `index`th hypothesis returned.
+/// as the `idx`th hypothesis returned.
 fn hypothesis_string(
-    index: usize,
+    idx: usize,
     hypothesis: &PackedH<'_>,
     targets: &[SymbolArity],
     heap: &ProgramHeap,
@@ -344,7 +344,7 @@ fn hypothesis_string(
         buffer += &clause.to_string(&scratch, symbols);
         buffer += "\n";
     }
-    println!("\n=== Hypothesis {index} ({} clauses) ===", clauses.len());
+    println!("\n=== Hypothesis {idx} ({} clauses) ===", clauses.len());
     println!("{buffer}");
     buffer
 }

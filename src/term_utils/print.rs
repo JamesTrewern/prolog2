@@ -101,8 +101,8 @@ fn sequence_string(
     count: usize,
 ) -> Result<(), std::fmt::Error> {
     buf.push(open);
-    for index in 0..count {
-        if index > 0 {
+    for i in 0..count {
+        if i > 0 {
             buf.push(',');
         }
         *addr += 1;

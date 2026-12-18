@@ -420,35 +420,30 @@ impl<'a> Env<'a> {
             let Strategy::Clause { choices, .. } = &mut self.strategy else {
                 unreachable!()
             };
-            let index = choices.next_hypothesis()?;
+            let idx = choices.next_hypothesis()?;
             let protect_inv_preds = choices.protects_inv_preds();
             debug_assert!(
-                index < hypothesis.len(),
-                "the hypothesis shrank below this goal's cursor: index {index} of {}. \
+                idx < hypothesis.len(),
+                "the hypothesis shrank below this goal's cursor: index {idx} of {}. \
                  Resuming a goal is supposed to restore the hypothesis to the length \
                  it had when the goal gathered its choices.",
                 hypothesis.len()
             );
 
             if debug {
-                let template = hypothesis.template(index, program);
-                eprintln!("[CALL|H{index}] {}", template.to_string(heap, symbols));
+                let template = hypothesis.template(idx, program);
+                eprintln!("[CALL|H{idx}] {}", template.to_string(heap, symbols));
             }
 
-            let Some((template, mut substitution)) = try_hypothesis(
-                heap,
-                self.goal,
-                index,
-                hypothesis,
-                program,
-                protect_inv_preds,
-            ) else {
+            let Some((template, mut substitution)) =
+                try_hypothesis(heap, self.goal, idx, hypothesis, program, protect_inv_preds)
+            else {
                 continue;
             };
 
             if debug {
                 eprintln!(
-                    "[MATCH|H{index}|{}] {} / {}",
+                    "[MATCH|H{idx}|{}] {} / {}",
                     self.depth,
                     heap.term_string(self.goal, symbols),
                     template.to_string(heap, symbols),

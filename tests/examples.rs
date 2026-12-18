@@ -55,13 +55,13 @@ pub(crate) fn hypothesis_exists(solutions: &[Solution], expected_h: &[&str]) {
 }
 
 pub(crate) fn test_solutions(app: App, expected_hypotheses: &[&[&str]]) {
-    let mut i = 0;
+    let mut idx = 0;
     let solutions: Vec<Solution> = app
         .query_session_from_examples()
         .unwrap()
         .inspect(|solution| {
-            println!("Hypthesis {i}:\n{}\n", solution.hypothesis);
-            i += 1;
+            println!("Hypthesis {idx}:\n{}\n", solution.hypothesis);
+            idx += 1;
         })
         .collect();
     for expected_h in expected_hypotheses {

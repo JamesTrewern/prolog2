@@ -590,7 +590,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
                         Reverse(c.shared.len()),
                     )
                 })
-                .map(|(index, _)| index)
+                .map(|(i, _)| i)
                 .expect("candidates is not empty");
             picked.push(candidates.remove(next));
         }
@@ -717,16 +717,13 @@ fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
     let mut heap = QueryHeap::new(ctx.heap);
 
     let mut literals = Vec::new();
-    for index in 0..hypothesis.len() {
-        let template = hypothesis.template(index, ctx.state.program);
+    for i in 0..hypothesis.len() {
+        let template = hypothesis.template(i, ctx.state.program);
         let threshold = template
             .meta_threshold()
             .expect("a hypothesis clause instantiates a meta clause");
         let mut substitution = Substitution::new(template.arg_count);
-        hypothesis.load_sub(
-            index,
-            &mut substitution.arg_regs[threshold..template.arg_count],
-        );
+        hypothesis.load_sub(i, &mut substitution.arg_regs[threshold..template.arg_count]);
         for &literal in template.iter() {
             let addr = build(&mut heap, &mut substitution, Some(threshold), literal);
             let symbol = heap.symbol_arity(addr).0;

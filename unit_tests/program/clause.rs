@@ -14,7 +14,7 @@ impl super::Clause {
         if let Some(meta_data) = &self.meta_data {
             arg_id
                 .checked_sub(meta_data.meta_var_threshold)
-                .is_some_and(|index| meta_data.constrained_meta_vars.get(index))
+                .is_some_and(|idx| meta_data.constrained_meta_vars.get(idx))
         } else {
             false
         }

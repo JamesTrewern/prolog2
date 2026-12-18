@@ -56,12 +56,12 @@ fn a_variable_is_named_per_heap() {
 fn a_name_outlives_growth_and_replacement() {
     let symbols = &SymbolDB::new();
     let id = symbols.insert_const("kept_constant");
-    let index = symbols.insert_string("kept string");
+    let idx = symbols.insert_string("kept string");
     symbols.set_arg_symbol(7, "Kept");
     symbols.set_var_symbol(0, 9, "Old");
     let held = (
         symbols.const_symbol(id).unwrap(),
-        symbols.string(index),
+        symbols.string(idx),
         symbols.arg_symbol(7).unwrap(),
         symbols.var_symbol(0, 9).unwrap(),
     );

@@ -202,7 +202,7 @@ impl Clause {
     /// Index into a `MetaSub`'s `bindings` of the predicate this clause defines,
     /// or `None` if its head functor is a constant. Always 0 when there is
     /// one: the head functor is the lowest meta variable.
-    pub fn head_pred_sub_index(&self) -> Option<usize> {
+    pub fn head_pred_sub_idx(&self) -> Option<usize> {
         self.meta_data
             .as_ref()
             .and_then(|meta_data| meta_data.head_pred.then_some(0))

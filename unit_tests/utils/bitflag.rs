@@ -16,7 +16,7 @@ fn indices<B: BitFlag>() -> Vec<usize> {
     for boundary in [16, 32, 64, 128, 192, 256, 512, 1024] {
         indices.extend([boundary - 1, boundary]);
     }
-    indices.retain(|&index| index < B::CAPACITY);
+    indices.retain(|&idx| idx < B::CAPACITY);
     indices
 }
 
@@ -44,17 +44,17 @@ fn agrees_with_the_model<B: BitFlag + Debug>() {
 
     for _ in 0..400 {
         // Change one of the two sets by one index.
-        let index = indices[pick(indices.len())];
+        let idx = indices[pick(indices.len())];
         let (flags, model_flags) = match pick(2) {
             0 => (&mut a, &mut model_a),
             _ => (&mut b, &mut model_b),
         };
         if pick(3) == 0 {
-            flags.unset(index);
-            model_flags.remove(&index);
+            flags.unset(idx);
+            model_flags.remove(&idx);
         } else {
-            flags.set(index);
-            model_flags.insert(index);
+            flags.set(idx);
+            model_flags.insert(idx);
         }
 
         // Reading.
@@ -62,12 +62,12 @@ fn agrees_with_the_model<B: BitFlag + Debug>() {
         assert_eq!(model(&b), model_b);
         assert_eq!(a.count(), model_a.len());
         assert_eq!(a.is_empty(), model_a.is_empty());
-        for &index in &indices {
-            assert_eq!(a.get(index), model_a.contains(&index), "get {index}");
+        for &idx in &indices {
+            assert_eq!(a.get(idx), model_a.contains(&idx), "get {idx}");
             assert_eq!(
-                a.next_set(index),
-                model_a.range(index..).next().copied(),
-                "next_set {index}"
+                a.next_set(idx),
+                model_a.range(idx..).next().copied(),
+                "next_set {idx}"
             );
         }
 

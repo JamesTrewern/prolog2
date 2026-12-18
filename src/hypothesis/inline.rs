@@ -49,8 +49,8 @@ pub(super) fn inline(
     }
 
     // Each pass removes one definition, so this ends.
-    while let Some(index) = unfoldable(&clauses, keep, heap, program) {
-        let def = clauses.remove(index);
+    while let Some(idx) = unfoldable(&clauses, keep, heap, program) {
+        let def = clauses.remove(idx);
         let key = heap.symbol_arity(def.head());
         let head_args = head_arg_ids(def.head(), heap).expect("checked by `unfoldable`");
         for clause in clauses.iter_mut() {
@@ -111,9 +111,9 @@ fn unfoldable(
         .iter()
         .map(|clause| heap.symbol_arity(clause.head()))
         .collect();
-    (0..clauses.len()).find(|&index| {
-        let key = keys[index];
-        let def = &clauses[index];
+    (0..clauses.len()).find(|&i| {
+        let key = keys[i];
+        let def = &clauses[i];
         let calls = |clause: &Clause| {
             clause
                 .body()

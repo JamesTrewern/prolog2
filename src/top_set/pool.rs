@@ -144,9 +144,9 @@ fn reduce<'m>(
         ..state
     };
 
-    let mut i = 0;
-    while i < hypothesis.len() {
-        let clause = hypothesis.remove(i);
+    let mut idx = 0;
+    while idx < hypothesis.len() {
+        let clause = hypothesis.remove(idx);
 
         // Are all the positives still provable without it?
         let redundant = pos_goals.iter().all(|&goal| {
@@ -157,8 +157,8 @@ fn reduce<'m>(
 
         // A redundant clause stays out, and the next slides into its place.
         if !redundant {
-            hypothesis.insert(i, clause);
-            i += 1;
+            hypothesis.insert(idx, clause);
+            idx += 1;
         }
     }
     hypothesis

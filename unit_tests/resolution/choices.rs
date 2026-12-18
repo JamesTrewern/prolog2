@@ -12,8 +12,8 @@ fn drain(mut choices: Choices<'_>) -> Vec<usize> {
     while let Some(clause) = choices.next() {
         out.push(clause[0]);
     }
-    while let Some(index) = choices.next_hypothesis() {
-        out.push(100 + index);
+    while let Some(idx) = choices.next_hypothesis() {
+        out.push(100 + idx);
     }
     out
 }

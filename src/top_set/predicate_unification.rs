@@ -146,7 +146,7 @@ impl PredDef {
         for idx in (0..meta_subs.len()).rev() {
             let meta_clause = meta_subs[idx].template(program);
             let Some(var_id) = meta_clause
-                .head_pred_sub_index()
+                .head_pred_sub_idx()
                 .and_then(|head_idx| pred_var(&meta_subs[idx], head_idx, heap))
             else {
                 continue;
@@ -155,8 +155,8 @@ impl PredDef {
             let body_var_preds = meta_clause
                 .body_pred_sub_indices()
                 .filter_map(|sub_idx| pred_var(&meta_subs[idx], sub_idx, heap));
-            let def_index = match var_preds.iter().position(|var_pred| *var_pred == var_id) {
-                Some(def_index) => def_index,
+            let def_idx = match var_preds.iter().position(|var_pred| *var_pred == var_id) {
+                Some(def_idx) => def_idx,
                 None => {
                     var_preds.push(var_id);
                     dependencies.push(HashSet::new());
@@ -164,8 +164,8 @@ impl PredDef {
                     var_preds.len() - 1
                 }
             };
-            dependencies[def_index].extend(body_var_preds);
-            clause_sets[def_index].push(meta_subs.remove(idx));
+            dependencies[def_idx].extend(body_var_preds);
+            clause_sets[def_idx].push(meta_subs.remove(idx));
         }
 
         // Each clause set is one invented predicate, so there are never more
@@ -428,12 +428,12 @@ impl<G: BitTable> Pairings<G> {
                 // A variable is one of the incoming definition's heads, so
                 // it can only be one of the stored definition's.
                 (Addr(held), VarId(var_id)) => {
-                    let i = self
+                    let row = self
                         .incoming_heads
                         .iter()
                         .position(|&head| head == var_id)?;
-                    let j = self.stored_group(held, heap)?;
-                    needed = needed.with_cell(i, j)?;
+                    let column = self.stored_group(held, heap)?;
+                    needed = needed.with_cell(row, column)?;
                 }
                 _ => return None,
             }
@@ -492,8 +492,8 @@ where
         return false;
     };
     for (i, &var_id) in pairings.incoming_heads.iter().enumerate() {
-        let j = chosen.column_in(i).expect("every head is bound");
-        heap.bind(var_id, Addr(pairings.stored_heads[j]));
+        let column = chosen.column_in(i).expect("every head is bound");
+        heap.bind(var_id, Addr(pairings.stored_heads[column]));
     }
     true
 }
@@ -508,10 +508,10 @@ pub(super) trait PredDefLike {
 
     fn clause_count(&self) -> usize;
 
-    fn clause(&self, index: usize) -> &Self::Sub;
+    fn clause(&self, idx: usize) -> &Self::Sub;
 
     fn clauses(&self) -> impl Iterator<Item = &Self::Sub> {
-        (0..self.clause_count()).map(|index| self.clause(index))
+        (0..self.clause_count()).map(|i| self.clause(i))
     }
 
     /// Attempt to unify two clause definitions
@@ -653,8 +653,8 @@ impl PredDefLike for PredDef {
         self.meta_subs.len()
     }
 
-    fn clause(&self, index: usize) -> &MetaSub {
-        &self.meta_subs[index]
+    fn clause(&self, idx: usize) -> &MetaSub {
+        &self.meta_subs[idx]
     }
 }
 
@@ -668,8 +668,8 @@ impl PredDefLike for PredDefRef<'_> {
         self.len()
     }
 
-    fn clause(&self, index: usize) -> &PackedMetaSub {
-        self.get(index)
+    fn clause(&self, idx: usize) -> &PackedMetaSub {
+        self.get(idx)
     }
 }
 
@@ -844,8 +844,8 @@ impl PredDefTable {
         self.pred_defs.len()
     }
 
-    pub(super) fn get(&self, index: usize) -> PredDefRef<'_> {
-        self.pred_defs.get(index)
+    pub(super) fn get(&self, idx: usize) -> PredDefRef<'_> {
+        self.pred_defs.get(idx)
     }
 
     /// Whether `symbol` was coined to name a predicate defined here.
@@ -949,7 +949,7 @@ impl PredDefTable {
         // clause of the same mutually recursive group, or by unification
         // against the table -- mints nothing, and its constant still names an
         // invented predicate.
-        let index = u32::try_from(self.pred_defs.len()).expect("more than u32::MAX definitions");
+        let idx = u32::try_from(self.pred_defs.len()).expect("more than u32::MAX definitions");
         for meta_sub in &pred_def.meta_subs {
             if let Some(Addr(addr)) = meta_sub
                 .bindings
@@ -957,7 +957,7 @@ impl PredDefTable {
                 .and_then(|binding| binding.binding())
             {
                 if let (Con, symbol) = heap[addr] {
-                    self.symbol_defs.insert(symbol, index);
+                    self.symbol_defs.insert(symbol, idx);
                 }
             }
         }
@@ -976,12 +976,12 @@ impl PredDefTable {
             key_from_profile(&profile, &[], program)
         });
 
-        let index = self.pred_defs.len();
-        self.buckets.entry(key).or_default().push(index);
+        let idx = self.pred_defs.len();
+        self.buckets.entry(key).or_default().push(idx);
         self.signature_index
             .entry(pred_def.signature_key())
             .or_default()
-            .push(index);
+            .push(idx);
         self.pred_defs.push(&pred_def.meta_subs);
     }
 }

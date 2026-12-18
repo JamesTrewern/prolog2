@@ -174,9 +174,9 @@ impl Heap for QueryHeap<'_> {
     }
 
     fn heap_push(&mut self, cell: Cell) -> usize {
-        let i = self.heap_len();
+        let idx = self.heap_len();
         self.cells.push(cell);
-        i
+        idx
     }
 
     fn heap_len(&self) -> usize {
@@ -230,11 +230,11 @@ impl Heap for QueryHeap<'_> {
 impl Index<usize> for QueryHeap<'_> {
     type Output = Cell;
 
-    fn index(&self, index: usize) -> &Self::Output {
-        if index < self.prog_cells.len() {
-            return &self.prog_cells[index];
+    fn index(&self, idx: usize) -> &Self::Output {
+        if idx < self.prog_cells.len() {
+            return &self.prog_cells[idx];
         }
-        let offset = index - self.prog_cells.len();
+        let offset = idx - self.prog_cells.len();
         match self.root {
             // Parent's cells, then our own after them
             Some(root) if offset < root.len() => &root[offset],
@@ -245,16 +245,14 @@ impl Index<usize> for QueryHeap<'_> {
 }
 
 impl IndexMut<usize> for QueryHeap<'_> {
-    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
-        if index < self.prog_cells.len() {
-            unreachable!(
-                "IndexMut: attempted mutable access to program heap cell at index {index}"
-            );
+    fn index_mut(&mut self, idx: usize) -> &mut Self::Output {
+        if idx < self.prog_cells.len() {
+            unreachable!("IndexMut: attempted mutable access to program heap cell at index {idx}");
         }
-        let offset = index - self.prog_cells.len();
+        let offset = idx - self.prog_cells.len();
         let root_len = self.root.map_or(0, <[Cell]>::len);
         if offset < root_len {
-            unreachable!("IndexMut: attempted mutable access to parent heap cell at index {index}");
+            unreachable!("IndexMut: attempted mutable access to parent heap cell at index {idx}");
         }
         &mut self.cells[offset - root_len]
     }
@@ -263,15 +261,15 @@ impl IndexMut<usize> for QueryHeap<'_> {
 impl Index<Range<usize>> for QueryHeap<'_> {
     type Output = [Cell];
 
-    fn index(&self, index: Range<usize>) -> &Self::Output {
+    fn index(&self, range: Range<usize>) -> &Self::Output {
         let len = self.prog_cells.len();
 
-        if index.start < len && index.end <= len {
-            &self.prog_cells[index]
-        } else if index.start >= len && self.root.is_none() {
-            &self.cells[index.start - len..index.end - len]
+        if range.start < len && range.end <= len {
+            &self.prog_cells[range]
+        } else if range.start >= len && self.root.is_none() {
+            &self.cells[range.start - len..range.end - len]
         } else {
-            unreachable!("Index<Range>: range {index:?} spans the static program heap and mutable query cells")
+            unreachable!("Index<Range>: range {range:?} spans the static program heap and mutable query cells")
         }
     }
 }
@@ -279,17 +277,17 @@ impl Index<Range<usize>> for QueryHeap<'_> {
 impl Index<RangeFrom<usize>> for QueryHeap<'_> {
     type Output = [Cell];
 
-    fn index(&self, mut index: RangeFrom<usize>) -> &Self::Output {
+    fn index(&self, mut range: RangeFrom<usize>) -> &Self::Output {
         assert!(
-            index.start >= self.prog_cells.len(),
+            range.start >= self.prog_cells.len(),
             "Can't Index with RangeFrom in program heap space"
         );
         assert!(
             self.root.is_none(),
             "Can't Index with RangeFrom on branched heap"
         );
-        index.start -= self.prog_cells.len();
-        &self.cells[index]
+        range.start -= self.prog_cells.len();
+        &self.cells[range]
     }
 }
 

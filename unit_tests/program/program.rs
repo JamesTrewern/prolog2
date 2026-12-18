@@ -190,9 +190,9 @@ fn setup() -> (Program, usize, usize, usize) {
 fn index_of_finds_each_arena_clause_and_nothing_else() {
     let (table, p, _q, _pred_func) = setup();
 
-    for (index, stored) in table.clauses.iter().enumerate() {
-        assert_eq!(table.index_of(stored), Some(index));
-        assert_eq!(table.clause_at(index), Some(stored));
+    for (i, stored) in table.clauses.iter().enumerate() {
+        assert_eq!(table.index_of(stored), Some(i));
+        assert_eq!(table.clause_at(i), Some(stored));
     }
     // An equal clause that is not the table's own storage.
     let copy = table.predicate_clauses((p, 2)).unwrap()[0].clone();

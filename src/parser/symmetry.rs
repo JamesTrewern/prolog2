@@ -82,11 +82,11 @@ impl<'a> Search<'a> {
         xs.len() == ys.len() && xs.iter().zip(ys).all(|(x, y)| self.rename(x, y))
     }
 
-    /// Place body literal `i`, and those after it, on body literals not yet
+    /// Place body literal `idx`, and those after it, on body literals not yet
     /// taken.
-    fn place(&mut self, i: usize) {
+    fn place(&mut self, idx: usize) {
         let body = &self.rule.literals[1..];
-        if i == body.len() {
+        if idx == body.len() {
             self.found.push(self.renaming.clone());
             return;
         }
@@ -95,9 +95,9 @@ impl<'a> Search<'a> {
                 continue;
             }
             let checkpoint = self.renaming.len();
-            if self.rename(&body[i], &body[j]) {
+            if self.rename(&body[idx], &body[j]) {
                 self.taken.push(j);
-                self.place(i + 1);
+                self.place(idx + 1);
                 self.taken.pop();
             }
             self.renaming.truncate(checkpoint);

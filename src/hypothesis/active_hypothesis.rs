@@ -144,8 +144,8 @@ impl Hypothesis for ActiveHypothesis {
         self.meta_subs.len()
     }
 
-    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause {
-        self.meta_subs[index].template(program)
+    fn template<'t>(&'t self, idx: usize, program: &'t Program) -> &'t Clause {
+        self.meta_subs[idx].template(program)
     }
 
     fn unbound_meta_constant(&self, heap: &impl Heap, program: &Program) -> bool {
@@ -165,8 +165,8 @@ impl Hypothesis for ActiveHypothesis {
         })
     }
 
-    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
-        meta_regs.copy_from_slice(&self.meta_subs[index].bindings);
+    fn load_sub(&self, idx: usize, meta_regs: &mut [VarReg]) {
+        meta_regs.copy_from_slice(&self.meta_subs[idx].bindings);
     }
 
     fn constraints_hold(&self, heap: &QueryHeap) -> bool {
@@ -205,12 +205,12 @@ impl Hypothesis for &ActiveHypothesis {
         Hypothesis::len(*self)
     }
 
-    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause {
-        Hypothesis::template(*self, index, program)
+    fn template<'t>(&'t self, idx: usize, program: &'t Program) -> &'t Clause {
+        Hypothesis::template(*self, idx, program)
     }
 
-    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
-        Hypothesis::load_sub(*self, index, meta_regs)
+    fn load_sub(&self, idx: usize, meta_regs: &mut [VarReg]) {
+        Hypothesis::load_sub(*self, idx, meta_regs)
     }
 
     fn constraints_hold(&self, heap: &QueryHeap) -> bool {

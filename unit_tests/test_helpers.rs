@@ -124,9 +124,9 @@ pub(crate) fn add_clauses(
 
 /// Where the table's copy of `clause` sits in its clause arena: what a
 /// `MetaSub` records as its `clause_idx`.
-pub(crate) fn clause_index(table: &Program, clause: &Clause) -> usize {
+pub(crate) fn clause_idx(table: &Program, clause: &Clause) -> usize {
     (0..)
-        .map_while(|index| table.clause_at(index))
+        .map_while(|i| table.clause_at(i))
         .position(|stored| stored == clause)
         .expect("the clause is in the table")
 }
@@ -193,7 +193,7 @@ pub(crate) fn parse_goals_vars<const N: usize>(
     let goals = parse_goals(heap, query, symbols);
     let found = heap.var_regs.len() - first_var;
     assert_eq!(found, N, "{query:?} has {found} variables, not {N}");
-    (goals, std::array::from_fn(|index| first_var + index))
+    (goals, std::array::from_fn(|i| first_var + i))
 }
 
 /// [`parse_term`], also returning the id of each of the term's variables

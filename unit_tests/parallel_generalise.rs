@@ -24,7 +24,7 @@ fn prog_with_meta_rule() -> (ProgramHeap, Program, usize) {
     table
         .add_clause_to_predicate(meta.clone(), symbol_arity)
         .unwrap();
-    let clause_idx = crate::test_helpers::clause_index(&table, &meta);
+    let clause_idx = crate::test_helpers::clause_idx(&table, &meta);
     (prog, table, clause_idx)
 }
 

@@ -391,17 +391,17 @@ fn expand_namespaces(
             variants.push((variant, remaining.clone()));
         }
         // Step to the next assignment, last variable fastest.
-        let mut i = choice.len();
+        let mut idx = choice.len();
         loop {
-            if i == 0 {
+            if idx == 0 {
                 return Ok(variants);
             }
-            i -= 1;
-            choice[i] += 1;
-            if choice[i] < members[i].len() {
+            idx -= 1;
+            choice[idx] += 1;
+            if choice[idx] < members[idx].len() {
                 break;
             }
-            choice[i] = 0;
+            choice[idx] = 0;
         }
     }
 }

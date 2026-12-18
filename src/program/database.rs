@@ -279,8 +279,8 @@ impl Program {
     }
 
     /// The clause at an arena position from [`Self::index_of`].
-    pub fn clause_at(&self, index: usize) -> Option<&Clause> {
-        self.clauses.get(index)
+    pub fn clause_at(&self, idx: usize) -> Option<&Clause> {
+        self.clauses.get(idx)
     }
 
     //Get predicate by SymbolArity key

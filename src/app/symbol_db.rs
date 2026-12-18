@@ -234,17 +234,17 @@ impl SymbolDB {
             .set((var_id, heap_id), symbol.into());
     }
 
-    pub fn string(&self, index: usize) -> &str {
+    pub fn string(&self, idx: usize) -> &str {
         let strings = self.strings.read().unwrap();
         // SAFETY: the text of a box the table owns.
-        unsafe { outlive_guard(self, &strings.symbols[index]) }
+        unsafe { outlive_guard(self, &strings.symbols[idx]) }
     }
 
     /// Intern a string literal, returning its index. Idempotent.
     pub fn insert_string(&self, value: impl Into<Box<str>>) -> usize {
         let value: Box<str> = value.into();
-        if let Some(&index) = self.strings.read().unwrap().indexes.get(&value) {
-            return index;
+        if let Some(&idx) = self.strings.read().unwrap().indexes.get(&value) {
+            return idx;
         }
         let Interned { symbols, indexes } = &mut *self.strings.write().unwrap();
         *indexes.entry(value.clone()).or_insert_with(|| {

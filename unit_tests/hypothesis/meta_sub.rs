@@ -1,6 +1,6 @@
 impl super::PackedMetaSubGroups {
     pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = super::MetaSubGroup<'_>> {
-        (0..self.len()).map(|index| self.get(index))
+        (0..self.len()).map(|i| self.get(i))
     }
 }
 
@@ -95,7 +95,7 @@ mod template_tests {
         let p = symbols.insert_const("p");
         let p = prog_heap.heap_push((Con, p));
         let meta_sub = MetaSub {
-            clause_idx: crate::test_helpers::clause_index(&program, &meta),
+            clause_idx: crate::test_helpers::clause_idx(&program, &meta),
             bindings: [p, p].map(VarReg::from_addr).into_iter().collect(),
         };
         (program, meta, meta_sub)

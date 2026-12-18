@@ -152,10 +152,10 @@ impl Case {
             next[of] += 1;
             argument(&heap, addr, next[of] - 1)
         });
-        for index in 0..self.givens.len() {
-            let given = argument(&heap, query_addr, next[1] + index);
+        for i in 0..self.givens.len() {
+            let given = argument(&heap, query_addr, next[1] + i);
             let (Var, var_id) = heap[given + 2] else {
-                panic!("{} is not a variable", self.givens[index].0)
+                panic!("{} is not a variable", self.givens[i].0)
             };
             heap.var_regs[var_id] = match heap[given + 3] {
                 (Var, other) => VarId(other).into(),

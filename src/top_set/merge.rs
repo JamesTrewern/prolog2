@@ -156,11 +156,11 @@ pub(super) fn merge_messages(
             })
             .is_some();
         if !duplicate {
-            let index = u32::try_from(hypotheses.len()).expect("more than u32::MAX hypotheses");
+            let idx = u32::try_from(hypotheses.len()).expect("more than u32::MAX hypotheses");
             hypotheses.push(&hypothesis);
             // Only indices are kept, so a growing table rehashes each
             // hypothesis from the store.
-            seen.insert_unique(hash, index, |&i| {
+            seen.insert_unique(hash, idx, |&i| {
                 hypothesis_hash(hypotheses.get(i as usize).iter())
             });
         }

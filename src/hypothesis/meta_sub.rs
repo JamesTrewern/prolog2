@@ -60,8 +60,8 @@ pub(crate) fn constraints_hold(heap: &impl Heap, regs: &[VarReg], constrained: B
     let derefs: SmallVec<[VarBind; 8]> = regs
         .iter()
         .enumerate()
-        .filter_map(|(index, reg)| {
-            if constrained.get(index) {
+        .filter_map(|(i, reg)| {
+            if constrained.get(i) {
                 match reg.binding() {
                     Some(VarId(var_id)) => Some(heap.var_deref(var_id)),
                     Some(addr) => Some(addr),
@@ -180,10 +180,10 @@ impl PackedMetaSubGroups {
         self.group_ends.len()
     }
 
-    pub(crate) fn get(&self, index: usize) -> MetaSubGroup<'_> {
-        let first = match index {
+    pub(crate) fn get(&self, idx: usize) -> MetaSubGroup<'_> {
+        let first = match idx {
             0 => 0,
-            _ => self.group_ends[index - 1] as usize,
+            _ => self.group_ends[idx - 1] as usize,
         };
         let start = match first {
             0 => 0,
@@ -191,7 +191,7 @@ impl PackedMetaSubGroups {
         };
         MetaSubGroup {
             words: &self.words,
-            ends: &self.clause_ends[first..self.group_ends[index] as usize],
+            ends: &self.clause_ends[first..self.group_ends[idx] as usize],
             start,
         }
     }
@@ -230,16 +230,16 @@ impl<'a> MetaSubGroup<'a> {
         self.ends.len()
     }
 
-    pub(crate) fn get(&self, index: usize) -> &'a PackedMetaSub {
-        let start = match index {
+    pub(crate) fn get(&self, idx: usize) -> &'a PackedMetaSub {
+        let start = match idx {
             0 => self.start,
-            _ => self.ends[index - 1] as usize,
+            _ => self.ends[idx - 1] as usize,
         };
-        &self.words[start..self.ends[index] as usize]
+        &self.words[start..self.ends[idx] as usize]
     }
 
     pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = &'a PackedMetaSub> + '_ {
-        (0..self.len()).map(|index| self.get(index))
+        (0..self.len()).map(|i| self.get(i))
     }
 }
 

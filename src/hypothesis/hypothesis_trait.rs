@@ -37,13 +37,13 @@ pub trait Hypothesis {
 
     fn len(&self) -> usize;
 
-    /// The meta clause that clause `index` instantiates. Its index must be
+    /// The meta clause that clause `idx` instantiates. Its index must be
     /// good for `program`.
-    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause;
+    fn template<'t>(&'t self, idx: usize, program: &'t Program) -> &'t Clause;
 
-    /// Load clause `index`'s substitution into `meta_regs`, the registers
+    /// Load clause `idx`'s substitution into `meta_regs`, the registers
     /// of its template's meta variables.
-    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]);
+    fn load_sub(&self, idx: usize, meta_regs: &mut [VarReg]);
 
     /// Whether a learned clause has a meta variable that stands for a
     /// constant and is still unbound. A meta variable standing for a
@@ -90,14 +90,14 @@ pub trait Hypothesis {
     /// variables stay `Arg` cells.
     fn clauses(&self, heap: &mut impl Heap, program: &Program) -> ClauseH {
         (0..self.len())
-            .map(|index| {
-                let template = self.template(index, program);
+            .map(|i| {
+                let template = self.template(i, program);
                 let threshold = template
                     .meta_threshold()
                     .expect("a hypothesis clause instantiates a meta clause");
                 let mut substitution = Substitution::new(template.arg_count);
                 let meta_regs = &mut substitution.arg_regs[threshold..template.arg_count];
-                self.load_sub(index, meta_regs);
+                self.load_sub(i, meta_regs);
                 let literals = template
                     .iter()
                     .map(|&literal| build(heap, &mut substitution, Some(threshold), literal))
@@ -154,12 +154,12 @@ impl Hypothesis for &PackedH<'_> {
         <[_]>::len(self)
     }
 
-    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause {
-        self[index].template(program)
+    fn template<'t>(&'t self, idx: usize, program: &'t Program) -> &'t Clause {
+        self[idx].template(program)
     }
 
-    fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
-        let bindings = &self[index][1..];
+    fn load_sub(&self, idx: usize, meta_regs: &mut [VarReg]) {
+        let bindings = &self[idx][1..];
         debug_assert_eq!(bindings.len(), meta_regs.len());
         for (reg, &binding) in meta_regs.iter_mut().zip(bindings) {
             *reg = VarReg(binding);
@@ -177,11 +177,11 @@ impl Hypothesis for ClauseH {
         <[_]>::len(self)
     }
 
-    fn template<'t>(&'t self, index: usize, _program: &'t Program) -> &'t Clause {
-        &self[index]
+    fn template<'t>(&'t self, idx: usize, _program: &'t Program) -> &'t Clause {
+        &self[idx]
     }
 
-    fn load_sub(&self, _index: usize, meta_regs: &mut [VarReg]) {
+    fn load_sub(&self, _idx: usize, meta_regs: &mut [VarReg]) {
         debug_assert!(meta_regs.is_empty());
     }
 

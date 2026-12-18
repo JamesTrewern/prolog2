@@ -113,17 +113,17 @@ pub fn atom_string(
 }
 
 /// Shared logic for `atom_number` / `number_string`: the argument at
-/// `number_index` is the number, the other is text held as `text_tag`.
+/// `number_idx` is the number, the other is text held as `text_tag`.
 fn number_text_impl(
     heap: &mut QueryHeap,
     goal: usize,
-    number_index: usize,
+    number_idx: usize,
     text_tag: Tag,
     make_result: MakeResult,
     symbols: &SymbolDB,
 ) -> PredReturn {
-    let number = resolve_to_cell(heap, goal_arg(heap, goal, number_index));
-    let text_arg = goal_arg(heap, goal, 1 - number_index);
+    let number = resolve_to_cell(heap, goal_arg(heap, goal, number_idx));
+    let text_arg = goal_arg(heap, goal, 1 - number_idx);
     let text_cell = resolve_to_cell(heap, text_arg);
     let text = (text_cell.0 == text_tag)
         .then(|| read_text(heap, text_arg, symbols))

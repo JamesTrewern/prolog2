@@ -32,33 +32,33 @@ pub(crate) trait BitFlag: Copy + PartialEq {
     /// As [`Self::words`], to change.
     fn words_mut(&mut self) -> &mut [Self::Word];
 
-    /// Whether `index` is in the set. An index past the capacity is not.
-    fn get(&self, index: usize) -> bool {
-        let (word, bit) = position::<Self>(index);
+    /// Whether `idx` is in the set. An index past the capacity is not.
+    fn get(&self, idx: usize) -> bool {
+        let (word, bit) = position::<Self>(idx);
         self.words()
             .get(word)
             .is_some_and(|word| *word & bit != zero::<Self>())
     }
 
-    /// Put `index` in the set.
+    /// Put `idx` in the set.
     ///
     /// # Panics
     ///
-    /// If `index` is past the capacity.
-    fn set(&mut self, index: usize) {
+    /// If `idx` is past the capacity.
+    fn set(&mut self, idx: usize) {
         assert!(
-            index < Self::CAPACITY,
-            "index {index} is past the {} a set of this width holds",
+            idx < Self::CAPACITY,
+            "index {idx} is past the {} a set of this width holds",
             Self::CAPACITY
         );
-        let (word, bit) = position::<Self>(index);
+        let (word, bit) = position::<Self>(idx);
         let word = &mut self.words_mut()[word];
         *word = *word | bit;
     }
 
-    /// Take `index` out of the set.
-    fn unset(&mut self, index: usize) {
-        let (word, bit) = position::<Self>(index);
+    /// Take `idx` out of the set.
+    fn unset(&mut self, idx: usize) {
+        let (word, bit) = position::<Self>(idx);
         if let Some(word) = self.words_mut().get_mut(word) {
             *word = *word & !bit;
         }
@@ -145,12 +145,12 @@ pub(crate) trait BitFlag: Copy + PartialEq {
         let mut compacted = Self::empty();
         let mut gone = removed.iter().peekable();
         let mut shift = 0;
-        for index in self.iter() {
-            while gone.next_if(|&removed| removed < index).is_some() {
+        for idx in self.iter() {
+            while gone.next_if(|&removed| removed < idx).is_some() {
                 shift += 1;
             }
-            if gone.peek() != Some(&index) {
-                compacted.set(index - shift);
+            if gone.peek() != Some(&idx) {
+                compacted.set(idx - shift);
             }
         }
         compacted
@@ -212,8 +212,8 @@ pub(crate) trait BitFlag: Copy + PartialEq {
     /// If one is past the capacity.
     fn from_indices(indices: impl IntoIterator<Item = usize>) -> Self {
         let mut flags = Self::empty();
-        for index in indices {
-            flags.set(index);
+        for idx in indices {
+            flags.set(idx);
         }
         flags
     }
@@ -224,10 +224,10 @@ fn zero<B: BitFlag>() -> B::Word {
     B::Word::default()
 }
 
-/// Where `index` is held: which word, and the bit of it.
-fn position<B: BitFlag>(index: usize) -> (usize, B::Word) {
+/// Where `idx` is held: which word, and the bit of it.
+fn position<B: BitFlag>(idx: usize) -> (usize, B::Word) {
     let bits = B::Word::BITS;
-    (index / bits, B::Word::bit(index % bits))
+    (idx / bits, B::Word::bit(idx % bits))
 }
 
 /// The indices of a [`BitFlag`], lowest first.
@@ -240,9 +240,9 @@ impl<B: BitFlag> Iterator for Iter<'_, B> {
     type Item = usize;
 
     fn next(&mut self) -> Option<usize> {
-        let index = self.flags.next_set(self.from)?;
-        self.from = index + 1;
-        Some(index)
+        let idx = self.flags.next_set(self.from)?;
+        self.from = idx + 1;
+        Some(idx)
     }
 }
 
@@ -273,10 +273,10 @@ pub(crate) trait Word:
     /// Index of the lowest set bit; [`Self::BITS`] if there is none.
     fn lowest(self) -> usize;
 
-    /// The word with only bit `index` set. `index` must be below
+    /// The word with only bit `idx` set. `idx` must be below
     /// [`Self::BITS`].
-    fn bit(index: usize) -> Self {
-        Self::from(1) << index
+    fn bit(idx: usize) -> Self {
+        Self::from(1) << idx
     }
 
     /// The word with every bit from `from` up set; none if `from` is past
@@ -394,8 +394,8 @@ pub(crate) trait BitTable: BitFlag {
     fn column_in(&self, row: usize) -> Option<usize> {
         let from = row * Self::SIDE;
         self.next_set(from)
-            .filter(|&index| index < from + Self::SIDE)
-            .map(|index| index - from)
+            .filter(|&idx| idx < from + Self::SIDE)
+            .map(|idx| idx - from)
     }
 
     /// The table with the cell set, or `None` if its row or its column
@@ -416,8 +416,8 @@ pub(crate) trait BitTable: BitFlag {
     /// cell `(column, row)` of the other.
     fn transposed(&self) -> Self {
         let mut transposed = Self::empty();
-        for index in self.iter() {
-            transposed.set_cell(index % Self::SIDE, index / Self::SIDE);
+        for idx in self.iter() {
+            transposed.set_cell(idx % Self::SIDE, idx / Self::SIDE);
         }
         transposed
     }
@@ -426,8 +426,8 @@ pub(crate) trait BitTable: BitFlag {
     /// or a column where this table, or `other`, has another.
     fn joined(&self, other: &Self) -> Option<Self> {
         let mut joined = *self;
-        for index in other.iter() {
-            joined = joined.with_cell(index / Self::SIDE, index % Self::SIDE)?;
+        for idx in other.iter() {
+            joined = joined.with_cell(idx / Self::SIDE, idx % Self::SIDE)?;
         }
         Some(joined)
     }

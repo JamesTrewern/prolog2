@@ -74,7 +74,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
     assert_eq!(
         pdt.len(),
         2,
-        "distinct clause_idxs should not unify together"
+        "distinct clause_indexes should not unify together"
     );
     for (i, cell) in cells.iter().enumerate() {
         assert_ne!(cell.0, Var, "cell {i} ({cell:?}) should have been grounded");
@@ -295,7 +295,7 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
     );
 
     let merged = |rule: &Clause| {
-        let clause_idx = crate::test_helpers::clause_index(&table, rule);
+        let clause_idx = crate::test_helpers::clause_idx(&table, rule);
         let message = |order: [usize; 3]| {
             // As a worker sends it: addressed past the program's cells.
             let mut heap = QueryHeap::detached();

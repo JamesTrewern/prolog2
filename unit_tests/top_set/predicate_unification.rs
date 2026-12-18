@@ -12,7 +12,7 @@ use crate::{
     program::{Clause, Program},
     resolution::build,
     sld::Proof,
-    test_helpers::{add_clauses, clause_index, parse_clause},
+    test_helpers::{add_clauses, clause_idx, parse_clause},
     top_set::predicate_unification::{resolve, PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };
@@ -186,7 +186,7 @@ fn build_hypothesis<const N: usize, const M: usize>(
         h.push_clause(
             MetaSub::from_arg_regs(
                 &arg_regs,
-                clause_index(table, meta_rule),
+                clause_idx(table, meta_rule),
                 meta_data.meta_var_threshold,
                 meta_rule.arg_count,
             ),
@@ -591,7 +591,7 @@ fn inserting_in_order_grounds_the_shared_variable() {
     // The body position of Var_0's definition names exactly the constant
     // coined for Var_1's head.
     let var_0_def = (0..pdt.len())
-        .map(|index| pdt.get(index))
+        .map(|i| pdt.get(i))
         .find(|def| matches!(def.get(0).bindings().next().unwrap().binding(), Some(Addr(a)) if heap[a] == heap[var0]))
         .expect("Var_0 should have a definition in the table");
     let Some(Addr(body)) = var_0_def.get(0).bindings().nth(1).unwrap().binding() else {
@@ -852,8 +852,8 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
     };
     // Which of `p(a,b)` and `p(b,a)` each hypothesis proves, given
     // `q(a)` and `r(b)`.
-    for (index, clauses, proves) in [(0, 3, [true, false]), (1, 2, [false, true])] {
-        let meta_subs = pdt.check_meta_subs(hypotheses.get(index), &heap);
+    for (idx, clauses, proves) in [(0, 3, [true, false]), (1, 2, [false, true])] {
+        let meta_subs = pdt.check_meta_subs(hypotheses.get(idx), &heap);
         assert_eq!(meta_subs.len(), clauses);
         for (goal, expected) in [p_a_b, p_b_a].into_iter().zip(proves) {
             let mut proof = Proof::with_hypothesis(&heap, &[goal], meta_subs.as_slice());

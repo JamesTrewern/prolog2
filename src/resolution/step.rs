@@ -127,7 +127,7 @@ pub(crate) fn try_clause(
     }
 }
 
-/// As [`try_clause`], for clause `index` of the hypothesis. Also returns
+/// As [`try_clause`], for clause `idx` of the hypothesis. Also returns
 /// the meta clause it instantiates, to [`expand_hypothesis`] with.
 ///
 /// The clause is tried through that meta clause, with the registers of its
@@ -137,12 +137,12 @@ pub(crate) fn try_clause(
 pub(crate) fn try_hypothesis<'t>(
     heap: &mut QueryHeap,
     goal: usize,
-    index: usize,
+    idx: usize,
     hypothesis: &'t impl Hypothesis,
     program: &'t Program,
     protect_inv_preds: bool,
 ) -> Option<(&'t Clause, Substitution)> {
-    let template = hypothesis.template(index, program);
+    let template = hypothesis.template(idx, program);
     let threshold = template
         .meta_threshold()
         .expect("a hypothesis clause instantiates a meta clause");
@@ -150,7 +150,7 @@ pub(crate) fn try_hypothesis<'t>(
     // A variable in a register may have been bound since it was recorded,
     // so readers of these registers dereference.
     hypothesis.load_sub(
-        index,
+        idx,
         &mut substitution.arg_regs[threshold..template.arg_count],
     );
 

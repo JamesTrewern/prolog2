@@ -28,7 +28,7 @@ pub(crate) enum TreeClause {
 
 pub(crate) struct TokenStream {
     tokens: Vec<String>,
-    index: usize,
+    idx: usize,
     line: usize,
 }
 
@@ -36,23 +36,23 @@ impl TokenStream {
     pub(crate) fn new(tokens: Vec<String>) -> Self {
         TokenStream {
             tokens,
-            index: 0,
+            idx: 0,
             line: 0,
         }
     }
 
     pub(super) fn next(&mut self) -> Option<&str> {
         loop {
-            if self.index == self.tokens.len() {
+            if self.idx == self.tokens.len() {
                 return None;
             }
-            match self.tokens[self.index].as_str() {
+            match self.tokens[self.idx].as_str() {
                 "\n" => {
-                    self.index += 1;
+                    self.idx += 1;
                     self.line += 1
                 }
                 token => {
-                    self.index += 1;
+                    self.idx += 1;
                     return Some(token);
                 }
             }
@@ -60,14 +60,14 @@ impl TokenStream {
     }
 
     pub(super) fn peek(&self) -> Option<&str> {
-        let mut index = self.index;
+        let mut idx = self.idx;
         loop {
-            if index == self.tokens.len() {
+            if idx == self.tokens.len() {
                 return None;
             }
-            match self.tokens[index].as_str() {
+            match self.tokens[idx].as_str() {
                 "\n" => {
-                    index += 1;
+                    idx += 1;
                 }
                 token => {
                     return Some(token);
