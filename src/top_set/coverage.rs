@@ -119,7 +119,7 @@ fn coverage_config(config: ResolutionConfig) -> ResolutionConfig {
 /// [`compile_examples`](super::pipeline::compile_examples).
 fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) -> B {
     let state = AppState {
-        config: coverage_config(ctx.state.config),
+        resolution_config: coverage_config(ctx.state.resolution_config),
         ..ctx.state
     };
     let mut coverage = B::empty();

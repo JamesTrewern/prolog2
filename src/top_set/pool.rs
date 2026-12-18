@@ -137,9 +137,9 @@ fn reduce<'m>(
 ) -> OwnedPackedH<'m> {
     // Learning is off on the proofs below, not here.
     let state = AppState {
-        config: ResolutionConfig {
+        resolution_config: ResolutionConfig {
             debug: false,
-            ..state.config
+            ..state.resolution_config
         },
         ..state
     };

@@ -56,7 +56,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
         let AppState {
             program,
             symbols,
-            config,
+            resolution_config: config,
         } = state;
         loop {
             // Handle restart after previous success

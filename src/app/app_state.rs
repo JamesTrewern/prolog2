@@ -12,15 +12,19 @@ use crate::program::Program;
 pub struct AppState<'a> {
     pub program: &'a Program,
     pub symbols: &'a SymbolDB,
-    pub config: ResolutionConfig,
+    pub resolution_config: ResolutionConfig,
 }
 
 impl<'a> AppState<'a> {
-    pub fn new(program: &'a Program, symbols: &'a SymbolDB, config: ResolutionConfig) -> Self {
+    pub fn new(
+        program: &'a Program,
+        symbols: &'a SymbolDB,
+        resolution_config: ResolutionConfig,
+    ) -> Self {
         Self {
             program,
             symbols,
-            config,
+            resolution_config,
         }
     }
 }

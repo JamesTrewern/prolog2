@@ -190,7 +190,7 @@ impl<'a> Env<'a> {
         let AppState {
             program,
             symbols,
-            config,
+            resolution_config: config,
         } = state;
         if self.depth > config.max_depth {
             if config.debug {
@@ -227,7 +227,9 @@ impl<'a> Env<'a> {
         state: AppState,
     ) -> Option<Vec<Env<'a>>> {
         let AppState {
-            symbols, config, ..
+            symbols,
+            resolution_config: config,
+            ..
         } = state;
         let Strategy::PredFn {
             function,

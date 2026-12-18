@@ -79,10 +79,10 @@ pub(crate) fn learn<G: Generaliser>(
 ) -> Result<Option<Vec<String>>> {
     // A larger sub hypothesis could invent more predicates than the
     // dependency graph used to order their definitions can hold.
-    if state.config.max_clause > MAX_PRED_DEFS {
+    if state.resolution_config.max_clause > MAX_PRED_DEFS {
         return Err(Error::Setting(format!(
             "max_clause is {}, but top set construction supports at most {MAX_PRED_DEFS}",
-            state.config.max_clause,
+            state.resolution_config.max_clause,
         )));
     }
     // Before anything is printed, so a bad example is all that is reported.

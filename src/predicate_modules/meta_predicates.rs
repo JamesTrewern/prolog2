@@ -19,7 +19,7 @@ pub fn not(
     let AppState {
         program: _,
         symbols,
-        config,
+        resolution_config: config,
     } = state;
     //Extract inner negated goal
     let (_, inner_goal) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
