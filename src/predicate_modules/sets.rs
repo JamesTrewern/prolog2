@@ -1,13 +1,10 @@
-//! Built-in set predicates.
+//! The set predicate module, [`SETS`]. Not part of `STANDARD_MODULES`: load it
+//! with `App::load_module`.
 //!
-//! Sets in Prolog² are unordered, duplicate-free collections written with
-//! curly braces: `{a, b, c}`.  On the heap they are stored as
-//! `(Tag::Set, length)` followed by `length` element cells.
-//!
-//! Set unification is equality-only (no variable binding) because the lack of
-//! element ordering makes correct binding impossible when two or more variables
-//! are present.  Predicates like `member/2` that need to enumerate choices use
-//! `PredReturn::Choices` to create backtrackable alternatives.
+//! A set is an unordered collection without duplicates, written `{a, b, c}` and
+//! stored as `(Set, length)` followed by its elements. Sets unify only when
+//! equal, with no variable bound. A predicate that enumerates, such as
+//! `set_member/2`, returns `PredReturn::Choices`.
 
 use super::{utils::*, PredReturn, PredicateModule};
 use crate::app::{AppState, SymbolDB};

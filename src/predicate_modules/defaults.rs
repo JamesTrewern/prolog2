@@ -1,5 +1,8 @@
-//! The default predicate module: term comparison, `=../2` and the type
-//! checks such as `var/1` and `compound/1`.
+//! The default predicate module, [`DEFAULTS`]: term comparison (`==`, `=\=`,
+//! `\=`), `=../2` and the type checks such as `var/1` and `compound/1`.
+//!
+//! Part of `STANDARD_MODULES`, which `App::default` and a config file load.
+//! Each function reads its arguments with the helpers in `utils`.
 
 use crate::app::AppState;
 use crate::term_utils::*;

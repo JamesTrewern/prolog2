@@ -1,5 +1,9 @@
-//! [`Heap`]: cell storage and variable bindings, shared by the program
-//! heap and the query heap.
+//! [`Heap`]: cell storage and variable bindings.
+//!
+//! Implemented by the program heap and by `QueryHeap`, so the code that reads
+//! and builds terms (`term_utils`, the parser's encoder, `resolution::build`)
+//! works on either. It covers pushing cells, creating, binding and
+//! dereferencing variables, and truncating back to a `HeapPoint`.
 
 use super::{Cell, HeapPoint, Tag::*};
 use crate::bindings::VarBind::{self, *};

@@ -1,5 +1,9 @@
-//! The meta-predicate module: `not/1`, which proves its goal in a
-//! sub-proof and succeeds when that fails.
+//! The meta-predicate module, [`META_PREDICATES`]: `not/1`.
+//!
+//! `not` proves its goal in an inner `sld::Proof` against the hypothesis as it
+//! stands, without learning, and succeeds when that proof fails. The inner
+//! proof's bindings and cells are removed before it returns. Part of
+//! `STANDARD_MODULES`.
 
 use crate::app::AppState;
 use crate::term_utils::*;

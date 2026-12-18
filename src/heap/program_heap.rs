@@ -1,4 +1,9 @@
-//! The static program heap: the cells of the loaded clauses.
+//! The program heap: the cells of the loaded clauses.
+//!
+//! A plain `Vec<Cell>`, written by the parser while a program loads and
+//! read-only during a query. It has no variables: a clause's variables are `Arg`
+//! cells, so the binding methods of `Heap` are unreachable here. Every
+//! `QueryHeap` reads it as the low part of its address space.
 
 use super::{Cell, Heap, HeapPoint};
 use crate::bindings::VarBind;

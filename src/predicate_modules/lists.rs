@@ -1,9 +1,9 @@
-//! Built-in list predicates.
+//! The list predicate module, [`LISTS`]. Part of `STANDARD_MODULES`.
 //!
-//! A list is a chain of `(Lis, 0)` cells, each followed inline by its head
-//! and its tail, ending in `ELis`. `[a, b]` is stored as:
-//!   `(Lis, 0) | a | (Lis, 0) | b | ELis`
-//! A partial list such as `[a | T]` has a `Var` cell as its last tail.
+//! A list is a chain of `(Lis, 0)` cells, each followed inline by its head and
+//! its tail, ending in `ELis`. `[a, b]` is stored as `(Lis, 0) | a | (Lis, 0) |
+//! b | ELis`. A partial list such as `[a | T]` has a `Var` cell as its last
+//! tail.
 
 use crate::app::AppState;
 use crate::term_utils::*;

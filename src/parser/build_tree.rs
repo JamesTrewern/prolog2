@@ -1,4 +1,10 @@
-//! Syntax tree construction: parses a token stream into an AST of clauses and terms.
+//! Syntax tree construction: [`TokenStream`] parses tokens into `Term`s and
+//! [`TreeClause`]s.
+//!
+//! [`TokenStream::parse_all`] reads a whole source text, a clause at a time,
+//! and [`TokenStream::parse_goals`] reads a query. Infix operators are resolved
+//! by precedence in [`TokenStream::parse_expression`]. `load_tree` takes the
+//! result and encodes it.
 
 use super::term::{
     CompoundKind::*,

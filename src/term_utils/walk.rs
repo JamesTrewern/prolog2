@@ -1,6 +1,9 @@
-//! Cell-by-cell walks over a term, following bound variables: [`TermWalk`]
-//! for one term, [`SubWalk`] for a sub term of it, and `DualWalk` for two
-//! terms in step.
+//! Cell-by-cell walks over a term, following bound variables.
+//!
+//! [`TermWalk`] yields each cell of a term in order, stepping into the term a
+//! bound variable points to and back out. `SubWalk` walks one sub term of it,
+//! and `DualWalk` walks two terms in step for unification. The rest of
+//! `term_utils` and `resolution::build` are written on [`Walk::next_cell`].
 
 use crate::bindings::{
     Substitution,

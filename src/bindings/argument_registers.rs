@@ -1,5 +1,9 @@
-//! [`ArgRegs`]: one register per `Arg` id of a clause, inline for the
-//! common small clause and boxed up to the 64 variable limit.
+//! [`ArgRegs`]: the registers of one clause's `Arg` cells, indexed by arg id.
+//!
+//! A `Substitution` owns one set. Unification fills it for all args in the head as it binds the clause's
+//! variables, and `resolution::build` reads and writes to it when building goals from the clause's body. It
+//! is held inline for a clause of up to `ARG_REGS_DEFAULT_SIZE` variables and
+//! boxed up to `MAX_ARG_COUNT`.
 
 use std::ops::{Deref, DerefMut};
 

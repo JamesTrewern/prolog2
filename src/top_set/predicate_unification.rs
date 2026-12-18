@@ -1,9 +1,11 @@
 //! Invented predicate definitions, de-duplicated across sub hypotheses.
 //!
-//! Each worker names the predicates it invents with its own variables. A
-//! [`PredDef`] is the clauses defining one such predicate, and the
-//! `PredDefTable` stores each distinct definition once, under a coined
-//! constant, by unifying an incoming definition with those already held.
+//! Each worker names the predicates it invents with its own variables.
+//! [`PredDef::extract_pred_defs_from_h`] lifts the clauses defining them out of
+//! a sub hypothesis as [`PredDef`]s, ordered by dependency. `merge` inserts
+//! each into the `PredDefTable`, which unifies it with a definition already
+//! held or grounds it under a coined constant, so that equal definitions from
+//! different workers get one name.
 
 use crate::app::SymbolDB;
 use crate::term_utils::*;

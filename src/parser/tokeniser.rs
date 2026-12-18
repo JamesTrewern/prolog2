@@ -1,4 +1,9 @@
-//! Lexer: converts Prolog source text into a token stream.
+//! The lexer: [`tokenise`] turns Prolog source text into a vector of tokens.
+//!
+//! It splits on delimiters, drops comments, and joins the pieces of strings,
+//! decimal and negative numbers, multi-character symbols and empty brackets
+//! into single tokens. Line breaks are kept as tokens so that `build_tree` can
+//! report line numbers.
 
 use super::ParserError;
 

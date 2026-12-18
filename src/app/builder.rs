@@ -1,4 +1,10 @@
-//! The [`App`] struct, its builder methods and its loading functions.
+//! [`App`]: the engine, and the methods that build one.
+//!
+//! An `App` owns the program heap, the `Program`, the `SymbolDB` and the
+//! settings. It is built by chaining methods ([`App::load_module`],
+//! [`App::load_file`], [`App::add_body_predicates`], [`App::resolution`], ...)
+//! or whole from a config file with [`App::from_config_json`]. Running it is in
+//! `run`.
 
 use super::{AppState, SymbolDB};
 use std::{fs, path::Path};

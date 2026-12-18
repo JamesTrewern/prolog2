@@ -1,4 +1,10 @@
-//! AST execution: encodes parsed terms onto the heap and populates the predicate table.
+//! Loading a syntax tree: [`load_tree`] encodes each parsed clause onto the
+//! program heap and adds it to the `Program`.
+//!
+//! [`build_clause`] encodes one clause, giving a meta rule its `MetaData` and
+//! symmetries. A meta rule's variable declaration is checked first, and one
+//! with namespaced meta variables is compiled once per assignment of namespace
+//! members. The loading methods of `App` call [`load_tree`].
 
 use crate::app::SymbolDB;
 use crate::term_utils::*;

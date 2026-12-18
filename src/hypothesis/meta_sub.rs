@@ -1,5 +1,11 @@
-//! [`MetaSub`]: a learned clause as a meta clause and the bindings of its
-//! meta variables, with its packed forms for storing many.
+//! [`MetaSub`]: a learned clause as a meta clause and the bindings of its meta
+//! variables.
+//!
+//! [`MetaSub::from_arg_regs`] reads one out of a substitution when a goal
+//! resolves against a meta clause. `PackedMetaSubGroups` stores many as
+//! `[clause_idx, bindings...]` words, which is how the top set holds sub
+//! hypotheses and predicate definitions. `MetaSubTrait` reads either form, and
+//! [`constraints_hold`] checks a clause's constrained bindings.
 
 use smallvec::SmallVec;
 

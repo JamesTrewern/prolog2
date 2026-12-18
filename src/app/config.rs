@@ -1,4 +1,10 @@
-//! The configuration structs and how they are read from a JSON config file.
+//! The configuration types and how they are read from a JSON config file.
+//!
+//! `Config` is the whole file. [`ResolutionConfig`] bounds the proof search,
+//! [`ParallelConfig`] turns on and tunes top set learning, [`BodyPred`] names a
+//! body predicate as `"name/arity"`, and [`Examples`] holds the positive and
+//! negative examples, given inline or as file paths. [`ExampleSource`] is what
+//! `App::examples` accepts.
 
 use std::{collections::HashMap, fs};
 

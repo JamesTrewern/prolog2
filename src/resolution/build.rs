@@ -1,4 +1,11 @@
-//! Term building: construct new heap terms from clause templates and substitutions.
+//! [`build`]: writing a term to the heap from a clause literal and a
+//! substitution.
+//!
+//! An `Arg` cell is replaced by what its register holds, or by a fresh variable
+//! when it holds nothing. `step::expand` builds a clause's body literals as the
+//! new goals. With a meta threshold, meta variables are substituted and the
+//! others left as `Arg` cells, which is how a learned clause is built for
+//! printing.
 
 use crate::bindings::{Substitution, VarBind::*};
 use crate::heap::{Heap, QueryHeap, Tag::*};

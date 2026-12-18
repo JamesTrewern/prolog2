@@ -1,7 +1,10 @@
-//! Generalisation in parallel: every positive example searched on a pool
-//! of threads for the sub hypotheses that prove it.
+//! Generalisation in parallel: every positive example searched on a pool of
+//! threads for the sub hypotheses that prove it.
 //!
-//! [`ParallelGeneraliser`] is the [`Generaliser`] it is done by.
+//! [`ParallelGeneraliser`] is the [`Generaliser`] that `App::run_parallel`
+//! gives to `top_set::learn`. Each example gets a rayon task running an
+//! `sld::Proof` to exhaustion; each hypothesis found is extracted onto a heap
+//! of its own and sent down a bounded channel to the merge.
 
 use crate::app::AppState;
 use crate::term_utils::*;

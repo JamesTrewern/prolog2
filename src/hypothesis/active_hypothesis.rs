@@ -1,4 +1,9 @@
 //! [`ActiveHypothesis`]: the hypothesis a proof owns and adds clauses to.
+//!
+//! It holds a `MetaSub` per learned clause, the constraints each must keep, and
+//! the variables naming invented predicates. `sld::Env` pushes a clause when a
+//! goal resolves against a meta clause and pops it on backtracking. A predicate
+//! function receives it by reference.
 
 use crate::app::SymbolDB;
 

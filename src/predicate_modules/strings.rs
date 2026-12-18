@@ -1,14 +1,10 @@
-//! Built-in string and atom predicates.
+//! The string and atom predicate module, [`STRINGS`]. Part of
+//! `STANDARD_MODULES`.
 //!
-//! Prolog² treats constants (`'hello'`) and strings (`"hello"`) as distinct
-//! cell types that share the same underlying text.  This module provides
-//! predicates for inspecting, converting, and manipulating both.
-//!
-//! Constants are interned symbols (`Con`); strings are heap-indexed
-//! string literals (`Stri`).  Most predicates accept either type for
-//! input arguments, always producing the "natural" output type for the
-//! predicate (e.g. `atom_concat` always produces a constant, `string_concat`
-//! always produces a string).
+//! A constant (`'hello'`, a `Con` cell) and a string (`"hello"`, a `Stri` cell)
+//! are different cells over the same text. Most predicates accept either as
+//! input and produce the type their name says: `atom_concat` a constant,
+//! `string_concat` a string.
 
 use crate::app::{AppState, SymbolDB};
 use crate::term_utils::*;

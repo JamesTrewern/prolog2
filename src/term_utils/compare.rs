@@ -1,4 +1,9 @@
-//! Comparing and hashing terms by structure.
+//! [`TermCompare`]: structural equality of terms, and a hash that agrees with
+//! it.
+//!
+//! Implemented for every `Heap`. Both follow bound variables. Set unification,
+//! the `==/2` predicate and the de-duplication of terms and sub hypotheses in
+//! `top_set::merge` use them.
 
 use super::{TermInspect, TermWalk, Walk};
 use crate::heap::{Heap, Tag::*};

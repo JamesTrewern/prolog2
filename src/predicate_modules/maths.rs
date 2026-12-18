@@ -1,5 +1,10 @@
-//! The maths predicate module: `is/2`, the arithmetic functions it
+//! The maths predicate module, [`MATHS`]: `is/2`, the arithmetic functions it
 //! evaluates, and the numeric comparisons.
+//!
+//! An expression is evaluated recursively to a `Number`; the functions are
+//! looked up by symbol id in a table, their ids being those the `SymbolDB`
+//! preloads. `=~=` compares within the tolerance set by
+//! `App::approx_tolerance`. Part of `STANDARD_MODULES`.
 
 use crate::app::AppState;
 use std::sync::atomic::{AtomicU8, Ordering};

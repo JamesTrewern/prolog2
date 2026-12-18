@@ -1,4 +1,10 @@
-//! Clause representation and metadata.
+//! [`Clause`]: a clause represented as a list of literals, as heap addresses.
+//!
+//! The first literal is the head. A meta clause also has a [`MetaData`]: which
+//! of its variables are meta variables, which are constrained, which stand for
+//! predicates, and the symmetries of its body. `parser::load_tree` builds
+//! clauses, `Program` stores them in its arena, and a resolution step unifies a
+//! goal with [`Clause::head`] and builds [`Clause::body`].
 use crate::app::SymbolDB;
 use crate::term_utils::*;
 use crate::{

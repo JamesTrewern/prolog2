@@ -1,4 +1,11 @@
 //! Running an [`App`]: queries, the interactive loop and parallel learning.
+//!
+//! [`App::run`] is what the binary calls. With examples and a `parallel` block
+//! it learns by top set construction ([`App::run_parallel`]); with examples
+//! alone it runs them as one query; with none it starts the interactive loop.
+//! [`App::query_session`] gives a [`QuerySession`], an iterator of
+//! [`Solution`]s, for use as a library. Each query runs an `sld::Proof` over a
+//! fresh `QueryHeap`.
 
 use super::AppState;
 use crate::term_utils::*;

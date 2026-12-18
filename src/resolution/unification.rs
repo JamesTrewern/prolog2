@@ -1,4 +1,10 @@
-//! Unification algorithm and substitution management.
+//! [`unify`]: unification of two terms on a heap.
+//!
+//! One side is usually a clause head, whose `Arg` cells are bound in the
+//! `Substitution` returned; variables of either term are bound on the heap and
+//! recorded in the substitution's bound variables. `step::try_clause` and
+//! `step::try_hypothesis` unify a goal with a head, and the `=/2` family of
+//! predicates call [`unify`] directly. Sets unify only when equal.
 use crate::bindings::{Substitution, VarBind::*};
 use crate::heap::{Cell, Heap, QueryHeap, Tag::*};
 use crate::term_utils::*;

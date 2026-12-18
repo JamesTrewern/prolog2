@@ -1,5 +1,10 @@
-//! [`QueryHeap`]: the working heap of one proof, layered over the program
-//! heap, with the registers of its variables.
+//! [`QueryHeap`]: the working heap of one proof.
+//!
+//! It reads the program heap's cells at the low addresses and adds its own
+//! above them, with a register per variable. A proof pushes goals and bindings
+//! onto it and truncates it back to a [`HeapPoint`] on backtracking.
+//! [`QueryHeap::branch_ground`] and [`QueryHeap::branch_inherit`] give heaps
+//! layered on this one, for work that must leave it untouched.
 
 use super::{Cell, Heap, Tag::*};
 use crate::bindings::{

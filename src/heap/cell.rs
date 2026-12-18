@@ -1,4 +1,9 @@
-//! The heap cell: its tags, and how a number is held in its value.
+//! The heap [`Cell`]: a [`Tag`] and a value.
+//!
+//! Every term is a run of cells. The tag says what the value is: a symbol id, a
+//! variable id, an arg id, a number's bits or a count of sub terms.
+//! [`int_cell`], [`flt_cell`], [`int_value`] and [`flt_value`] convert numbers,
+//! and [`child_cells`] gives how many cells follow a compound term's header.
 
 use fsize::fsize;
 use Tag::*;

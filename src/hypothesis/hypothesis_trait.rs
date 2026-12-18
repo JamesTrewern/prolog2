@@ -1,5 +1,11 @@
-//! [`Hypothesis`]: what a proof needs of a hypothesis, whichever form
-//! its clauses are held in.
+//! [`Hypothesis`]: what a proof needs of a hypothesis, whichever form its
+//! clauses are held in.
+//!
+//! `sld::Proof` is generic over it. `resolution::step` resolves a goal against
+//! clause `idx` through [`Hypothesis::template`] and [`Hypothesis::load_sub`],
+//! and the learning methods are called only on a form that learns.
+//! [`Hypothesis::clauses`] and [`Hypothesis::inlined`] build the clauses for
+//! printing.
 
 use crate::app::SymbolDB;
 

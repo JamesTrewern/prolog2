@@ -1,4 +1,9 @@
-//! Terms as text.
+//! [`TermPrint`]: terms as text.
+//!
+//! Implemented for every `Heap`. [`TermPrint::term_string`] writes a term as
+//! Prolog source, taking names from the `SymbolDB`. A variable with no source
+//! name prints as `Ref_<id>`, an unnamed clause variable by position (`A`, `B`,
+//! ...), and an invented predicate as `pred_<n>`.
 
 use crate::app::SymbolDB;
 use crate::bindings::VarBind::*;

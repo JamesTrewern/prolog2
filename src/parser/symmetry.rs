@@ -1,6 +1,9 @@
-//! Finds the symmetries of a meta rule: the reorderings of its body
-//! literals that give the same clause. Works on the parsed terms, before
-//! anything is compiled.
+//! [`symmetries`]: the reorderings of a meta rule's body literals that give the
+//! same clause.
+//!
+//! It works on the parsed terms, before anything is compiled. `load_tree`
+//! stores the result on the `Clause`, where the top set uses it to treat a
+//! learned clause and its reordering as one.
 
 use super::term::Term::{self, *};
 

@@ -1,5 +1,9 @@
-//! [`VarReg`]: a register packed into one word, and the [`VarBind`] it
-//! holds when bound.
+//! [`VarReg`]: one register, and the [`VarBind`] it holds when bound.
+//!
+//! A register packs "unbound", "bound to variable `id`" or "bound to the term
+//! at `addr`" into one word. A `QueryHeap` has one per variable, an `ArgRegs`
+//! one per `Arg` id, and a `MetaSub` one per meta variable. Read one with
+//! [`VarReg::binding`].
 
 use self::VarBind::{Addr, VarId};
 

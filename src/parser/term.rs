@@ -1,4 +1,8 @@
-//! [`Term`]: the parsed form of a term, and its encoding onto a heap.
+//! [`Term`]: the parsed form of a term.
+//!
+//! `build_tree` produces terms and [`Term::encode`] writes one onto a heap,
+//! interning its constants and strings in the `SymbolDB` and mapping variable
+//! names to `Arg` cells for a clause or `Var` cells for a query.
 
 use crate::app::SymbolDB;
 use std::collections::HashMap;

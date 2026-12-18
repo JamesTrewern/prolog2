@@ -1,4 +1,8 @@
-//! The state of an [`App`](super::App) that a proof reads but never changes.
+//! [`AppState`]: the parts of an [`App`](super::App) a proof reads.
+//!
+//! It bundles the program, the symbol table and the resolution settings.
+//! `App::state` makes one, and it is passed by value to `Proof::prove` and on
+//! to every predicate function.
 
 use super::{ResolutionConfig, SymbolDB};
 use crate::program::Program;

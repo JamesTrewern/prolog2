@@ -1,4 +1,9 @@
-//! Proof search via SLD resolution with backtracking and predicate invention.
+//! [`Proof`]: depth first SLD resolution with backtracking.
+//!
+//! It owns the stack of `Env`s and the hypothesis. [`Proof::prove`] runs until
+//! every goal is resolved, and called again backtracks into the next solution.
+//! `App` runs one per query, the parallel generaliser one per positive example,
+//! and the top set one per example to profile a hypothesis.
 
 use super::env::Env;
 use crate::app::AppState;

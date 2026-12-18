@@ -1,4 +1,9 @@
 //! [`Substitution`]: the result of one unification.
+//!
+//! It holds the argument registers of the clause unified against and the
+//! [`BoundVars`]: the heap variables bound on the way, which the caller unbinds
+//! on backtracking. `resolution::unify` makes one, `resolution::build` reads
+//! it, and a `MetaSub` is read out of its registers when a clause is learned.
 
 use std::ops::{Deref, DerefMut};
 

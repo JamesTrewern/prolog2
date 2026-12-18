@@ -1,11 +1,13 @@
-//! Writing a second copy of a term to the top of a heap.
+//! [`TermCopy`]: writing a second copy of a term to the top of a heap.
+//! Implemented for every `Heap`.
 //!
-//! * `copy` takes the cells as they lie: nothing is dereferenced, and `Arg`
+//! - `copy` takes the cells as they lie: nothing is dereferenced, and `Arg`
 //!   and `Var` cells are copied as they are.
-//! * `clone` walks the term with [`TermWalk`], so a bound variable is
+//! - `clone` walks the term with [`TermWalk`], so a bound variable is
 //!   replaced by the term it is bound to, and each unbound variable by a
 //!   fresh one.
-//! * `_from_other` reads the term from another heap.
+//! - `_from_other` reads the term from another heap, which is how
+//!   `top_set::merge` brings a worker's terms onto the collector heap.
 
 use super::{TermWalk, Walk};
 use crate::heap::{child_cells, Cell, Heap, Tag::*};

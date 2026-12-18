@@ -1,4 +1,9 @@
-//! Reading the shape of a term: its functor, arguments, length and variables.
+//! [`TermInspect`]: reading the shape of a term: its symbol and arity, its sub
+//! term addresses, its length and its variables.
+//!
+//! Implemented for every `Heap`. `resolution::step` reads a goal's predicate
+//! with [`TermInspect::symbol_arity`] and splits a conjunction with
+//! [`TermInspect::sequence_args`].
 
 use super::{TermWalk, Walk};
 use crate::bindings::VarBind::*;

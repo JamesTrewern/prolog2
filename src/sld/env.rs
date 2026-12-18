@@ -1,8 +1,10 @@
-//! Goal environment for the SLD resolution proof search.
+//! [`Env`]: one goal on the proof stack.
 //!
-//! Each [`Env`] represents a single goal on the proof stack. The [`Strategy`]
-//! enum separates clause-based resolution from predicate function evaluation,
-//! keeping the two execution paths explicit at the type level.
+//! It holds the goal's address, what it has left to try (a [`Strategy`]: clause
+//! choices, a predicate function's alternatives, or a conjunction), and what
+//! its last successful try did, so that [`Env::undo_try`] can undo it.
+//! `Proof::prove` calls [`Env::try_choices`], which runs resolution steps from
+//! `resolution::step` until one succeeds and returns the child goals.
 use crate::app::{AppState, SymbolDB};
 use crate::bindings::{BoundVars, Substitution};
 use crate::term_utils::*;

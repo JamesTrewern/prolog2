@@ -1,5 +1,12 @@
-//! [`Program`]: the predicates a program defines and the arena holding
-//! their clauses.
+//! [`Program`]: The database of program clauses, and predicate entires
+//! relating a symbol and arity to slice of clauses within the database
+//!
+//! The parser adds clauses with [`Program::add_clause_to_predicate`] and the
+//! app marks body predicates with [`Program::set_body`].
+//! `resolution::step::call` looks a goal's predicate up with
+//! [`Program::predicate`], and takes [`Program::body_clauses`] and
+//! [`Program::variable_clauses`] for a goal whose predicate is a variable. A
+//! `MetaSub` names its meta clause by arena index ([`Program::clause_at`]).
 
 use std::ops::{Deref, Range};
 
