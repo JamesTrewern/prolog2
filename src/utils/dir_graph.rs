@@ -1,3 +1,6 @@
+//! [`DirGraph`]: a small directed graph held in a [`BitTable`], used to
+//! order invented predicate definitions by dependency.
+
 use smallvec::SmallVec;
 
 use super::bitflag::{BitFlag, BitTable};

@@ -21,12 +21,13 @@ use crate::{
 /// value of each of that clause's meta variables.
 pub(crate) type PackedMetaSub = [usize];
 
+/// A learned clause: a meta clause and the bindings of its meta variables.
+/// Resolved through [`MetaSubTrait::template`], never built onto the heap.
 #[derive(Debug, Clone)]
 pub struct MetaSub {
     /// Index of the meta clause in the program's clause arena.
     pub clause_idx: usize,
-    /// Held inline: one `MetaSub` is recorded for every clause the search
-    /// adds to a hypothesis, and it holds a handful of registers.
+    /// The binding of each meta variable, in arg id order.
     pub bindings: SmallVec<[VarReg; META_SUB_DEFAULT_SIZE]>,
 }
 
@@ -34,8 +35,7 @@ impl MetaSub {
     /// Read a meta clause's meta-variable bindings back out of the argument
     /// registers, after unifying its head against a goal.
     ///
-    /// The meta variables are the contiguous run `threshold..arg_count`, so
-    /// this is a slice copy rather than a filter over a bit set.
+    /// The meta variables are the registers `threshold..arg_count`.
     pub fn from_arg_regs(
         arg_regs: &ArgRegs,
         clause_idx: usize,
@@ -98,11 +98,10 @@ pub(crate) trait MetaSubTrait {
     /// The meta clause this substitution was taken against, read from its
     /// position in `program`'s clause arena.
     ///
-    /// Only right while the table is as it was when the index was recorded:
-    /// adding or removing clauses moves the arena. Nothing here can prove
-    /// that, so a debug build checks what it can -- that the clause is a
-    /// meta clause with as many meta variables as there are bindings --
-    /// which catches most stale indices without storing anything extra.
+    /// Only right while the program is as it was when the index was
+    /// recorded: adding or removing clauses moves the arena. A debug build
+    /// checks that the clause is a meta clause with as many meta variables
+    /// as there are bindings.
     fn template<'t>(&self, program: &'t Program) -> &'t Clause {
         let clause = program
             .clause_at(self.clause_idx())

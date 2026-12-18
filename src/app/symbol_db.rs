@@ -1,16 +1,15 @@
 //! Per-program symbol database.
 //!
-//! Constants and string literals are interned here. Heap cells store integer
-//! IDs rather than strings; this module provides the mapping in both
-//! directions.
+//! Constants and string literals are interned here. Heap cells store their
+//! integer IDs; this module maps IDs to text and back.
 //!
 //! Clause `Arg`s are named here too, by the program address of the cell.
 //! Query variables are named here as well, by register id together with
 //! the id of the heap that created them, as a register id means nothing
 //! outside that heap.
 //!
-//! A [`SymbolDB`] is owned by an [`App`](super::App) rather than living in a
-//! global static, so two engines in one process keep separate symbol spaces.
+//! Each [`App`](super::App) owns its [`SymbolDB`], so two engines in one
+//! process have separate symbol spaces.
 
 use std::{
     collections::HashMap,
@@ -45,8 +44,7 @@ const KNOWN_SYMBOLS: &[&str] = &[
     "to_radians", // indices 13-18
 ];
 
-/// Give `text` the lifetime of the table rather than of the lock guard it
-/// was read through.
+/// Give `text`, read through a lock guard, the lifetime of the table.
 ///
 /// # Safety
 ///

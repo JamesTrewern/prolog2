@@ -100,10 +100,7 @@ fn undo_substitution(heap: &mut QueryHeap, substitution: Substitution) -> Option
 /// Set unification: equality check only.
 ///
 /// Two sets unify iff they have the same length and every element in one has a
-/// structurally equal counterpart in the other. No variable bindings are
-/// created — this is a deliberate design choice because with two or more
-/// unbound variables the lack of element ordering makes correct binding
-/// impossible.
+/// structurally equal counterpart in the other. No variable is bound.
 ///
 /// Both walks have just returned their set's header, and are stepped past
 /// its elements.

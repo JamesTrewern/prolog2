@@ -1,3 +1,6 @@
+//! The maths predicate module: `is/2`, the arithmetic functions it
+//! evaluates, and the numeric comparisons.
+
 use crate::app::AppState;
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -74,6 +77,8 @@ const FUNCTIONS: [(usize, usize, MathFn); 19] = [
     (18, 1, Float(fsize::to_radians)),
 ];
 
+/// A number read from an `Int` or `Flt` cell, with arithmetic that
+/// promotes to float when either side is one.
 #[derive(Debug, Clone, Copy)]
 pub enum Number {
     Flt(fsize),

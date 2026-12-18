@@ -13,15 +13,9 @@ pub(crate) type SymbolArity = (usize, usize);
 /// A predicate is either a built-in function or a run of clauses in the
 /// table's arena.
 ///
-/// The clause variant holds a *range*, not the clauses themselves: every
-/// clause in the program lives in one [`Program::clauses`] vector, so
-/// that walking the clauses of several predicates in a row -- which is what
-/// gathering choices for a variable-predicate goal does -- stays within one
-/// allocation instead of chasing a separate boxed slice per predicate.
-///
-/// A range is meaningless without the table that owns the arena, so this type
-/// is internal. Callers get [`PredicateRef`], which carries the resolved
-/// slice.
+/// The clause variant holds a range of [`Program::clauses`], the one vector
+/// every clause of the program lives in. Callers outside the table get
+/// [`PredicateRef`], which carries the resolved slice.
 #[derive(Debug, Clone)]
 pub(crate) enum Predicate {
     /// A Rust predicate function.
@@ -58,16 +52,11 @@ pub struct PredicateEntry {
 /// `blocks[i].range.end == blocks[i + 1].range.start`.
 ///
 /// Within a block, the clauses of *body* predicates are packed at the front,
-/// in `range.start..body_end`. That is what lets
-/// [`Program::body_clauses`] return a single slice: the body
-/// clauses of a given arity are contiguous even though they belong to several
-/// different predicates, because grouping by arity is a coarser partition
-/// than grouping by predicate, so both runs can be contiguous at once.
+/// in `range.start..body_end`, which [`Program::body_clauses`] returns as
+/// one slice.
 ///
-/// This layout is deliberately independent of the order of
-/// [`Program::predicates`], which is sorted by `(symbol, arity)` --
-/// symbol first -- and so does not group arities together at all. The ranges
-/// held by the entries are therefore *not* monotonic in entry order.
+/// [`Program::predicates`] is sorted by `(symbol, arity)`, so the ranges
+/// its entries hold are not in entry order.
 #[derive(PartialEq, Eq, Debug, Clone)]
 struct ArityBlock {
     arity: usize,
@@ -84,10 +73,8 @@ struct ArityBlock {
 /// functions). Clauses live in one arena; see `Predicate` and
 /// `ArityBlock`.
 ///
-/// Which predicates are body predicates is not stored separately: a
-/// predicate is a body predicate exactly when its clause range lies inside
-/// the body run at the front of its arity block. It is derived rather than
-/// listed, as a list of positions would shift with every insertion.
+/// A predicate is a body predicate exactly when its clause range lies
+/// inside the body run at the front of its arity block.
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
 pub struct Program {
@@ -115,11 +102,6 @@ impl Program {
 
     /// The entry index for `symbol_arity`, or `Err` with the index at which
     /// one should be inserted to keep `predicates` sorted.
-    ///
-    /// `Err` carrying the insertion point is exactly what the callers that
-    /// miss want, so the two outcomes stay in one return value. Keys are
-    /// unique, so the "which of several equal elements" ambiguity of
-    /// `binary_search_by_key` cannot arise here.
     fn find_predicate(&self, symbol_arity: SymbolArity) -> Result<usize, usize> {
         self.predicates
             .binary_search_by_key(&symbol_arity, |entry| entry.symbol_arity)
@@ -159,16 +141,12 @@ impl Program {
 
     /// Account for `count` clauses inserted at `at`, owned by `owner`.
     ///
-    /// `owner` has to be named rather than inferred from the position:
-    /// ranges tile the arena, so when a clause is appended at the end of one
-    /// predicate's run that offset is simultaneously the end of `owner` and
-    /// the start of the next predicate. Deciding by position alone would
-    /// either grow both or neither. The owner grows; everything that starts
-    /// at or after `at` moves up.
+    /// The owner's range grows by `count`; every range starting at or after
+    /// `at` moves up. `at` may be both the end of `owner` and the start of
+    /// the next predicate, which is why the owner is named.
     ///
-    /// The owner's entry must already be in `predicates` -- with an empty
-    /// `at..at` range if this is its first clause, which this then grows to
-    /// `at..at + count`.
+    /// The owner's entry must already be in `predicates`, with an empty
+    /// `at..at` range if this is its first clause.
     fn shift_up(&mut self, at: usize, count: usize, owner: SymbolArity) {
         for entry in &mut self.predicates {
             if let Predicate::Clauses(range) = &mut entry.predicate {
@@ -234,11 +212,9 @@ impl Program {
 
     /// Adds a clause to an existing entry, or creates a new entry holding it.
     ///
-    /// The clause goes at the end of the predicate's existing run, so clauses
-    /// keep the order they were loaded in. A new predicate's run opens at the
-    /// end of its arity block, after any body-predicate clauses -- a
-    /// predicate is never a body predicate at the moment it is created, since
-    /// [`Self::set_body`] is called once the program is loaded.
+    /// The clause goes at the end of the predicate's run, so clauses keep the
+    /// order they were loaded in. A new predicate's run opens at the end of
+    /// its arity block, outside the body run; see [`Self::set_body`].
     pub fn add_clause_to_predicate(
         &mut self,
         clause: Clause,
@@ -309,9 +285,8 @@ impl Program {
 
     /// Every body-predicate clause of this arity, as one slice.
     ///
-    /// One slice rather than an iterator over several, because the body
-    /// clauses of an arity are packed at the front of its block; see
-    /// `ArityBlock`. Empty when no body predicate has this arity.
+    /// They are packed at the front of the arity's block; see `ArityBlock`.
+    /// Empty when no body predicate has this arity.
     pub fn body_clauses(&self, arity: usize) -> &[Clause] {
         match self.find_block(arity) {
             Ok(i) => {
@@ -326,11 +301,9 @@ impl Program {
 
     /// Add or remove a predicate from the body-predicate set.
     ///
-    /// Body-ness is a position in the arena rather than a flag, so this
-    /// *moves* the predicate's clauses: to the front of the non-body part of
-    /// its arity block when set, and to the end of the body part when
-    /// cleared. Both are a rotation within the block, so no other block and
-    /// no other arity is disturbed.
+    /// Moves the predicate's clauses within its arity block: to the front of
+    /// the non-body part when set, and to the end of the body part when
+    /// cleared. No other block is changed.
     ///
     /// # Errors
     ///
@@ -386,13 +359,8 @@ impl Program {
     }
 }
 
-/// Read-only access to the entries, so `len`, `iter` and indexing work as
-/// they did when the table was a bare `Vec`.
-///
-/// Deliberately not `DerefMut`: inserting or removing an entry through the
-/// `Vec` would bypass the arena bookkeeping in `Program::shift_up`
-/// and leave the ranges pointing at the
-/// wrong clauses.
+/// Read-only access to the entries: `len`, `iter` and indexing. Entries
+/// are added only through the methods that keep the arena ranges right.
 impl Deref for Program {
     type Target = Vec<PredicateEntry>;
 

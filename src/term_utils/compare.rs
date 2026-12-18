@@ -92,9 +92,7 @@ fn sets_equal(heap: &impl Heap, addr1: usize, addr2: usize) -> bool {
 ///
 /// [`TermWalk::sub_walk`] takes the subterm's cells off the parent frame and
 /// hands back a walk over them; draining that walk leaves the parent pointing
-/// at whatever follows. Needed because the subterm's cell count is not the
-/// element count recorded in its header once its elements are themselves
-/// multi-cell.
+/// at whatever follows.
 fn consume_subterm(walk: &mut TermWalk, heap: &impl Heap) {
     let mut sub_walk = walk.sub_walk(heap);
     while sub_walk.next_cell(heap).is_some() {}

@@ -51,18 +51,11 @@ fn size<B>(profile: &HProfile<B>, tie_break_by_literals: bool) -> (u8, u8) {
 ///
 /// `b` betters `a` when it proves every positive `a` does and no negative
 /// `a` does not, and either the two do not prove exactly the same examples
-/// or `b` is the smaller. Size only decides between sub hypotheses proving
-/// exactly the same examples, and those of the same size as well all stay:
-/// they are alternatives, not one worse than another.
+/// or `b` is the smaller. Sub hypotheses proving the same examples at the
+/// same size all stay.
 ///
-/// With no sub hypothesis proving a negative this is the rule that a sub
-/// hypothesis goes when another covers all it does and more, or the same
-/// with fewer clauses.
-///
-/// The negatives are compared as sets, not counted. A sub hypothesis
-/// proving one negative is not bettered by one proving two others: in a
-/// group that already proves those two, the second adds none and the first
-/// adds one.
+/// The negatives are compared as sets, not counted: a sub hypothesis
+/// proving one negative is not bettered by one proving two others.
 pub(super) fn undominated<B: BitFlag + Hash + Eq>(
     profiles: &[HProfile<B>],
     tie_break_by_literals: bool,
@@ -346,10 +339,9 @@ impl<B: BitFlag> Search<'_, B> {
 /// Whether a member adding `added` of the `left` positives to cover leaves
 /// the group able to be finished in `places` members, itself included.
 ///
-/// It can when it adds at least its share, `left / places`. Passing over one
-/// that does not loses no group: of any `places` members covering what is
-/// left, one adds at least that share now, and the group is reached through
-/// it, with the others still to choose from below.
+/// It can when it adds at least its share, `left / places`. Of any
+/// `places` members covering what is left, one adds at least that share,
+/// so no group is lost.
 fn reaches(added: usize, left: usize, places: usize) -> bool {
     added * places >= left
 }

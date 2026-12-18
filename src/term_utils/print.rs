@@ -47,13 +47,8 @@ impl<H: Heap> TermPrint for H {}
 /// Positional name for an unnamed clause variable: `A`, `B`, ... `Z`, then
 /// `A2` onwards.
 ///
-/// Needs no storage, because an `Arg` id is clause-local and so the name is a
-/// pure function of it. Used for `Arg` cells in query space, which have no
-/// parsed name to recover: a clause learned during a proof was built from a
-/// meta rule's template rather than written down by anyone, and a clause
-/// copied out of program space is read through the program heap's own names.
-///
-/// `MAX_ARG_COUNT` is 64, so the suffix never passes 3.
+/// Used for `Arg` cells in query space, such as those of a learned clause,
+/// which have no parsed name.
 pub(crate) fn arg_name(arg_id: usize) -> String {
     let letter = (b'A' + (arg_id % 26) as u8) as char;
     match arg_id / 26 {
@@ -112,7 +107,8 @@ fn sequence_string(
     Ok(())
 }
 
-/// Create String to represent cell, can be recursively used to format compound terms
+/// Append the text of the term at `addr` to `buf`, recursing into compound
+/// terms. `addr` is left on the term's last cell.
 fn term_string_rec(
     heap: &impl Heap,
     addr: &mut usize,

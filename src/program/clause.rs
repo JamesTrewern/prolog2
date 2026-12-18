@@ -31,6 +31,8 @@ fn flags(vars: Vec<usize>) -> BitFlag64 {
     BitFlag64::from_indices(vars)
 }
 
+/// What a meta clause records about its variables: which are meta
+/// variables, which are constrained, and which stand for predicates.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub struct MetaData {
     /// The lowest arg id that is a meta variable; the meta variables are

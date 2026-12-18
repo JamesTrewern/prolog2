@@ -6,12 +6,16 @@ use self::VarBind::{Addr, VarId};
 const VAR_MASK: usize = 1 << (usize::BITS - 1);
 const UNBOUND_VALUE: usize = usize::MAX;
 
+/// What a variable is bound to: another variable, by id, or the heap
+/// address of a term.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum VarBind {
     VarId(usize),
     Addr(usize),
 }
 
+/// One register: unbound, or a [`VarBind`] packed into a word. The heap
+/// holds one per variable and `ArgRegs` one per `Arg` id.
 #[repr(transparent)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct VarReg(pub usize);

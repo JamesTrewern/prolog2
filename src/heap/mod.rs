@@ -13,8 +13,7 @@ mod program_heap;
 mod query_heap;
 
 // Public: what a predicate function needs to read its goal and build a result.
-// `HeapPoint` is here because it appears in the signatures of public
-// `QueryHeap` methods rather than because it is named directly.
+// `HeapPoint` appears in the signatures of public `QueryHeap` methods.
 pub use cell::{child_cells, flt_cell, flt_value, int_cell, int_value, Cell, Tag, EMPTY_LIS, LIS};
 pub use heap_trait::Heap;
 pub use program_heap::ProgramHeap;

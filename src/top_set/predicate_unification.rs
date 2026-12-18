@@ -510,9 +510,10 @@ pub(super) trait PredDefLike {
         (0..self.clause_count()).map(|i| self.clause(i))
     }
 
-    /// Attempt to unify two clause definitions
-    /// Self should be constant
-    /// will update variable bindings on heap effecting other variable clause defintions waiting to unify
+    /// Whether `other` is this definition under some naming of its
+    /// predicates. `self` is ground; unifying binds `other`'s predicate
+    /// variables on `heap`, which other definitions waiting to be inserted
+    /// may share.
     ///
     /// The clauses of each definition are grouped by the predicate they
     /// define, and every clause of `other` is compared once with every
@@ -748,13 +749,11 @@ impl PredDefTable {
             return;
         }
 
-        // The profile keys an already ground reference to an invented
-        // predicate by address, but the entry this definition should merge
-        // with may have coined that very constant and so keyed the position
-        // `OWN` (a recursive definition). Probe the alternate keys with each
-        // subset of the referenced invented constants flipped to `OWN`;
-        // `unify` confirms as always, so a wrong flip costs one empty lookup
-        // and can never merge wrongly.
+        // The profile keys a ground reference to an invented predicate by
+        // address, but the entry to merge with may have coined that constant
+        // and keyed the position `OWN` (a recursive definition). Probe the
+        // keys with each subset of the referenced invented constants flipped
+        // to `OWN`; `unify` confirms each match.
         let mut flippable: SmallVec<[usize; Self::MAX_FLIPPABLE]> = SmallVec::new();
         for (_, positions) in &profile {
             for &pos in positions {
@@ -921,11 +920,8 @@ impl PredDefTable {
     ) {
         pred_def.make_const(heap, symbols);
 
-        // Read the head constants back rather than having `make_const` report
-        // them: a definition whose head was already coined -- by an earlier
-        // clause of the same mutually recursive group, or by unification
-        // against the table -- mints nothing, and its constant still names an
-        // invented predicate.
+        // Every head constant names an invented predicate, whether
+        // `make_const` coined it or it was already bound.
         let idx = u32::try_from(self.pred_defs.len()).expect("more than u32::MAX definitions");
         for meta_sub in &pred_def.meta_subs {
             if let Some(Addr(addr)) = meta_sub
@@ -939,13 +935,9 @@ impl PredDefTable {
             }
         }
 
-        // The primary key computed before grounding is still correct after
-        // it: `make_const` only rewrites positions from variable bindings to
-        // the addresses they already dereferenced to, and the positions it
-        // coins constants for are exactly the ones the profile already
-        // classified `Own`. A definition that could not be keyed before
-        // grounding can be now, and must be, so that later references to its
-        // coined constants find it by key.
+        // A key computed before grounding still holds after it. A definition
+        // that could not be keyed before can be now, so that later references
+        // to its coined constants find it by key.
         let key = key.unwrap_or_else(|| {
             let profile = pred_def
                 .key_profile(heap)

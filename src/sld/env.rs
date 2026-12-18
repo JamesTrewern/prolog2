@@ -25,11 +25,9 @@ pub(crate) enum Strategy<'a> {
         choices: Choices<'a>,
         /// Whether a hypothesis clause was added on the last successful try.
         new_clause: bool,
-        /// Var id of the predicate variable that this env registered as an
-        /// invented predicate on the last successful try, if any. Held so that
-        /// [`Env::undo_try`] removes exactly the entry this env added rather
-        /// than relying on the hypothesis' invented set unwinding in step with
-        /// the env stack.
+        /// Var id of the predicate variable this env registered as an invented
+        /// predicate on its last successful try, if any. [`Env::undo_try`]
+        /// removes it.
         invent_pred: Option<usize>,
     },
     /// Resolution via a predicate function, with optional backtrackable
@@ -484,8 +482,7 @@ impl<'a> Env<'a> {
             None
         } else {
             *expanded = true;
-            // Taken, not copied: an expanded conjunction is not read again
-            // before `choices` replaces the strategy.
+            // An expanded conjunction is not read again, so its goals are taken.
             let goals = std::mem::take(goals);
             Some(self.spawn_children(heap, goals))
         }

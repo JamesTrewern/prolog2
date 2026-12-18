@@ -23,6 +23,8 @@ pub(crate) use load_tree::{extract_meta_rule_vars, extract_var_names_from_set};
 
 use std::fmt;
 
+/// A syntax error in Prolog source, from the tokeniser, the tree builder
+/// or the loader.
 #[derive(Debug)]
 pub enum ParserError {
     // --- Lexer ---

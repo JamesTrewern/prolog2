@@ -127,11 +127,8 @@ pub(crate) fn learn<G: Generaliser>(
     Ok(specialise_and_reduce(&pos_goals, &neg_goals, ctx))
 }
 
-/// The read-only program context every stage after generalisation needs.
-///
-/// These travel together through profiling, the noise report and the pool,
-/// so they are passed as one value rather than re-listed at each hop.
-/// `Copy`, so handing it on costs nothing.
+/// The read-only program context every stage after generalisation needs:
+/// profiling, the noise report and the pool.
 #[derive(Clone, Copy)]
 pub(super) struct SearchCtx<'a> {
     pub(super) heap: &'a ProgramHeap,
@@ -355,8 +352,7 @@ fn hypothesis_string(
 /// # Errors
 ///
 /// [`Error::Example`] if an example is not a literal, or has a variable in
-/// it: only a ground example can be shared, because a variable needs a
-/// register per proof.
+/// it.
 pub(super) fn compile_examples(
     examples: &[String],
     heap: &mut ProgramHeap,

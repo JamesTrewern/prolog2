@@ -38,6 +38,8 @@ impl Rule<'_> {
     }
 }
 
+/// The backtracking search behind [`symmetries`]: body literals are placed
+/// one at a time on literals they can be renamed onto.
 struct Search<'a> {
     rule: &'a Rule<'a>,
     /// Each variable met so far with the variable it becomes.

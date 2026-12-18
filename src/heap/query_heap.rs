@@ -128,7 +128,7 @@ impl<'a> QueryHeap<'a> {
         (self.cells.len(), self.var_regs.len())
     }
 
-    /// Free memory no longer needed upon back tracking
+    /// Drop the cells and registers added since `heap_point`, on backtracking.
     pub fn truncate(&mut self, (cells_len, var_regs_len): HeapPoint) {
         self.cells.truncate(cells_len);
         self.var_regs.truncate(var_regs_len);

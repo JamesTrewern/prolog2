@@ -1,3 +1,6 @@
+//! The meta-predicate module: `not/1`, which proves its goal in a
+//! sub-proof and succeeds when that fails.
+
 use crate::app::AppState;
 use crate::term_utils::*;
 use crate::{

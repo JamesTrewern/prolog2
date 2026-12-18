@@ -19,8 +19,8 @@ pub(super) fn rebuild_bound_arg_terms(heap: &mut QueryHeap, substitution: &mut S
     }
 }
 
-/// Build a new term from previous term and substitution.
-/// Assume that src_addr does not point to bound ref.
+/// Build a copy of the term at `src_addr` with its `Arg` cells replaced
+/// through `substitution`. `src_addr` must not be a bound variable.
 pub(crate) fn build(
     heap: &mut impl Heap,
     substitution: &mut Substitution,

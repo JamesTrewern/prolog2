@@ -14,12 +14,13 @@ use multiversion::multiversion;
 #[repr(align(32))]
 pub struct InlineRegs([VarReg; ARG_REGS_DEFAULT_SIZE]);
 
+/// The registers of a clause's `Arg` cells, indexed by arg id. A
+/// [`Substitution`](super::Substitution) holds one set per unification.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ArgRegs {
-    /// Inline, and the only variant any clause in practice needs: every
-    /// clause measured has at most 8 variables.
+    /// Inline, for a clause of at most 8 variables.
     A8(InlineRegs),
-    /// Boxed fallback at the maximum width, so the enum stays small.
+    /// Boxed, for a clause of up to 64 variables.
     A64(Box<[VarReg; 64]>),
 }
 

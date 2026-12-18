@@ -16,6 +16,8 @@ const INFIX_ORDER: &[&[&str]] = &[
     ],
 ];
 
+/// One parsed clause, as [`TokenStream::parse_clause`] gives it and
+/// [`load_tree`](super::load_tree::load_tree) encodes it.
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) enum TreeClause {
     Fact(Term),
@@ -24,6 +26,8 @@ pub(crate) enum TreeClause {
     MetaFact(Term, Term), // head and set of existentially quantified variables
 }
 
+/// A cursor over the tokens of one source text, with the line it is on
+/// for error messages.
 pub(crate) struct TokenStream {
     tokens: Vec<String>,
     idx: usize,

@@ -1,3 +1,5 @@
+//! [`Term`]: the parsed form of a term, and its encoding onto a heap.
+
 use crate::app::SymbolDB;
 use std::collections::HashMap;
 
@@ -5,6 +7,8 @@ use self::{CompoundKind::*, Term::*};
 use fsize::fsize;
 
 use crate::heap::{flt_cell, int_cell, Heap, Tag, EMPTY_LIS, LIS};
+/// The kinds of compound term that are a header followed by their sub
+/// terms. A list is a [`Term::List`].
 #[derive(Debug, PartialEq, Clone, Eq, PartialOrd, Ord)]
 pub(crate) enum CompoundKind {
     Func,
@@ -22,6 +26,8 @@ impl CompoundKind {
     }
 }
 
+/// A parsed term. [`build_tree`](super::build_tree) produces these and
+/// [`Term::encode`] writes one onto a heap.
 #[derive(Debug, PartialEq, Clone, PartialOrd)]
 pub(crate) enum Term {
     Compound(CompoundKind, Vec<Term>),

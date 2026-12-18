@@ -48,10 +48,8 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
         }
     }
 
-    /// `state.program` is borrowed for the proof's whole life, not just
-    /// this call: a goal's `Choices` point into
-    /// the table's clause arena rather than copying out of it, and those
-    /// cursors live on the goal stack until the goal is exhausted.
+    /// `state.program` is borrowed for the proof's whole life: each goal's
+    /// `Choices` on the goal stack point into its clause arena.
     pub fn prove(&mut self, heap: &mut QueryHeap, state: AppState<'a>) -> bool {
         let AppState {
             program,
@@ -59,7 +57,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
             resolution_config: config,
         } = state;
         loop {
-            // Handle restart after previous success
+            // Resume after a solution: backtrack from the top of the stack.
             if self.pointer == self.stack.len() {
                 if config.debug {
                     eprintln!(

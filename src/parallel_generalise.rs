@@ -106,9 +106,8 @@ impl Generaliser for ParallelGeneraliser {
 /// Each hypothesis is extracted onto its own detached heap, so a message is
 /// self-contained.
 ///
-/// No deduplication happens here: invented predicates are still unbound
-/// variables, so hypotheses differing only in how one is *defined* look
-/// identical until the collector grounds them.
+/// Hypotheses are not deduplicated here; the collector does that once it
+/// has grounded their invented predicates.
 ///
 /// A send fails only once the collector has hung up, and then nothing is
 /// left to search for.
@@ -187,11 +186,10 @@ fn clone_meta_sub(
 /// Translate a single meta-sub binding from `proof_heap`'s address space into
 /// `dst`'s.
 ///
-/// A binding naming a heap address has its term cloned directly. One naming a
-/// variable is dereferenced against `proof_heap` first -- a variable bound
-/// since the `MetaSub` was recorded now resolves to an address, which must be
-/// cloned rather than left as a stale variable reference -- and only mapped
-/// through `var_map` if it is still unbound.
+/// A binding naming a heap address has its term cloned. One naming a
+/// variable is dereferenced against `proof_heap` first: if it has been
+/// bound since, the term is cloned, and otherwise the variable is mapped
+/// through `var_map`.
 fn clone_var_reg(
     dst: &mut QueryHeap,
     proof_heap: &QueryHeap,

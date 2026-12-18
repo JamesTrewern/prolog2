@@ -1,11 +1,9 @@
-//! The clauses a goal may resolve against, as cursors rather than a copy.
+//! [`Choices`]: the clauses a goal may resolve against, as cursors.
 //!
-//! [`Choices`] holds three slices and a count. Everything it offers is
-//! already allocated, in the clause arena of
-//! [`Program`](crate::program::Program) or in the hypothesis, so it is a
-//! few fat pointers held inline in the goal's `Env` and copies no clause.
-//! A goal gathers choices hundreds of millions of times in a learning run,
-//! so cloning each `Clause` would dominate it.
+//! [`call`](super::step::call) gathers a goal's choices as slices of the
+//! clause arena of [`Program`](crate::program::Program) and a count of
+//! hypothesis clauses. The goal's `Env` holds them inline and takes one
+//! clause at a time with [`Choices::next`] and [`Choices::next_hypothesis`].
 
 use crate::program::Clause;
 
@@ -120,10 +118,8 @@ impl<'a> Choices<'a> {
     /// Index of the next hypothesis clause to try, highest first, or `None`
     /// once they are spent. Only meaningful after [`Self::next`] has run out.
     ///
-    /// An index rather than a clause: a hypothesis clause is resolved from
-    /// its `MetaSub`, and whether a protected goal may see it can only be
-    /// answered with that substitution in hand, so both are left to the
-    /// caller.
+    /// The caller resolves the clause from its `MetaSub`, and checks
+    /// whether a protected goal may see it.
     pub(crate) fn next_hypothesis(&mut self) -> Option<usize> {
         if self.hypothesis_left == 0 {
             return None;

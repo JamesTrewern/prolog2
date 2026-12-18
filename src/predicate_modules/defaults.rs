@@ -1,3 +1,6 @@
+//! The default predicate module: term comparison, `=../2` and the type
+//! checks such as `var/1` and `compound/1`.
+
 use crate::app::AppState;
 use crate::term_utils::*;
 use crate::{

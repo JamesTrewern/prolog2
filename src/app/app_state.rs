@@ -6,8 +6,8 @@ use crate::program::Program;
 /// What a proof needs of the [`App`](super::App) besides the program heap:
 /// the clauses, the symbol names and the resolution settings.
 ///
-/// `Copy`, so it is passed by value wherever the three would have been
-/// listed. The symbol table can still be added to through its own locks.
+/// Passed by value. The symbol table can still be added to through its
+/// own locks.
 #[derive(Clone, Copy)]
 pub struct AppState<'a> {
     pub program: &'a Program,

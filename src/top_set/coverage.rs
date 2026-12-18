@@ -137,8 +137,7 @@ fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) 
 /// is proved against each, in one pass.
 ///
 /// Hypotheses are profiled in parallel, one rayon task each; the examples
-/// *within* a hypothesis run serially, since with thousands of candidates
-/// the pool is already saturated at the outer level.
+/// within a hypothesis run serially.
 ///
 /// Nothing is built and nothing is added to the predicate table. The
 /// hypotheses and definitions must be ground, their terms on the program

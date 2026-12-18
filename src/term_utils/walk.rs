@@ -20,6 +20,8 @@ pub struct TermWalk {
     stack: JumpStack,
 }
 
+/// A walk over one sub term of a [`TermWalk`], which leaves the parent
+/// walk past that sub term when it ends.
 pub struct SubWalk<'a> {
     parent_frame: &'a mut (usize, usize),
     sub_stack: JumpStack,
@@ -53,6 +55,9 @@ impl<'a> DerefMut for SubWalk<'a> {
     }
 }
 
+/// The stepping shared by [`TermWalk`] and `SubWalk`: a stack of
+/// `(address, cells left)` frames, with a frame pushed for each bound
+/// variable followed.
 pub trait Walk: Sized + DerefMut<Target = JumpStack> {
     fn increment_cells_left(&mut self, inc: usize) {
         unsafe { self.last_mut().unwrap_unchecked().1 += inc }
@@ -217,6 +222,8 @@ impl<'a> Walk for SubWalk<'a> {
     }
 }
 
+/// Two walks stepped together, a cell from each: what unification reads
+/// its two terms through.
 pub(crate) struct DualWalk {
     pub(crate) walk1: TermWalk,
     pub(crate) walk2: TermWalk,

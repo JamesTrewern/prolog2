@@ -180,8 +180,7 @@ pub fn push_float(heap: &mut QueryHeap, value: fsize) -> usize {
 //
 // An output argument may arrive unbound, in which case the predicate should
 // bind it, or already bound, in which case the predicate should check it.
-// Every predicate that produces a value has to handle both, so these do it
-// once rather than at each call site.
+// These handle both.
 // ---------------------------------------------------------------------------
 
 /// Unify `arg` with the term at `value`.
@@ -249,9 +248,8 @@ pub fn unify_with_string(
 
 /// Something that can be written onto the heap as one term.
 ///
-/// This is what lets the `build_*` functions below take their elements in
-/// whichever form the caller already has, rather than offering a separate
-/// function per form. It is implemented for:
+/// The `build_*` functions below take their elements as any of these. It
+/// is implemented for:
 ///
 /// - [`Cell`] — a single cell, for atomic values such as a `Con` or `Int`.
 /// - `usize` — the address of a term already on the heap, which is copied.

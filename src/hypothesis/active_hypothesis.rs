@@ -33,11 +33,9 @@ pub struct ActiveHypothesis {
 impl ActiveHypothesis {
     /// Is this predicate variable the head of an invented predicate?
     ///
-    /// Compared modulo dereference: unification of two predicate variables
-    /// aliases one to the other, so the id recorded at invention time and the
-    /// id a later goal presents may differ while naming the same predicate.
-    /// Comparing raw ids would let an aliased goal escape the gate in
-    /// `resolution::call` and pick up the background facts.
+    /// Compared after dereferencing: unifying two predicate variables
+    /// aliases one to the other, so the id recorded at invention and the id a
+    /// later goal presents may differ while naming the same predicate.
     pub fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {
         self.invented_preds
             .iter()
@@ -46,9 +44,8 @@ impl ActiveHypothesis {
 
     /// Record `var_id` as an invented predicate.
     ///
-    /// Returns `false` if it already names one, in which case the caller has
-    /// resolved against an existing invented predicate rather than creating a
-    /// new one and must not record anything to undo.
+    /// Returns `false` if it already names one; the caller then has nothing
+    /// to undo.
     pub fn add_invented_pred(&mut self, heap: &impl Heap, var_id: usize) -> bool {
         if self.is_invented_pred(heap, var_id) {
             return false;

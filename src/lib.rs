@@ -132,14 +132,8 @@
 // ── inline capacities ────────────────────────────────────────────────────
 //
 // Each of these is the inline length of a `SmallVec` held by a struct that
-// is created often enough for a heap allocation to show up in a profile.
-// They are gathered here because the same literal `5` previously stood for
-// four unrelated things, and because each one is a measured figure rather
-// than a guess: the comments record what was measured, so a future change
-// of workload can be checked against them rather than re-derived.
-//
-// All of them spill correctly when exceeded; the sizes are chosen to cover
-// what occurs, not to impose a limit.
+// is created very often. The comments record what was measured. None is a
+// limit: a longer value spills to the heap.
 
 /// Literals in a clause -- its head plus body.
 ///
@@ -175,15 +169,6 @@ pub const ARG_REGS_DEFAULT_SIZE: usize = 8;
 ///
 /// Measured over the same program: 84% of successful unifications bind
 /// nothing at all, 99% bind at most one, and none bound more than three.
-/// Four leaves a margin above that without spilling.
-///
-/// Deliberately *not* tuned on cycle counts. Sweeping this constant moves
-/// cycles by up to 12% with the instruction count, branch misses and cache
-/// misses all unchanged to within a percent -- an effect that is
-/// reproducible across workloads but that no mechanism here explains, and
-/// that is not monotonic in the resulting `Substitution` size. Picking the
-/// fastest number would be fitting to an unexplained artefact; the figure
-/// above comes from the data.
 pub const BOUND_VARS_DEFAULT_SIZE: usize = 4;
 
 /// Application builder and configuration types.
@@ -231,6 +216,7 @@ pub use parser::ParserError;
 
 use std::fmt;
 
+/// Everything that can go wrong loading a program or running a query.
 #[derive(Debug)]
 pub enum Error {
     IO(std::io::Error),
