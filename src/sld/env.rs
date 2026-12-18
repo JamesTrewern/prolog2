@@ -21,7 +21,7 @@ use crate::{
 /// How a goal is resolved: either by unifying with clauses or by calling a
 /// predicate function.
 #[derive(Debug)]
-pub(crate) enum Strategy<'a> {
+pub(super) enum Strategy<'a> {
     /// Resolution via clause unification (standard SLD + meta-interpretive learning).
     Clause {
         choices: Choices<'a>,
@@ -58,11 +58,11 @@ pub(super) struct Env<'a> {
     pub(super) goal: usize,
     /// The variables this env's successful try bound.
     pub(super) bound_vars: BoundVars,
-    pub(super) children: usize,
-    pub(super) depth: usize,
-    pub(crate) got_choices: bool,
-    pub(super) heap_point: HeapPoint,
-    pub(super) strategy: Strategy<'a>,
+    children: usize,
+    depth: usize,
+    pub(super) got_choices: bool,
+    heap_point: HeapPoint,
+    strategy: Strategy<'a>,
 }
 
 impl<'a> Env<'a> {

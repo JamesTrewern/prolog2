@@ -30,11 +30,11 @@ pub(crate) type PackedMetaSub = [usize];
 /// A learned clause: a meta clause and the bindings of its meta variables.
 /// Resolved through [`MetaSubTrait::template`], never built onto the heap.
 #[derive(Debug, Clone)]
-pub struct MetaSub {
+pub(crate) struct MetaSub {
     /// Index of the meta clause in the program's clause arena.
-    pub clause_idx: usize,
+    pub(crate) clause_idx: usize,
     /// The binding of each meta variable, in arg id order.
-    pub bindings: SmallVec<[VarReg; META_SUB_DEFAULT_SIZE]>,
+    pub(crate) bindings: SmallVec<[VarReg; META_SUB_DEFAULT_SIZE]>,
 }
 
 impl MetaSub {
@@ -42,7 +42,7 @@ impl MetaSub {
     /// registers, after unifying its head against a goal.
     ///
     /// The meta variables are the registers `threshold..arg_count`.
-    pub fn from_arg_regs(
+    pub(crate) fn from_arg_regs(
         arg_regs: &ArgRegs,
         clause_idx: usize,
         threshold: usize,

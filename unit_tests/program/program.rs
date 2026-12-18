@@ -29,10 +29,19 @@ impl PartialEq for PredicateRef<'_> {
     }
 }
 
+/// The entries in address order, for the tests to index and count.
+impl std::ops::Deref for Program {
+    type Target = Vec<super::PredicateEntry>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.predicates
+    }
+}
+
 /// What only the tests need of a table.
 impl Program {
     /// Remove a predicate and its clauses.
-    pub fn remove_predicate(&mut self, symbol_arity: SymbolArity) {
+    pub(crate) fn remove_predicate(&mut self, symbol_arity: SymbolArity) {
         let Ok(predicate_idx) = self.find_predicate(symbol_arity) else {
             return;
         };

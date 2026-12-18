@@ -2,7 +2,7 @@ use crate::utils::BitFlag;
 
 /// Observers only the tests need of a clause.
 impl super::Clause {
-    pub fn meta_var(&self, arg_id: usize) -> Result<bool, &'static str> {
+    pub(crate) fn meta_var(&self, arg_id: usize) -> Result<bool, &'static str> {
         if let Some(meta_data) = &self.meta_data {
             Ok(arg_id >= meta_data.meta_var_threshold)
         } else {
@@ -10,7 +10,7 @@ impl super::Clause {
         }
     }
 
-    pub fn constrained_var(&self, arg_id: usize) -> bool {
+    pub(crate) fn constrained_var(&self, arg_id: usize) -> bool {
         if let Some(meta_data) = &self.meta_data {
             arg_id
                 .checked_sub(meta_data.meta_var_threshold)
@@ -22,7 +22,7 @@ impl super::Clause {
 
     /// See [`MetaData::constrained_meta_vars`]. `None` if this is not a
     /// meta clause.
-    pub fn constrained_meta_vars(&self) -> Option<super::BitFlag64> {
+    pub(crate) fn constrained_meta_vars(&self) -> Option<super::BitFlag64> {
         self.meta_data
             .as_ref()
             .map(|meta_data| meta_data.constrained_meta_vars)

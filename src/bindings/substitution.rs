@@ -26,7 +26,7 @@ pub type BoundVars = SmallVec<[usize; BOUND_VARS_DEFAULT_SIZE]>;
 /// Tracks argument register bindings and direct heap-to-heap bindings
 /// produced during unification.
 #[derive(Debug, PartialEq)]
-pub struct Substitution {
+pub(crate) struct Substitution {
     pub(crate) arg_regs: ArgRegs,
     /// The variables this unification bound, to be undone on backtracking.
     pub(crate) bound_vars: BoundVars,
@@ -58,7 +58,7 @@ impl Default for Substitution {
 }
 
 impl Substitution {
-    pub fn new(arg_count: usize) -> Self {
+    pub(crate) fn new(arg_count: usize) -> Self {
         Self {
             arg_regs: ArgRegs::new_from_arg_count(arg_count),
             bound_vars: SmallVec::new(),
@@ -66,15 +66,15 @@ impl Substitution {
         }
     }
 
-    pub fn arg(&self, arg_id: usize) -> Option<VarBind> {
+    pub(crate) fn arg(&self, arg_id: usize) -> Option<VarBind> {
         self.arg_regs[arg_id].binding()
     }
 
-    pub fn set_arg(&mut self, arg_id: usize, binding: VarBind) {
+    pub(crate) fn set_arg(&mut self, arg_id: usize, binding: VarBind) {
         self.arg_regs[arg_id] = binding.into();
     }
 
-    pub fn push_bound_var(&mut self, var_id: usize, needs_rebuild: bool, binding: VarBind) {
+    pub(crate) fn push_bound_var(&mut self, var_id: usize, needs_rebuild: bool, binding: VarBind) {
         self.bound_vars.push(var_id);
         self.needs_rebuild.push(needs_rebuild);
         self.update_arg_regs(var_id, binding);
@@ -82,7 +82,7 @@ impl Substitution {
 
     /// When binding a var in heap, check if any args are bound to var
     /// and update arg binding if they are
-    pub fn update_arg_regs(&mut self, var_id: usize, binding: VarBind) {
+    fn update_arg_regs(&mut self, var_id: usize, binding: VarBind) {
         let find: VarReg = VarId(var_id).into();
         let replace: VarReg = binding.into();
         self.arg_regs.find_replace(find, replace);

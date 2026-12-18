@@ -19,4 +19,4 @@ pub(crate) use print::{INVENTED_PREFIX, UNNAMED_VAR_PREFIX};
 pub use walk::{TermWalk, Walk};
 
 // Internal: the paired walks belong to unification.
-pub(crate) use walk::{DualWalk, SubWalk};
+pub(crate) use walk::{DualWalk, SubWalk, WalkSteps};

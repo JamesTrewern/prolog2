@@ -15,7 +15,7 @@ use smallvec::SmallVec;
 /// `Arg` cells are bound in the returned substitution, which has
 /// `arg_count` registers. On failure every binding made is undone and
 /// `None` is returned.
-pub fn unify(
+pub(crate) fn unify(
     heap: &mut QueryHeap,
     addr1: usize,
     addr2: usize,

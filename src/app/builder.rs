@@ -40,15 +40,13 @@ use crate::{
 ///     .load_file("facts.pl".as_ref()).unwrap();
 /// ```
 ///
-/// Alternatively, load the full configuration from a JSON config file with
-/// [`App::from_config_json`].
+/// Alternatively, build from a [`Config`] with [`App::from_config`], or
+/// from a JSON config file with [`App::from_config_json`].
 ///
 /// # Running queries
 ///
 /// - [`App::run`] is the high-level entry point used by the binary; it starts
 ///   an interactive REPL or runs configured examples depending on state.
-/// - [`App::start_query`] runs a single query string and prints solutions
-///   interactively to stdout.
 /// - [`App::query_session`] returns a [`QuerySession`](super::QuerySession) for programmatic
 ///   iteration over solutions without any I/O side-effects.
 pub struct App {
@@ -56,10 +54,10 @@ pub struct App {
     pub(crate) prog_heap: ProgramHeap,
     pub(crate) symbols: SymbolDB,
     pub(crate) resolution: ResolutionConfig,
-    pub(crate) auto: bool,
-    pub(crate) examples: Option<Examples>,
-    pub(crate) parallel: Option<ParallelConfig>,
-    pub(crate) namespaces: Namespaces,
+    pub(super) auto: bool,
+    pub(super) examples: Option<Examples>,
+    pub(super) parallel: Option<ParallelConfig>,
+    namespaces: Namespaces,
 }
 
 impl Default for App {
@@ -252,9 +250,37 @@ impl App {
     /// the JSON is malformed, or [`Error::Parser`] if any of the loaded `.pl`
     /// files contain a syntax error.
     pub fn from_config_json(path: impl AsRef<str>) -> Result<Self> {
-        let path = path.as_ref();
-        let config: Config = serde_json::from_str(&fs::read_to_string(path)?)?;
+        let config: Config = serde_json::from_str(&fs::read_to_string(path.as_ref())?)?;
+        Self::from_config(config)
+    }
 
+    /// Builds an engine from a [`Config`]: the standard predicate modules,
+    /// then the config's files, body predicates, examples and settings.
+    ///
+    /// ```
+    /// use prolog2::{App, Config, ResolutionConfig};
+    ///
+    /// # fn main() -> prolog2::Result<()> {
+    /// let app = App::from_config(Config {
+    ///     resolution: ResolutionConfig::default(),
+    ///     body_predicates: vec![],
+    ///     files: vec![],
+    ///     namespaces: Default::default(),
+    ///     examples: None,
+    ///     auto: true,
+    ///     parallel: None,
+    ///     approx_tolerance_pct: 10,
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::IO`] if a file cannot be read, [`Error::Parser`] if
+    /// one has a syntax error, or [`Error::BodyPred`] if a body predicate
+    /// is not in the program.
+    pub fn from_config(config: Config) -> Result<Self> {
         set_approx_tolerance(config.approx_tolerance_pct);
 
         let mut app = App {

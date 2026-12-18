@@ -75,7 +75,7 @@ impl PredDef {
     /// Body positions are rewritten from `Var` to the address they
     /// dereference to. The merge loop resets its variables after each
     /// worker result, so a stored `Var` would later read back unbound.
-    pub(super) fn make_const(&mut self, heap: &mut impl Heap, symbols: &SymbolDB) {
+    fn make_const(&mut self, heap: &mut impl Heap, symbols: &SymbolDB) {
         // Heads first, across every clause. A mutually recursive group is
         // collected into a single definition, so one clause's body predicate
         // may be the head of a *later* clause in this same definition; coining
@@ -501,7 +501,7 @@ where
 /// Implemented by the owned [`PredDef`] a worker sends and by the
 /// [`PredDefRef`] view of one stored in a [`PredDefTable`], so the two are
 /// compared without converting either.
-pub(super) trait PredDefLike {
+trait PredDefLike {
     type Sub: MetaSubTrait + ?Sized;
 
     fn clause_count(&self) -> usize;
@@ -645,7 +645,7 @@ impl PredDefLike for PredDef {
 }
 
 /// A definition stored in a [`PredDefTable`], read in place.
-pub(super) type PredDefRef<'a> = MetaSubGroup<'a>;
+type PredDefRef<'a> = MetaSubGroup<'a>;
 
 impl PredDefLike for PredDefRef<'_> {
     type Sub = PackedMetaSub;
@@ -666,7 +666,7 @@ impl PredDefLike for PredDefRef<'_> {
 const OWN: usize = usize::MAX;
 
 /// `(clause_idx, position keys)` per clause, in `meta_subs` order.
-pub(super) type KeyProfile = SmallVec<[(usize, SmallVec<[usize; 4]>); PRED_DEF_DEFAULT_SIZE]>;
+type KeyProfile = SmallVec<[(usize, SmallVec<[usize; 4]>); PRED_DEF_DEFAULT_SIZE]>;
 
 /// Combine a [`KeyProfile`] into a bucket key, with the addresses in `flips`
 /// reclassified as [`OWN`].
@@ -681,7 +681,7 @@ pub(super) type KeyProfile = SmallVec<[(usize, SmallVec<[usize; 4]>); PRED_DEF_D
 /// A clause and its reordering by a symmetry of its meta clause are one
 /// clause, so each clause is keyed by the least of its reorderings. That too
 /// is decided after the flips.
-pub(super) fn key_from_profile(profile: &KeyProfile, flips: &[usize], program: &Program) -> u64 {
+fn key_from_profile(profile: &KeyProfile, flips: &[usize], program: &Program) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
 
     let mut clauses: KeyProfile = profile

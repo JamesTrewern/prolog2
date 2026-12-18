@@ -14,13 +14,13 @@ use crate::program::Program;
 /// own locks.
 #[derive(Clone, Copy)]
 pub struct AppState<'a> {
-    pub program: &'a Program,
+    pub(crate) program: &'a Program,
     pub symbols: &'a SymbolDB,
     pub resolution_config: ResolutionConfig,
 }
 
 impl<'a> AppState<'a> {
-    pub fn new(
+    pub(crate) fn new(
         program: &'a Program,
         symbols: &'a SymbolDB,
         resolution_config: ResolutionConfig,

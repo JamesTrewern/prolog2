@@ -47,7 +47,7 @@ impl App {
     /// # Errors
     ///
     /// Returns [`Error::Parser`] if `query` contains a syntax error.
-    pub fn start_query(&self, query: impl AsRef<str>) -> Result<()> {
+    fn start_query(&self, query: impl AsRef<str>) -> Result<()> {
         let mut session = self.query_session(query)?;
         loop {
             if let Some(solution) = session.next() {
@@ -71,7 +71,7 @@ impl App {
 
     /// Opens a [`QuerySession`] for a Prolog query string.
     ///
-    /// Unlike [`App::start_query`], this method performs no I/O. Solutions are
+    /// This method performs no I/O. Solutions are
     /// retrieved by calling [`Iterator::next`] on it (or by iterating,
     /// since [`QuerySession`] implements [`Iterator`]).
     ///
@@ -139,9 +139,9 @@ impl App {
     ///
     /// Behaviour depends on the engine state:
     ///
-    /// - **No examples set** — starts the interactive REPL ([`App::main_loop`]).
-    /// - **Examples set, no parallel settings** — runs
-    ///   [`App::start_query`] on the examples and exits.
+    /// - **No examples set** — starts the interactive REPL.
+    /// - **Examples set, no parallel settings** — runs the examples as one
+    ///   query, printing each solution, and exits.
     /// - **Examples set, parallel settings present** — runs
     ///   [`App::run_parallel`] and prints the hypotheses learned.
     pub fn run(mut self) -> ExitCode {
@@ -198,7 +198,7 @@ impl App {
     /// Input history is persisted to `~/.prolog2_history` across sessions.
     /// Arrow keys provide cursor movement (left/right) and history navigation
     /// (up/down). Press Ctrl+C or Ctrl+D to exit.
-    pub fn main_loop(&self) -> ExitCode {
+    fn main_loop(&self) -> ExitCode {
         let mut rl = rustyline::DefaultEditor::new().expect("Failed to initialise line editor");
 
         let history_path = home::home_dir().map(|p| p.join(".prolog2_history"));

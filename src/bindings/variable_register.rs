@@ -22,7 +22,7 @@ pub enum VarBind {
 /// holds one per variable and `ArgRegs` one per `Arg` id.
 #[repr(transparent)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub struct VarReg(pub usize);
+pub struct VarReg(pub(crate) usize);
 
 impl Default for VarReg {
     fn default() -> Self {

@@ -244,7 +244,7 @@ fn accumulate_cells(
     sub: &Substitution,
 ) -> Vec<(usize, Cell)> {
     let mut cells = Vec::new();
-    while let Some(cell) = walk.next_cell_with_addr_arg_deref(heap, sub) {
+    while let Some(cell) = super::next_cell_with_addr_arg_deref(walk, heap, sub) {
         cells.push(cell);
         if cells.len() > 15 {
             for cell in cells {

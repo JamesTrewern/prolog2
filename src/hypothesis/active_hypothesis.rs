@@ -26,10 +26,10 @@ use smallvec::SmallVec;
 /// the bindings of that clause's meta variables -- and never built.
 #[derive(Clone, Default)]
 pub struct ActiveHypothesis {
-    pub meta_subs: SmallVec<[MetaSub; HYPOTHESIS_DEFAULT_SIZE]>,
+    pub(crate) meta_subs: SmallVec<[MetaSub; HYPOTHESIS_DEFAULT_SIZE]>,
     /// Parallel to `meta_subs`: which of each one's bindings may not take
     /// the same value, a bit per binding.
-    pub constraints: SmallVec<[BitFlag64; HYPOTHESIS_DEFAULT_SIZE]>,
+    constraints: SmallVec<[BitFlag64; HYPOTHESIS_DEFAULT_SIZE]>,
     /// Var ids that are the head predicate of a hypothesis clause: the
     /// invented predicates.
     invented_preds: SmallVec<[usize; HYPOTHESIS_DEFAULT_SIZE - 1]>,
@@ -51,7 +51,7 @@ impl ActiveHypothesis {
     ///
     /// Returns `false` if it already names one; the caller then has nothing
     /// to undo.
-    pub fn add_invented_pred(&mut self, heap: &impl Heap, var_id: usize) -> bool {
+    pub(crate) fn add_invented_pred(&mut self, heap: &impl Heap, var_id: usize) -> bool {
         if self.is_invented_pred(heap, var_id) {
             return false;
         }
@@ -60,7 +60,7 @@ impl ActiveHypothesis {
     }
 
     /// Undo a previous [`Self::add_invented_pred`].
-    pub fn remove_invented_pred(&mut self, var_id: usize) {
+    fn remove_invented_pred(&mut self, var_id: usize) {
         debug_assert_eq!(
             self.invented_preds.last(),
             Some(&var_id),
@@ -81,43 +81,34 @@ impl ActiveHypothesis {
 
     /// Add a clause, with the flags of its bindings that may not take the
     /// same value.
-    pub fn push_clause(&mut self, meta_sub: MetaSub, constrained: BitFlag64) {
+    pub(crate) fn push_clause(&mut self, meta_sub: MetaSub, constrained: BitFlag64) {
         self.constraints.push(constrained);
         self.meta_subs.push(meta_sub);
     }
 
     /// Whether the constrained bindings of every clause still hold
     /// different values.
-    pub fn constraints_hold(&self, heap: &QueryHeap) -> bool {
+    fn constraints_hold(&self, heap: &QueryHeap) -> bool {
         self.meta_subs
             .iter()
             .zip(&self.constraints)
             .all(|(meta_sub, &constrained)| constraints_hold(heap, &meta_sub.bindings, constrained))
     }
 
-    pub fn pop_clause(&mut self) {
+    fn pop_clause(&mut self) {
         self.constraints.pop();
         self.meta_subs.pop();
     }
 
-    /// The clauses as text, one per line. Each is built onto `heap` to be
+    /// The clauses as text, one string each. Each is built onto `heap` to be
     /// printed, and the heap is then put back as it was.
-    pub fn to_string(&self, heap: &mut impl Heap, program: &Program, symbols: &SymbolDB) -> String {
-        Hypothesis::to_string(self, heap, program, symbols)
-    }
-
-    /// As [`Self::to_string`], one string per clause.
-    pub fn clause_strings(
+    pub(crate) fn clause_strings(
         &self,
         heap: &mut impl Heap,
         program: &Program,
         symbols: &SymbolDB,
     ) -> Vec<String> {
         Hypothesis::clause_strings(self, heap, program, symbols)
-    }
-
-    pub fn invented_pred_count(&self) -> usize {
-        self.invented_preds.len()
     }
 }
 

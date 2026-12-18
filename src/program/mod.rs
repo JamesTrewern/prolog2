@@ -11,11 +11,11 @@ mod clause;
 mod database;
 
 // Public: named by every predicate function's signature.
-pub use database::Program;
+pub(crate) use database::Program;
 
 // Internal: the shape of a clause, and the pieces that build and compare one.
 #[cfg(test)]
 pub(crate) use clause::MetaBox;
 pub(crate) use clause::{BitFlag64, Clause, MetaData, MAX_ARG_COUNT};
-pub use database::PredicateRef;
+pub(crate) use database::PredicateRef;
 pub(crate) use database::SymbolArity;

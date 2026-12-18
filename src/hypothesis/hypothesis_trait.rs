@@ -48,7 +48,7 @@ pub(crate) type ClauseH = Vec<Clause>;
 ///
 /// Declared `pub` so it can bound the public `Proof`, but not exported: it
 /// cannot be named or implemented outside the crate.
-pub trait Hypothesis {
+pub(crate) trait Hypothesis {
     /// Whether a proof over this may add clauses to it. The methods below
     /// the line are only called when it may.
     const LEARNS: bool = false;

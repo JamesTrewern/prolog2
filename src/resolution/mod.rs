@@ -12,7 +12,7 @@ mod unification;
 
 // Public: what a predicate function needs to unify two terms itself, as
 // `defaults` does.
-pub use unification::unify;
+pub(crate) use unification::unify;
 
 // Internal: the step, and term building for printing hypotheses.
 pub(crate) use build::build;

@@ -8,7 +8,7 @@
 //! [`Program::variable_clauses`] for a goal whose predicate is a variable. A
 //! `MetaSub` names its meta clause by arena index ([`Program::clause_at`]).
 
-use std::ops::{Deref, Range};
+use std::ops::Range;
 
 use crate::predicate_modules::PredicateFunction;
 
@@ -24,7 +24,7 @@ pub(crate) type SymbolArity = (usize, usize);
 /// every clause of the program lives in. Callers outside the table get
 /// [`PredicateRef`], which carries the resolved slice.
 #[derive(Debug, Clone)]
-pub(crate) enum Predicate {
+enum Predicate {
     /// A Rust predicate function.
     Function(PredicateFunction),
     /// Where this predicate's clauses sit in the arena. Never empty.
@@ -37,7 +37,7 @@ pub(crate) enum Predicate {
 /// table. This is the resolved form, so a caller reads
 /// `PredicateRef::Clauses(clauses)` and gets a slice it can iterate.
 #[derive(Debug, Clone, Copy)]
-pub enum PredicateRef<'a> {
+pub(crate) enum PredicateRef<'a> {
     /// A Rust predicate function.
     Function(PredicateFunction),
     /// This predicate's clauses, in source order.
@@ -47,7 +47,7 @@ pub enum PredicateRef<'a> {
 /// Internal entry in the predicate table.
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
-pub struct PredicateEntry {
+pub(crate) struct PredicateEntry {
     symbol_arity: SymbolArity,
     predicate: Predicate,
 }
@@ -84,7 +84,7 @@ struct ArityBlock {
 /// inside the body run at the front of its arity block.
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
-pub struct Program {
+pub(crate) struct Program {
     predicates: Vec<PredicateEntry>,
     /// Every clause in the program, laid out as described on `ArityBlock`.
     clauses: Vec<Clause>,
@@ -99,7 +99,7 @@ impl Default for Program {
 }
 
 impl Program {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Program {
             predicates: vec![],
             clauses: vec![],
@@ -188,7 +188,7 @@ impl Program {
 
     /// The clause range of a predicate, if it has clauses.
     fn clause_range(&self, symbol_arity: SymbolArity) -> Option<Range<usize>> {
-        match &self[self.find_predicate(symbol_arity).ok()?].predicate {
+        match &self.predicates[self.find_predicate(symbol_arity).ok()?].predicate {
             Predicate::Clauses(range) => Some(range.clone()),
             Predicate::Function(_) => None,
         }
@@ -197,7 +197,7 @@ impl Program {
     // ── insertion ───────────────────────────────────────────────────────
 
     //Inserts a new predicate function to the table
-    pub fn insert_predicate_function(
+    pub(crate) fn insert_predicate_function(
         &mut self,
         symbol_arity: SymbolArity,
         predicate_fn: PredicateFunction,
@@ -222,13 +222,13 @@ impl Program {
     /// The clause goes at the end of the predicate's run, so clauses keep the
     /// order they were loaded in. A new predicate's run opens at the end of
     /// its arity block, outside the body run; see [`Self::set_body`].
-    pub fn add_clause_to_predicate(
+    pub(crate) fn add_clause_to_predicate(
         &mut self,
         clause: Clause,
         symbol_arity: SymbolArity,
     ) -> Result<(), &'static str> {
         let at = match self.find_predicate(symbol_arity) {
-            Ok(idx) => match &self[idx].predicate {
+            Ok(idx) => match &self.predicates[idx].predicate {
                 Predicate::Function(_) => return Err("Cannot add clause to function predicate"),
                 Predicate::Clauses(range) => range.end,
             },
@@ -256,7 +256,7 @@ impl Program {
 
     /// Where `clause` sits in the clause arena, or `None` if it is not one
     /// of this table's clauses. Good until the table is next changed.
-    pub fn index_of(&self, clause: &Clause) -> Option<usize> {
+    pub(crate) fn index_of(&self, clause: &Clause) -> Option<usize> {
         let offset =
             (clause as *const Clause as usize).checked_sub(self.clauses.as_ptr() as usize)?;
         let size = std::mem::size_of::<Clause>();
@@ -264,14 +264,14 @@ impl Program {
     }
 
     /// The clause at an arena position from [`Self::index_of`].
-    pub fn clause_at(&self, idx: usize) -> Option<&Clause> {
+    pub(crate) fn clause_at(&self, idx: usize) -> Option<&Clause> {
         self.clauses.get(idx)
     }
 
     //Get predicate by SymbolArity key
-    pub fn predicate(&self, symbol_arity: SymbolArity) -> Option<PredicateRef<'_>> {
+    pub(crate) fn predicate(&self, symbol_arity: SymbolArity) -> Option<PredicateRef<'_>> {
         Some(
-            match &self[self.find_predicate(symbol_arity).ok()?].predicate {
+            match &self.predicates[self.find_predicate(symbol_arity).ok()?].predicate {
                 Predicate::Function(f) => PredicateRef::Function(*f),
                 Predicate::Clauses(range) => PredicateRef::Clauses(&self.clauses[range.clone()]),
             },
@@ -279,14 +279,14 @@ impl Program {
     }
 
     /// The clauses of a predicate, or `None` if it is unknown or a function.
-    pub fn predicate_clauses(&self, symbol_arity: SymbolArity) -> Option<&[Clause]> {
+    pub(crate) fn predicate_clauses(&self, symbol_arity: SymbolArity) -> Option<&[Clause]> {
         let range = self.clause_range(symbol_arity)?;
         Some(&self.clauses[range])
     }
 
     /// The meta clauses for `arity` -- those stored under the variable
     /// predicate symbol `0`.
-    pub fn variable_clauses(&self, arity: usize) -> Option<&[Clause]> {
+    pub(crate) fn variable_clauses(&self, arity: usize) -> Option<&[Clause]> {
         self.predicate_clauses((0, arity))
     }
 
@@ -294,7 +294,7 @@ impl Program {
     ///
     /// They are packed at the front of the arity's block; see `ArityBlock`.
     /// Empty when no body predicate has this arity.
-    pub fn body_clauses(&self, arity: usize) -> &[Clause] {
+    pub(crate) fn body_clauses(&self, arity: usize) -> &[Clause] {
         match self.find_block(arity) {
             Ok(i) => {
                 let block = &self.blocks[i];
@@ -315,11 +315,15 @@ impl Program {
     /// # Errors
     ///
     /// If the predicate has no clauses, or is a predicate function.
-    pub fn set_body(&mut self, symbol_arity: SymbolArity, value: bool) -> Result<(), &'static str> {
+    pub(crate) fn set_body(
+        &mut self,
+        symbol_arity: SymbolArity,
+        value: bool,
+    ) -> Result<(), &'static str> {
         let Ok(idx) = self.find_predicate(symbol_arity) else {
             return Err("No such predicate to set as body");
         };
-        let range = match &self[idx].predicate {
+        let range = match &self.predicates[idx].predicate {
             Predicate::Function(_) => return Err("Can't set predicate function to body"),
             Predicate::Clauses(range) => range.clone(),
         };
@@ -363,16 +367,6 @@ impl Program {
             self.blocks[block_idx].body_end -= len;
         }
         Ok(())
-    }
-}
-
-/// Read-only access to the entries: `len`, `iter` and indexing. Entries
-/// are added only through the methods that keep the arena ranges right.
-impl Deref for Program {
-    type Target = Vec<PredicateEntry>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.predicates
     }
 }
 

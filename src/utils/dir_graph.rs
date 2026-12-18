@@ -14,7 +14,7 @@ pub(crate) struct DirGraph<T> {
 }
 
 /// A set of nodes, or one for each of several groups of them.
-pub(crate) type Nodes<T> = SmallVec<[<T as BitTable>::Line; 16]>;
+type Nodes<T> = SmallVec<[<T as BitTable>::Line; 16]>;
 
 impl<T: BitTable> DirGraph<T> {
     /// A graph of `size` nodes and no edges.

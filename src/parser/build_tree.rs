@@ -49,7 +49,7 @@ impl TokenStream {
         }
     }
 
-    pub(super) fn next(&mut self) -> Option<&str> {
+    fn next(&mut self) -> Option<&str> {
         loop {
             if self.idx == self.tokens.len() {
                 return None;
@@ -67,7 +67,7 @@ impl TokenStream {
         }
     }
 
-    pub(super) fn peek(&self) -> Option<&str> {
+    fn peek(&self) -> Option<&str> {
         let mut idx = self.idx;
         loop {
             if idx == self.tokens.len() {
@@ -153,7 +153,7 @@ impl TokenStream {
         }
     }
 
-    pub(super) fn parse_term(&mut self) -> Result<Term, ParserError> {
+    fn parse_term(&mut self) -> Result<Term, ParserError> {
         match self.peek().ok_or(ParserError::UnexpectedEof)? {
             "{" => {
                 self.next();
@@ -231,7 +231,7 @@ impl TokenStream {
         }
     }
 
-    pub(super) fn parse_expression(&mut self) -> Result<Term, ParserError> {
+    fn parse_expression(&mut self) -> Result<Term, ParserError> {
         let mut op_stack = Vec::<String>::new();
         let mut term_stack = Vec::<Term>::new();
         loop {

@@ -2,6 +2,13 @@ use super::*;
 use crate::bindings::{VarBind::VarId, VarReg};
 use crate::heap::QueryHeap;
 
+/// What only the tests need of a hypothesis.
+impl ActiveHypothesis {
+    fn invented_pred_count(&self) -> usize {
+        self.invented_preds.len()
+    }
+}
+
 #[test]
 fn invented_predicates_are_compared_through_aliases() {
     // Unifying two predicate variables aliases one to the other, so

@@ -193,6 +193,7 @@ mod learning_switch_tests {
 /// clause it instantiates, not from the clause that was built for it.
 mod hypothesis_resolution_tests {
     use super::super::Proof;
+    use crate::hypothesis::Hypothesis;
     use crate::{
         app::App,
         heap::QueryHeap,
@@ -343,6 +344,7 @@ mod hypothesis_resolution_tests {
 /// A proof that leaves a meta constant unbound is not a solution.
 mod unbound_meta_constant_tests {
     use super::super::Proof;
+    use crate::hypothesis::Hypothesis;
     use crate::{app::App, heap::QueryHeap, test_helpers::parse_clause};
 
     /// `eq(Z,A)` holds with `Z` and `A` left as one unbound variable.

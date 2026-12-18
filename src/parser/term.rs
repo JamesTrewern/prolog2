@@ -81,7 +81,7 @@ impl Term {
         addr
     }
 
-    pub(super) fn encode_rec(
+    fn encode_rec(
         self,
         heap: &mut impl Heap,
         var_values: &mut HashMap<String, usize>,

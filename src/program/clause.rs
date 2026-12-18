@@ -40,24 +40,24 @@ fn flags(vars: Vec<usize>) -> BitFlag64 {
 /// What a meta clause records about its variables: which are meta
 /// variables, which are constrained, and which stand for predicates.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
-pub struct MetaData {
+pub(crate) struct MetaData {
     /// The lowest arg id that is a meta variable; the meta variables are
     /// `meta_var_threshold..arg_count`. Equal to `arg_count` when none is.
-    pub meta_var_threshold: usize,
+    pub(crate) meta_var_threshold: usize,
     /// Which meta variables may not take the same value. Bit `i` is meta
     /// variable `meta_var_threshold + i`.
-    pub constrained_meta_vars: BitFlag64,
+    pub(crate) constrained_meta_vars: BitFlag64,
     /// Arg ids of the meta variables in a predicate position: the functor of
     /// a literal. Set by [`Clause::with_pred_vars`].
-    pub pred_vars: BitFlag64,
+    pub(crate) pred_vars: BitFlag64,
     /// Whether the head's functor is one of them.
-    pub head_pred: bool,
+    head_pred: bool,
 }
 
 /// A meta clause's [`MetaData`] and its symmetries, in one allocation behind
 /// a one word pointer.
 #[derive(Debug, Clone, Eq, PartialEq)]
-pub struct MetaBox(ThinBox<MetaData, u8>);
+pub(crate) struct MetaBox(ThinBox<MetaData, u8>);
 
 impl MetaBox {
     fn new(meta_data: MetaData, symmetries: Vec<u8>) -> Self {
@@ -88,14 +88,14 @@ impl DerefMut for MetaBox {
 /// A compiled clause: a list of literal heap addresses with metadata
 /// about which variables are second-order (meta) and which are constrained.
 #[derive(Debug, Clone, Eq, PartialEq)]
-pub struct Clause {
-    pub literals: SmallVec<[usize; LITERALS_DEFAULT_SIZE]>,
-    pub arg_count: usize,
-    pub meta_data: Option<MetaBox>,
+pub(crate) struct Clause {
+    literals: SmallVec<[usize; LITERALS_DEFAULT_SIZE]>,
+    pub(crate) arg_count: usize,
+    pub(crate) meta_data: Option<MetaBox>,
 }
 
 impl Clause {
-    pub fn new(
+    pub(crate) fn new(
         literals: Vec<usize>,
         meta_constrained_vars: Option<(Vec<usize>, Vec<usize>)>,
         arg_count: usize,
@@ -141,7 +141,7 @@ impl Clause {
     /// Record the clause's symmetries: the reorderings of its body that give
     /// the same clause, each a permutation of the meta variable slots. A
     /// no-op for a clause that is not meta.
-    pub fn with_symmetries(mut self, symmetries: &[Vec<u8>]) -> Self {
+    pub(crate) fn with_symmetries(mut self, symmetries: &[Vec<u8>]) -> Self {
         if let Some(meta_data) = self.meta_data.take() {
             let slots = self.arg_count - meta_data.meta_var_threshold;
             debug_assert!(symmetries.iter().all(|symmetry| symmetry.len() == slots));
@@ -153,7 +153,7 @@ impl Clause {
     /// The reorderings of the body that give the same clause, the identity
     /// left out. For a permutation `p`, a `MetaSub` with `bindings` and one
     /// with `permuted[i] = bindings[p[i]]` build the same clause.
-    pub fn symmetries(&self) -> impl Iterator<Item = &[u8]> {
+    pub(crate) fn symmetries(&self) -> impl Iterator<Item = &[u8]> {
         let (symmetries, slots) = match &self.meta_data {
             Some(meta_data) => (
                 meta_data.symmetries(),
@@ -166,7 +166,7 @@ impl Clause {
 
     /// Record which meta variables are literal functors, read from the
     /// encoded literals on `heap`. A no-op for a clause that is not meta.
-    pub fn with_pred_vars(mut self, heap: &impl Heap) -> Self {
+    pub(crate) fn with_pred_vars(mut self, heap: &impl Heap) -> Self {
         let Some(meta_data) = &mut self.meta_data else {
             return self;
         };
@@ -197,14 +197,14 @@ impl Clause {
     /// Index into a `MetaSub`'s `bindings` of the predicate this clause defines,
     /// or `None` if its head functor is a constant. Always 0 when there is
     /// one: the head functor is the lowest meta variable.
-    pub fn head_pred_sub_idx(&self) -> Option<usize> {
+    pub(crate) fn head_pred_sub_idx(&self) -> Option<usize> {
         self.meta_data
             .as_ref()
             .and_then(|meta_data| meta_data.head_pred.then_some(0))
     }
 
     /// Indices into a `MetaSub`'s `bindings` of the predicates this clause calls.
-    pub fn body_pred_sub_indices(&self) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn body_pred_sub_indices(&self) -> impl Iterator<Item = usize> + '_ {
         let (threshold, pred_vars, head_pred) = match &self.meta_data {
             Some(meta_data) => (
                 meta_data.meta_var_threshold,
@@ -219,27 +219,27 @@ impl Clause {
             .skip(usize::from(head_pred))
     }
 
-    pub fn head(&self) -> usize {
+    pub(crate) fn head(&self) -> usize {
         self[0]
     }
 
-    pub fn body(&self) -> &[usize] {
+    pub(crate) fn body(&self) -> &[usize] {
         &self[1..]
     }
 
-    pub fn is_meta(&self) -> bool {
+    pub(crate) fn is_meta(&self) -> bool {
         self.meta_data.is_some()
     }
 
     /// The lowest arg id that is a meta variable, or `None` if this is not a
     /// meta clause. See [`MetaData::meta_var_threshold`].
-    pub fn meta_threshold(&self) -> Option<usize> {
+    pub(crate) fn meta_threshold(&self) -> Option<usize> {
         self.meta_data
             .as_ref()
             .map(|meta_data| meta_data.meta_var_threshold)
     }
 
-    pub fn to_string(&self, heap: &impl Heap, symbols: &SymbolDB) -> String {
+    pub(crate) fn to_string(&self, heap: &impl Heap, symbols: &SymbolDB) -> String {
         if self.len() == 1 {
             return heap.term_string(self.head(), symbols) + ".";
         }

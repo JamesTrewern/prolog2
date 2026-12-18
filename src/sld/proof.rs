@@ -24,15 +24,15 @@ use crate::{
 /// borrowed `&ActiveHypothesis` is only tested, as `not/1` does. Those are
 /// the two forms a predicate function can pass; the trait bounding `H` is
 /// internal.
-pub struct Proof<'a, H: Hypothesis = ActiveHypothesis> {
+pub(crate) struct Proof<'a, H: Hypothesis = ActiveHypothesis> {
     stack: Vec<Env<'a>>,
     pointer: usize,
-    pub hypothesis: H,
+    pub(crate) hypothesis: H,
 }
 
 impl<'a> Proof<'a> {
     /// A learning proof starting from an empty hypothesis.
-    pub fn new(heap: &QueryHeap, goals: &[usize]) -> Self {
+    pub(crate) fn new(heap: &QueryHeap, goals: &[usize]) -> Self {
         Self::with_hypothesis(heap, goals, ActiveHypothesis::default())
     }
 }
@@ -41,7 +41,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
     /// A proof over `hypothesis`. Passing an [`ActiveHypothesis`] by value
     /// lets the proof extend it; `&ActiveHypothesis` is tested without
     /// learning, as is the crate's own `&PackedH` (packed `MetaSub`s).
-    pub fn with_hypothesis(heap: &QueryHeap, goals: &[usize], hypothesis: H) -> Self {
+    pub(crate) fn with_hypothesis(heap: &QueryHeap, goals: &[usize], hypothesis: H) -> Self {
         let stack = goals
             .iter()
             .map(|goal| Env::new(*goal, 0, heap.heap_point()))
@@ -55,7 +55,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
 
     /// `state.program` is borrowed for the proof's whole life: each goal's
     /// `Choices` on the goal stack point into its clause arena.
-    pub fn prove(&mut self, heap: &mut QueryHeap, state: AppState<'a>) -> bool {
+    pub(crate) fn prove(&mut self, heap: &mut QueryHeap, state: AppState<'a>) -> bool {
         let AppState {
             program,
             symbols,
@@ -154,7 +154,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
     /// (including forward bindings to low parent vars) in place. The caller
     /// must call this and then truncate the heap back to its pre-call length
     /// so the inner proof leaves no trace on the parent heap.
-    pub fn undo_all(&mut self, heap: &mut QueryHeap) {
+    pub(crate) fn undo_all(&mut self, heap: &mut QueryHeap) {
         for env in self.stack.iter_mut() {
             heap.unbind(&env.bound_vars);
             env.bound_vars.clear();

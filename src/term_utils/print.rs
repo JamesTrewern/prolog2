@@ -54,7 +54,7 @@ impl<H: Heap> TermPrint for H {}
 ///
 /// Used for `Arg` cells in query space, such as those of a learned clause,
 /// which have no parsed name.
-pub(crate) fn arg_name(arg_id: usize) -> String {
+fn arg_name(arg_id: usize) -> String {
     let letter = (b'A' + (arg_id % 26) as u8) as char;
     match arg_id / 26 {
         0 => letter.to_string(),

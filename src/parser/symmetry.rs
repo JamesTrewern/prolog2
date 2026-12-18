@@ -8,7 +8,7 @@
 use super::term::Term::{self, *};
 
 /// A meta rule as parsed: head then body, with its declared meta variables.
-pub(crate) struct Rule<'a> {
+pub(super) struct Rule<'a> {
     pub literals: &'a [Term],
     pub meta_vars: &'a [String],
     pub namespaced: &'a [(String, String)],
@@ -120,7 +120,7 @@ impl<'a> Search<'a> {
 /// A reordering counts when the variables can be renamed one to one, each
 /// onto a variable of the same kind, so that every body literal becomes the
 /// one in its new place. Head variables keep their names.
-pub(crate) fn symmetries(rule: &Rule) -> Vec<Vec<u8>> {
+pub(super) fn symmetries(rule: &Rule) -> Vec<Vec<u8>> {
     let mut search = Search {
         rule,
         renaming: Vec::new(),

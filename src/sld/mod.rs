@@ -8,4 +8,4 @@ mod proof;
 
 // Public: what a predicate function needs to run a nested proof, as
 // `meta_predicates` does.
-pub use proof::Proof;
+pub(crate) use proof::Proof;

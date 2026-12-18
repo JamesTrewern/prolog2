@@ -20,11 +20,12 @@
 //! body predicates for learning
 //! ([`add_body_predicates`](app::App::add_body_predicates)), and settings
 //! ([`resolution`](app::App::resolution), [`parallel`](app::App::parallel)).
-//! The same can be read from a JSON config file with
-//! [`App::from_config_json`](app::App::from_config_json).
+//! The same can be given as a [`Config`] to
+//! [`App::from_config`](app::App::from_config), or read from a JSON config
+//! file with [`App::from_config_json`](app::App::from_config_json).
 //!
 //! [`App::query_session`](app::App::query_session) then proves a query,
-//! returning an iterator over its [`Solution`](app::Solution)s. Each holds
+//! returning an iterator over its [`Solution`]s. Each holds
 //! the variable bindings and any hypothesis learned by that proof.
 //!
 //! ```
@@ -190,11 +191,11 @@ mod parser;
 /// Built-in predicate modules and the predicate module system.
 pub mod predicate_modules;
 /// Program representation: clauses and the predicate table.
-pub mod program;
+mod program;
 /// A single resolution step: choices, unification, and term building.
-pub mod resolution;
+mod resolution;
 /// SLD resolution: proof search with backtracking.
-pub mod sld;
+mod sld;
 /// Utilities over the terms a heap holds: inspecting, copying, comparing,
 /// printing and walking them.
 pub mod term_utils;
@@ -211,7 +212,10 @@ mod utils;
 mod test_helpers;
 
 // Re-export commonly used types at crate root.
-pub use app::{BodyPred, Config, ExampleSource, Examples, ParallelConfig, ResolutionConfig};
+pub use app::{
+    App, BodyPred, Config, ExampleSource, Examples, ParallelConfig, QuerySession, ResolutionConfig,
+    Solution, TryIntoBodyPred,
+};
 pub use parser::ParserError;
 
 use std::fmt;

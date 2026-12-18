@@ -66,42 +66,42 @@ const COVERS_PER_SET: usize = 4;
 /// covers apart.
 #[derive(Debug)]
 pub(super) struct Lone<B> {
-    pub(super) h: u32,
-    pub(super) pos_coverage: B,
-    pub(super) neg_coverage: B,
+    h: u32,
+    pos_coverage: B,
+    neg_coverage: B,
     /// Its literals that no hypothesis not proving the positive has.
-    pub(super) unique: Vec<String>,
+    unique: Vec<String>,
 }
 
 /// A hypothesis proving a noisy positive, and the nearest there is to one
 /// proving the same positives apart from it and no negative.
 #[derive(Debug)]
 pub(super) struct Pair<B> {
-    pub(super) with: u32,
+    with: u32,
     /// The negatives `with` proves.
-    pub(super) neg_coverage: B,
+    neg_coverage: B,
     /// The positives `with` proves besides the noisy one.
-    pub(super) others: B,
-    pub(super) without: u32,
+    others: B,
+    without: u32,
     /// The positives `without` proves: `others` when there is such a
     /// hypothesis, else as near to it as any comes.
-    pub(super) without_coverage: B,
+    without_coverage: B,
     /// The literals both have.
-    pub(super) shared: Vec<String>,
+    shared: Vec<String>,
     /// The literals only `with` has.
-    pub(super) only_with: Vec<String>,
+    only_with: Vec<String>,
     /// The literals only `without` has.
-    pub(super) only_without: Vec<String>,
+    only_without: Vec<String>,
 }
 
 /// A literal and how many hypotheses have it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct LiteralUse {
-    pub(super) literal: String,
+    literal: String,
     /// Hypotheses proving the noisy positive that have it.
-    pub(super) in_covers: u32,
+    in_covers: u32,
     /// Hypotheses proving no negative that have it.
-    pub(super) in_clean: u32,
+    in_clean: u32,
 }
 
 /// The literals that most tell the hypotheses proving a noisy positive
@@ -109,18 +109,18 @@ pub(super) struct LiteralUse {
 /// between the share of one group having them and the share of the other.
 #[derive(Debug)]
 pub(super) struct Boundary {
-    pub(super) n_covers: usize,
-    pub(super) n_clean: usize,
+    n_covers: usize,
+    n_clean: usize,
     /// More usual among the covers, the most lopsided first.
-    pub(super) noisy: Vec<LiteralUse>,
+    noisy: Vec<LiteralUse>,
     /// More usual among the clean hypotheses, the most lopsided first.
-    pub(super) clean: Vec<LiteralUse>,
+    clean: Vec<LiteralUse>,
 }
 
 impl Boundary {
     /// Pick the literals from how many covers and how many clean
     /// hypotheses have each.
-    pub(super) fn rank(
+    fn rank(
         in_covers: &HashMap<String, u32>,
         in_clean: &HashMap<String, u32>,
         n_covers: usize,
@@ -172,14 +172,14 @@ impl Boundary {
 
 /// The example hypotheses for one noisy positive.
 #[derive(Debug)]
-pub(super) struct ExampleHypotheses<B = crate::top_set::coverage::Coverage> {
-    pub(super) lone: Vec<Lone<B>>,
-    pub(super) pairs: Vec<Pair<B>>,
-    pub(super) definitions: Definitions,
-    pub(super) greedy: Greedy<B>,
-    pub(super) boundary: Boundary,
+struct ExampleHypotheses<B = crate::top_set::coverage::Coverage> {
+    lone: Vec<Lone<B>>,
+    pairs: Vec<Pair<B>>,
+    definitions: Definitions,
+    greedy: Greedy<B>,
+    boundary: Boundary,
     /// The other positives every hypothesis proving the noisy one proves.
-    pub(super) always_with: B,
+    always_with: B,
 }
 
 /// An invented predicate's definition and how many hypotheses call it,
@@ -187,40 +187,35 @@ pub(super) struct ExampleHypotheses<B = crate::top_set::coverage::Coverage> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct DefUse {
     /// Index of the definition in the `PredDefTable`.
-    pub(super) def: u32,
+    def: u32,
     /// Hypotheses proving the noisy positive that call it.
-    pub(super) in_covers: u32,
+    in_covers: u32,
     /// Hypotheses proving no negative that call it.
-    pub(super) in_clean: u32,
+    in_clean: u32,
 }
 
 /// The invented predicates that tell the hypotheses proving a noisy
 /// positive from those proving no negative, and those that do not.
 #[derive(Debug)]
-pub(super) struct Definitions {
+struct Definitions {
     /// How many hypotheses prove the noisy positive.
-    pub(super) n_covers: usize,
+    n_covers: usize,
     /// How many hypotheses prove no negative.
-    pub(super) n_clean: usize,
+    n_clean: usize,
     /// Called by covers and by the fewest clean hypotheses; most covers
     /// first among equals.
-    pub(super) noisy: Vec<DefUse>,
+    noisy: Vec<DefUse>,
     /// Called by clean hypotheses and by the fewest covers; most clean
     /// hypotheses first among equals.
-    pub(super) clean: Vec<DefUse>,
+    clean: Vec<DefUse>,
     /// Called by the largest share of both, going by the smaller share.
-    pub(super) common: Vec<DefUse>,
+    common: Vec<DefUse>,
 }
 
 impl Definitions {
     /// Pick the definitions from how many covers and how many clean
     /// hypotheses call each, by definition index.
-    pub(super) fn rank(
-        in_covers: &[u32],
-        in_clean: &[u32],
-        n_covers: usize,
-        n_clean: usize,
-    ) -> Self {
+    fn rank(in_covers: &[u32], in_clean: &[u32], n_covers: usize, n_clean: usize) -> Self {
         let uses = || {
             (0..in_covers.len()).map(|def| DefUse {
                 def: def as u32,
@@ -272,17 +267,17 @@ fn least<K: Ord>(uses: impl Iterator<Item = DefUse>, key: impl Fn(&DefUse) -> K)
 /// The negatives are those the sub hypotheses prove each on their own;
 /// together they could prove more.
 #[derive(Debug)]
-pub(super) struct Greedy<B> {
-    pub(super) without: Vec<u32>,
-    pub(super) without_neg: B,
-    pub(super) with: Vec<u32>,
-    pub(super) with_neg: B,
+struct Greedy<B> {
+    without: Vec<u32>,
+    without_neg: B,
+    with: Vec<u32>,
+    with_neg: B,
 }
 
 impl<B: ExampleSet> ExampleHypotheses<B> {
     /// Pick the examples for `positive`, from the profiles within the
     /// noise bound (`top_set`) and over it (`over_general`).
-    pub(super) fn find(
+    fn find(
         positive: &NoisyPositive<B>,
         top_set: &[HProfile<B>],
         over_general: &[HProfile<B>],
@@ -793,7 +788,7 @@ impl NoiseReport {
         }
     }
 
-    pub(super) fn section(&mut self, name: &'static str) {
+    fn section(&mut self, name: &'static str) {
         self.blocks.push(Block::Section(name));
     }
 
@@ -810,7 +805,7 @@ impl NoiseReport {
         self.blocks.push(Block::List(heading.into(), items));
     }
 
-    pub(super) fn line(&mut self, text: impl Into<String>) {
+    fn line(&mut self, text: impl Into<String>) {
         self.blocks.push(Block::Line(text.into()));
     }
 

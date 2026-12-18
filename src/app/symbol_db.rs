@@ -165,7 +165,7 @@ impl SymbolDB {
     ///
     /// An invented symbol has no stored name: its id is past the interned
     /// constants, and printing names it by [`Self::invented_number`].
-    pub fn next_inv(&self) -> usize {
+    pub(crate) fn next_inv(&self) -> usize {
         let mut current = self.next_inv.load(Ordering::Relaxed);
         loop {
             let id = match current {
@@ -185,7 +185,7 @@ impl SymbolDB {
     }
 
     /// The name of constant `id`, or `None` for an invented symbol, which
-    /// has no stored name: see [`Self::invented_number`].
+    /// has no stored name: see `Self::invented_number`.
     pub fn const_symbol(&self, id: usize) -> Option<&str> {
         let consts = self.consts.read().unwrap();
         let symbol = consts.symbols.get(id)?;
@@ -194,7 +194,7 @@ impl SymbolDB {
     }
 
     /// Which invented symbol `id` is, counting from 0, if it is one.
-    pub fn invented_number(&self, id: usize) -> Option<usize> {
+    pub(crate) fn invented_number(&self, id: usize) -> Option<usize> {
         id.checked_sub(self.consts.read().unwrap().symbols.len())
     }
 
@@ -207,7 +207,7 @@ impl SymbolDB {
     }
 
     /// Record the source name of the `Arg` cell at program address `addr`.
-    pub fn set_arg_symbol(&self, addr: usize, symbol: impl Into<Box<str>>) {
+    pub(crate) fn set_arg_symbol(&self, addr: usize, symbol: impl Into<Box<str>>) {
         self.arg_symbols.write().unwrap().set(addr, symbol.into());
     }
 
@@ -220,7 +220,12 @@ impl SymbolDB {
     }
 
     /// Record the source name of variable `var_id` of heap `heap_id`.
-    pub fn set_var_symbol(&self, var_id: usize, heap_id: usize, symbol: impl Into<Box<str>>) {
+    pub(crate) fn set_var_symbol(
+        &self,
+        var_id: usize,
+        heap_id: usize,
+        symbol: impl Into<Box<str>>,
+    ) {
         self.var_symbols
             .write()
             .unwrap()

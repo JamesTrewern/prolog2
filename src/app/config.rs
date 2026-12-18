@@ -8,7 +8,7 @@
 
 use std::{collections::HashMap, fs};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::{
     parser::{tokenise, TokenStream},
@@ -17,7 +17,7 @@ use crate::{
 
 /// Bounds on meta (second order) resolution, the `resolution` block of a
 /// JSON config file.
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+#[derive(Clone, Copy, Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct ResolutionConfig {
     /// Maximum proof search depth.
@@ -88,7 +88,7 @@ impl Default for ResolutionConfig {
 /// A body predicate declaration in the config file.
 /// Deserialized from a string with predicate and arity separated by '/'
 /// e.g `"p/2"`.
-#[derive(Serialize, Debug)]
+#[derive(Debug)]
 pub struct BodyPred {
     /// Predicate name.
     pub symbol: String,
@@ -364,7 +364,7 @@ impl ExampleSource for Examples {
 ///
 /// In a JSON config file `pos` and `neg` each take the same two forms: a
 /// path string or a list of strings.
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Examples {
     #[serde(deserialize_with = "deserialize_examples")]
@@ -380,7 +380,7 @@ pub struct Examples {
 /// so a config either carries this block and learns, or omits it
 /// and runs the examples as a direct query. That is why there is no `enabled`
 /// field here.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+#[derive(Deserialize, Debug, Clone, Copy)]
 // An omitted field takes its value from `Default`, not the zero of its type.
 #[serde(default, deny_unknown_fields)]
 pub struct ParallelConfig {
@@ -452,7 +452,7 @@ impl Default for ParallelConfig {
 }
 
 /// Top-level configuration loaded from a JSON config file.
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     /// Bounds on meta (second order) resolution.
