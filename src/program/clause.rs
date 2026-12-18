@@ -10,7 +10,7 @@ use smallvec::SmallVec;
 use std::ops::{Deref, DerefMut};
 use thin_dst::ThinBox;
 
-pub(crate) const MAX_ARG: usize = 64;
+pub(crate) const MAX_ARG_COUNT: usize = 64;
 
 /// The variables of a clause, a bit each: used to mark those that are
 /// constrained and those that stand for a predicate.
@@ -20,12 +20,12 @@ pub(crate) type BitFlag64 = u64;
 ///
 /// # Panics
 ///
-/// If a variable index is [`MAX_ARG`] or more.
+/// If a variable index is [`MAX_ARG_COUNT`] or more.
 fn flags(vars: Vec<usize>) -> BitFlag64 {
     for &var in &vars {
         assert!(
-            var < MAX_ARG,
-            "meta clause cannot have more than {MAX_ARG} variables (variable index {var} exceeds limit)"
+            var < MAX_ARG_COUNT,
+            "meta clause cannot have more than {MAX_ARG_COUNT} variables (variable index {var} exceeds limit)"
         );
     }
     BitFlag64::from_indices(vars)
@@ -39,11 +39,11 @@ pub struct MetaData {
     /// meta rule's *non*-meta variables into the lower ids before encoding
     /// its literals -- see the pre-ordering in `build_clause`. So the meta
     /// variables are always the contiguous run
-    /// `meta_var_threshold..max_arg`, and one bound says everything the
+    /// `meta_var_threshold..arg_count`, and one bound says everything the
     /// bit set did while turning the substitution extraction into a slice
     /// copy.
     ///
-    /// Equal to `max_arg` when nothing is meta.
+    /// Equal to `arg_count` when nothing is meta.
     pub meta_var_threshold: usize,
     /// Which meta variables may not take the same value, a bit each. Bit
     /// `i` is meta variable `meta_var_threshold + i`: index `i` of a
@@ -94,7 +94,7 @@ impl DerefMut for MetaBox {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Clause {
     pub literals: SmallVec<[usize; LITERALS_DEFAULT_SIZE]>,
-    pub max_arg: usize,
+    pub arg_count: usize,
     pub meta_data: Option<MetaBox>,
 }
 
@@ -102,19 +102,19 @@ impl Clause {
     pub fn new(
         literals: Vec<usize>,
         meta_constrained_vars: Option<(Vec<usize>, Vec<usize>)>,
-        max_arg: usize,
+        arg_count: usize,
     ) -> Self {
         let meta_data = meta_constrained_vars.map(|(mvs, cvs)| {
-            let meta_var_threshold = mvs.iter().copied().min().unwrap_or(max_arg);
+            let meta_var_threshold = mvs.iter().copied().min().unwrap_or(arg_count);
             debug_assert!(
                 {
                     let mut sorted = mvs.clone();
                     sorted.sort_unstable();
                     sorted.dedup();
-                    sorted.iter().copied().eq(meta_var_threshold..max_arg)
+                    sorted.iter().copied().eq(meta_var_threshold..arg_count)
                 },
-                "meta variables {mvs:?} of a clause with {max_arg} variables are not the \
-                 contiguous top run {meta_var_threshold}..{max_arg}. A single threshold \
+                "meta variables {mvs:?} of a clause with {arg_count} variables are not the \
+                 contiguous top run {meta_var_threshold}..{arg_count}. A single threshold \
                  can only stand in for the bit set while the compiler keeps packing \
                  non-meta variables into the lower ids.",
             );
@@ -137,7 +137,7 @@ impl Clause {
         let literals: SmallVec<[usize; LITERALS_DEFAULT_SIZE]> = SmallVec::from_vec(literals);
         Clause {
             literals,
-            max_arg,
+            arg_count,
             meta_data,
         }
     }
@@ -147,7 +147,7 @@ impl Clause {
     /// no-op for a clause that is not meta.
     pub fn with_symmetries(mut self, symmetries: &[Vec<u8>]) -> Self {
         if let Some(meta_data) = self.meta_data.take() {
-            let slots = self.max_arg - meta_data.meta_var_threshold;
+            let slots = self.arg_count - meta_data.meta_var_threshold;
             debug_assert!(symmetries.iter().all(|symmetry| symmetry.len() == slots));
             self.meta_data = Some(MetaBox::new(*meta_data, symmetries.concat()));
         }
@@ -161,7 +161,7 @@ impl Clause {
         let (symmetries, slots) = match &self.meta_data {
             Some(meta_data) => (
                 meta_data.symmetries(),
-                self.max_arg - meta_data.meta_var_threshold,
+                self.arg_count - meta_data.meta_var_threshold,
             ),
             None => (&[][..], 0),
         };
@@ -215,9 +215,9 @@ impl Clause {
                 meta_data.pred_vars,
                 meta_data.head_pred,
             ),
-            None => (self.max_arg, BitFlag64::default(), false),
+            None => (self.arg_count, BitFlag64::default(), false),
         };
-        (threshold..self.max_arg)
+        (threshold..self.arg_count)
             .filter(move |&arg_id| pred_vars.get(arg_id))
             .map(move |arg_id| arg_id - threshold)
             .skip(usize::from(head_pred))

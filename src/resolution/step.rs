@@ -114,7 +114,7 @@ pub(crate) fn try_clause(
     clause: &Clause,
     hypothesis: &impl Hypothesis,
 ) -> Option<Substitution> {
-    let substitution = unify(heap, clause.head(), goal, clause.max_arg)?;
+    let substitution = unify(heap, clause.head(), goal, clause.arg_count)?;
     let head_holds = clause
         .meta_data
         .as_ref()
@@ -146,12 +146,12 @@ pub(crate) fn try_hypothesis<'t>(
     let threshold = template
         .meta_threshold()
         .expect("a hypothesis clause instantiates a meta clause");
-    let mut substitution = Substitution::new(template.max_arg);
+    let mut substitution = Substitution::new(template.arg_count);
     // A variable in a register may have been bound since it was recorded,
     // so readers of these registers dereference.
     hypothesis.load_sub(
         index,
-        &mut substitution.arg_regs[threshold..template.max_arg],
+        &mut substitution.arg_regs[threshold..template.arg_count],
     );
 
     let head = template.head();
@@ -249,7 +249,7 @@ fn learn_clause(
     let threshold = meta_data.meta_var_threshold;
     // Unifying the head and building the body bind every meta variable.
     debug_assert!(
-        substitution.arg_regs[threshold..clause.max_arg]
+        substitution.arg_regs[threshold..clause.arg_count]
             .iter()
             .all(VarReg::is_bound),
         "a meta variable of the matched clause was left unbound"
@@ -270,7 +270,7 @@ fn learn_clause(
             &substitution.arg_regs,
             clause_idx,
             threshold,
-            clause.max_arg,
+            clause.arg_count,
         ),
         constrained: meta_data.constrained_meta_vars,
         invented,

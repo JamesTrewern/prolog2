@@ -52,9 +52,9 @@ impl Default for Substitution {
 }
 
 impl Substitution {
-    pub fn new(max_arg: usize) -> Self {
+    pub fn new(arg_count: usize) -> Self {
         Self {
-            arg_regs: ArgRegs::new_from_max_arg(max_arg),
+            arg_regs: ArgRegs::new_from_arg_count(arg_count),
             bound_vars: SmallVec::new(),
             needs_rebuild: SmallVec::new(),
         }

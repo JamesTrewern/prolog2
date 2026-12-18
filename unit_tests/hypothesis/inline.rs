@@ -28,12 +28,19 @@ fn inlined_with(source: &[&str], program: &Program) -> Vec<String> {
     let clauses: ClauseH = parsed
         .iter()
         .map(|clause| {
-            let mut substitution = Substitution::new(clause.max_arg);
+            let mut substitution = Substitution::new(clause.arg_count);
             let literals = clause
                 .iter()
-                .map(|&literal| build(&mut heap, &mut substitution, Some(clause.max_arg), literal))
+                .map(|&literal| {
+                    build(
+                        &mut heap,
+                        &mut substitution,
+                        Some(clause.arg_count),
+                        literal,
+                    )
+                })
                 .collect();
-            Clause::new(literals, None, clause.max_arg)
+            Clause::new(literals, None, clause.arg_count)
         })
         .collect();
     clauses

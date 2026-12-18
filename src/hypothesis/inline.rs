@@ -88,7 +88,7 @@ pub(super) fn inline(
                 literals.push(literal);
             }
         }
-        *clause = Clause::new(literals, None, clause.max_arg);
+        *clause = Clause::new(literals, None, clause.arg_count);
     }
     let mut seen = Vec::new();
     clauses.retain(|clause| {

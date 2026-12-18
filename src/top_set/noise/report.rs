@@ -715,10 +715,10 @@ fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
         let threshold = template
             .meta_threshold()
             .expect("a hypothesis clause instantiates a meta clause");
-        let mut substitution = Substitution::new(template.max_arg);
+        let mut substitution = Substitution::new(template.arg_count);
         hypothesis.load_sub(
             index,
-            &mut substitution.arg_regs[threshold..template.max_arg],
+            &mut substitution.arg_regs[threshold..template.arg_count],
         );
         for &literal in template.iter() {
             let addr = build(&mut heap, &mut substitution, Some(threshold), literal);

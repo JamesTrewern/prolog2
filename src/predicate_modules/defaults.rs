@@ -3,7 +3,7 @@ use crate::term_utils::*;
 use crate::{
     heap::{Heap, QueryHeap, Tag::*},
     hypothesis::ActiveHypothesis,
-    program::MAX_ARG,
+    program::MAX_ARG_COUNT,
     resolution::unify,
 };
 
@@ -37,7 +37,7 @@ pub fn not_unify(
     _: AppState,
 ) -> PredReturn {
     let (lhs, rhs) = (goal_arg(heap, goal, 0), goal_arg(heap, goal, 1));
-    match unify(heap, lhs, rhs, MAX_ARG) {
+    match unify(heap, lhs, rhs, MAX_ARG_COUNT) {
         Some(substitution) => {
             heap.unbind(&substitution.bound_vars);
             PredReturn::False
@@ -68,7 +68,7 @@ pub fn univ(
             // variable tails, and variables in elements all in one shot.
             let comp_arg_addrs = heap.str_args(comp_addr);
             let built_list = build_list(heap, &comp_arg_addrs, symbols);
-            match unify(heap, built_list, lis_addr, MAX_ARG) {
+            match unify(heap, built_list, lis_addr, MAX_ARG_COUNT) {
                 Some(sub) => PredReturn::Success(sub.bound_vars, vec![]),
                 None => false.into(),
             }

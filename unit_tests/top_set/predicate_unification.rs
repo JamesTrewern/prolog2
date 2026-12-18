@@ -145,7 +145,7 @@ fn instantiate_meta_rule(
         .collect();
 
     (
-        Clause::new(new_clause_literals, None, meta.max_arg),
+        Clause::new(new_clause_literals, None, meta.arg_count),
         sub.arg_regs,
     )
 }
@@ -184,7 +184,7 @@ fn build_hypothesis<const N: usize, const M: usize>(
                 &arg_regs,
                 clause_index(table, meta_rule),
                 meta_data.meta_var_threshold,
-                meta_rule.max_arg,
+                meta_rule.arg_count,
             ),
             meta_data.constrained_meta_vars,
         );

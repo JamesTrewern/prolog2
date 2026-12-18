@@ -4,7 +4,7 @@ use crate::bindings::{Substitution, VarBind::*, VarReg};
 use crate::term_utils::*;
 use crate::{
     heap::{Cell, Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
-    program::MAX_ARG,
+    program::MAX_ARG_COUNT,
     resolution::unify,
 };
 
@@ -1025,7 +1025,7 @@ fn metarule_end_to_end_matches_env_ordering() {
     );
 }
 
-/// The top of the arg range. `MAX_ARG` is 64, so both sides of the
+/// The top of the arg range. `MAX_ARG_COUNT` is 64, so both sides of the
 /// threshold must work at the boundary rather than overflowing the
 /// register array or the comparison.
 #[test]
@@ -1051,9 +1051,9 @@ fn meta_threshold_works_at_the_top_of_the_arg_range() {
 
     // The single meta variable is the highest arg, which is what a
     // threshold expresses directly.
-    let meta_threshold = MAX_ARG - 1;
-    let mut sub = Substitution::new(MAX_ARG - 1);
-    sub.set_arg(MAX_ARG - 1, Addr(5));
+    let meta_threshold = MAX_ARG_COUNT - 1;
+    let mut sub = Substitution::new(MAX_ARG_COUNT);
+    sub.set_arg(MAX_ARG_COUNT - 1, Addr(5));
 
     build(&mut heap, &mut sub, Some(meta_threshold), 1);
 
@@ -1334,7 +1334,7 @@ fn hypothesis_vars_and_args_built_as_goal_and_as_template() {
     let mut sub = Substitution::default();
 
     let as_goal = build(&mut heap, &mut sub, None, q);
-    let as_template = build(&mut heap, &mut sub, Some(MAX_ARG), q);
+    let as_template = build(&mut heap, &mut sub, Some(MAX_ARG_COUNT), q);
 
     assert_eq!(
         heap[as_goal..],

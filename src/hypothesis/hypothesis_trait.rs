@@ -95,14 +95,14 @@ pub trait Hypothesis {
                 let threshold = template
                     .meta_threshold()
                     .expect("a hypothesis clause instantiates a meta clause");
-                let mut substitution = Substitution::new(template.max_arg);
-                let meta_regs = &mut substitution.arg_regs[threshold..template.max_arg];
+                let mut substitution = Substitution::new(template.arg_count);
+                let meta_regs = &mut substitution.arg_regs[threshold..template.arg_count];
                 self.load_sub(index, meta_regs);
                 let literals = template
                     .iter()
                     .map(|&literal| build(heap, &mut substitution, Some(threshold), literal))
                     .collect();
-                Clause::new(literals, None, template.max_arg)
+                Clause::new(literals, None, template.arg_count)
             })
             .collect()
     }

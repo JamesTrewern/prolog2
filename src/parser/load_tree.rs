@@ -16,7 +16,7 @@ use crate::{
     heap::Heap,
     parser::ParserError,
     program::{
-        Program, {Clause, MAX_ARG},
+        Program, {Clause, MAX_ARG_COUNT},
     },
     Error,
 };
@@ -59,8 +59,8 @@ pub(crate) fn build_clause(
 
     // A query's variables are heap variables, which have no such limit.
     assert!(
-        query || var_values.len() <= MAX_ARG,
-        "a clause of more than {MAX_ARG} variables reached the encoder unchecked"
+        query || var_values.len() <= MAX_ARG_COUNT,
+        "a clause of more than {MAX_ARG_COUNT} variables reached the encoder unchecked"
     );
 
     let meta_vars = meta_vars.map(|vars| {
@@ -188,7 +188,7 @@ fn check_variable_count(literals: &[Term]) -> Result<Vec<String>, ParserError> {
     for literal in literals {
         literal.extract_vars(&mut variables);
     }
-    if variables.len() > MAX_ARG {
+    if variables.len() > MAX_ARG_COUNT {
         return Err(ParserError::TooManyVariables {
             count: variables.len(),
         });

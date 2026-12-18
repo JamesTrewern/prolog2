@@ -21,10 +21,10 @@ pub enum ArgRegs {
 }
 
 impl ArgRegs {
-    /// Registers for a clause of `max_arg` variables: a count, so one more
-    /// than the highest argument id.
-    pub fn new_from_max_arg(max_arg: usize) -> Self {
-        if max_arg <= ARG_REGS_DEFAULT_SIZE {
+    /// Registers for a clause of `arg_count` variables, one more than its
+    /// highest argument id.
+    pub fn new_from_arg_count(arg_count: usize) -> Self {
+        if arg_count <= ARG_REGS_DEFAULT_SIZE {
             Self::new_8()
         } else {
             Self::new_64()

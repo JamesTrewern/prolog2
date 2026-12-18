@@ -53,7 +53,7 @@ impl<H: Heap> TermPrint for H {}
 /// meta rule's template rather than written down by anyone, and a clause
 /// copied out of program space is read through the program heap's own names.
 ///
-/// `MAX_ARG` is 64, so the suffix never passes 3.
+/// `MAX_ARG_COUNT` is 64, so the suffix never passes 3.
 pub(crate) fn arg_name(arg_id: usize) -> String {
     let letter = (b'A' + (arg_id % 26) as u8) as char;
     match arg_id / 26 {

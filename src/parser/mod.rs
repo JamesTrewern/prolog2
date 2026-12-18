@@ -82,7 +82,7 @@ impl fmt::Display for ParserError {
             Self::TooManyVariables { count } => write!(
                 f,
                 "a clause may not contain more than {} variables, found {count}",
-                crate::program::MAX_ARG
+                crate::program::MAX_ARG_COUNT
             ),
             Self::AtLine { line, cause } => write!(f, "line {line}: {cause}"),
         }

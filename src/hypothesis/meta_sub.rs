@@ -34,22 +34,22 @@ impl MetaSub {
     /// Read a meta clause's meta-variable bindings back out of the argument
     /// registers, after unifying its head against a goal.
     ///
-    /// The meta variables are the contiguous run `threshold..max_arg`, so
+    /// The meta variables are the contiguous run `threshold..arg_count`, so
     /// this is a slice copy rather than a filter over a bit set.
     pub fn from_arg_regs(
         arg_regs: &ArgRegs,
         clause_idx: usize,
         threshold: usize,
-        max_arg: usize,
+        arg_count: usize,
     ) -> Self {
         debug_assert!(
-            max_arg <= arg_regs.len(),
-            "a clause with {max_arg} variables cannot be read out of {} argument registers",
+            arg_count <= arg_regs.len(),
+            "a clause with {arg_count} variables cannot be read out of {} argument registers",
             arg_regs.len(),
         );
         Self {
             clause_idx,
-            bindings: SmallVec::from_slice(&arg_regs[threshold..max_arg]),
+            bindings: SmallVec::from_slice(&arg_regs[threshold..arg_count]),
         }
     }
 }
@@ -110,7 +110,7 @@ pub(crate) trait MetaSubTrait {
         debug_assert!(
             clause
                 .meta_threshold()
-                .is_some_and(|threshold| clause.max_arg - threshold == self.bindings().len()),
+                .is_some_and(|threshold| clause.arg_count - threshold == self.bindings().len()),
             "the clause at arena index {} is not a meta clause with {} meta variables: \
              the predicate table was changed while this MetaSub was held",
             self.clause_idx(),

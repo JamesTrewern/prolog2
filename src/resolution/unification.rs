@@ -8,9 +8,9 @@ pub fn unify(
     heap: &mut QueryHeap,
     addr1: usize,
     addr2: usize,
-    max_arg: usize,
+    arg_count: usize,
 ) -> Option<Substitution> {
-    unify_from(heap, Substitution::new(max_arg), addr1, addr2)
+    unify_from(heap, Substitution::new(arg_count), addr1, addr2)
 }
 
 /// As [`unify`], continuing from `substitution`, whose argument registers

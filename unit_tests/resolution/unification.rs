@@ -4,7 +4,7 @@ use crate::term_utils::*;
 use crate::test_helpers::{parse_clause, parse_term};
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*, EMPTY_LIS, LIS},
-    program::MAX_ARG,
+    program::MAX_ARG_COUNT,
     resolution::unification::unify,
 };
 
@@ -124,7 +124,7 @@ impl Case {
         } else {
             let source = format!("t({}).", clause_terms.join(","));
             let clause = parse_clause(&mut heap, &source, &symbols);
-            (clause.head(), clause.max_arg)
+            (clause.head(), clause.arg_count)
         };
         let query_terms: Vec<String> = terms(Side::Query)
             .chain(
@@ -167,7 +167,7 @@ impl Case {
         }
 
         let exact = attempt(&mut heap, &symbols, addrs, n_args, n_args);
-        let widest = attempt(&mut heap, &symbols, addrs, n_args, MAX_ARG);
+        let widest = attempt(&mut heap, &symbols, addrs, n_args, MAX_ARG_COUNT);
         assert_eq!(exact, widest, "the outcome depends on the register count");
         exact
     }
@@ -198,10 +198,10 @@ fn attempt(
     symbols: &SymbolDB,
     [first, second]: [usize; 2],
     n_args: usize,
-    max_arg: usize,
+    arg_count: usize,
 ) -> Option<Bindings> {
     let before = heap.var_regs.clone();
-    let Some(substitution) = unify(heap, first, second, max_arg) else {
+    let Some(substitution) = unify(heap, first, second, arg_count) else {
         assert_eq!(heap.var_regs, before, "a failed unification left a binding");
         return None;
     };
