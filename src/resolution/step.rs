@@ -15,7 +15,7 @@ use crate::{
     heap::{Heap, QueryHeap, Tag},
     hypothesis::{check_constraints, Hypothesis, MetaSub},
     predicate_modules::PredicateFunction,
-    program::{BitFlag64, Clause, MetaData, PredicateRef, PredicateTable},
+    program::{BitFlag64, Clause, MetaData, PredicateRef, Program},
 };
 
 /// What a goal resolves against.
@@ -58,7 +58,7 @@ pub(crate) fn call<'a>(
     heap: &impl Heap,
     goal: usize,
     hypothesis: &impl Hypothesis,
-    predicate_table: &'a PredicateTable,
+    program: &'a Program,
     protect: bool,
 ) -> Call<'a> {
     match heap[goal].0 {
@@ -79,14 +79,14 @@ pub(crate) fn call<'a>(
             // The hypothesis is offered whole: the goal may be the invented
             // predicate, and its own clauses are the ones it needs.
             let choices =
-                Choices::with_hypothesis(len).var_pred(predicate_table.get_variable_clauses(arity));
+                Choices::with_hypothesis(len).var_pred(program.get_variable_clauses(arity));
             Call::Clauses(if invented {
                 choices
             } else {
-                choices.body_preds(predicate_table.get_body_clauses(arity))
+                choices.body_preds(program.get_body_clauses(arity))
             })
         }
-        (symbol, arity) => match predicate_table.get_predicate((symbol, arity)) {
+        (symbol, arity) => match program.get_predicate((symbol, arity)) {
             Some(PredicateRef::Function(function)) => Call::Function(function),
             Some(PredicateRef::Clauses(clauses)) => {
                 let choices = if protect {
@@ -99,7 +99,7 @@ pub(crate) fn call<'a>(
             // Capture of an invented predicate by the target is left to the
             // constraints of the clause that introduced them.
             None => Call::Clauses(
-                Choices::with_hypothesis(len).var_pred(predicate_table.get_variable_clauses(arity)),
+                Choices::with_hypothesis(len).var_pred(program.get_variable_clauses(arity)),
             ),
         },
     }
@@ -140,10 +140,10 @@ pub(crate) fn try_hypothesis<'t>(
     goal: usize,
     index: usize,
     hypothesis: &'t impl Hypothesis,
-    predicate_table: &'t PredicateTable,
+    program: &'t Program,
     protect: bool,
 ) -> Option<(&'t Clause, Substitution)> {
-    let template = hypothesis.template(index, predicate_table);
+    let template = hypothesis.template(index, program);
     let threshold = template
         .meta_threshold()
         .expect("a hypothesis clause instantiates a meta clause");
@@ -171,12 +171,12 @@ pub(crate) fn expand(
     goal: usize,
     clause: &Clause,
     substitution: &mut Substitution,
-    predicate_table: &PredicateTable,
+    program: &Program,
 ) -> (Vec<usize>, Option<Learned>) {
     let goals = body_goals(heap, clause, substitution);
     let learned = clause
         .meta()
-        .then(|| learned(heap, goal, clause, substitution, predicate_table));
+        .then(|| learned(heap, goal, clause, substitution, program));
     (goals, learned)
 }
 
@@ -241,7 +241,7 @@ fn learned(
     goal: usize,
     clause: &Clause,
     substitution: &Substitution,
-    predicate_table: &PredicateTable,
+    program: &Program,
 ) -> Learned {
     let meta_data = clause
         .meta_data
@@ -255,7 +255,7 @@ fn learned(
             .all(VarReg::bound),
         "a meta variable of the matched clause was left unbound"
     );
-    let clause_idx = predicate_table
+    let clause_idx = program
         .index_of(clause)
         .expect("a meta clause being instantiated is in the predicate table");
 

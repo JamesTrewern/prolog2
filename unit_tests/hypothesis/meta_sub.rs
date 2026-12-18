@@ -77,7 +77,7 @@ mod template_tests {
     use crate::bindings::VarReg;
     use crate::{
         heap::{Heap, ProgramHeap, Tag::*},
-        program::{Clause, PredicateTable},
+        program::{Clause, Program},
         test_helpers::parse_clause,
     };
 
@@ -86,29 +86,29 @@ mod template_tests {
     fn table_and_recorded_meta_sub(
         prog_heap: &mut ProgramHeap,
         symbols: &SymbolDB,
-    ) -> (PredicateTable, Clause, MetaSub) {
+    ) -> (Program, Clause, MetaSub) {
         let meta = parse_clause(prog_heap, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-        let mut predicate_table = PredicateTable::new();
-        predicate_table
+        let mut program = Program::new();
+        program
             .add_clause_to_predicate(meta.clone(), (0, 2))
             .unwrap();
         let p = symbols.set_const("p");
         let p = prog_heap.heap_push((Con, p));
         let meta_sub = MetaSub {
-            clause_idx: crate::test_helpers::clause_index(&predicate_table, &meta),
+            clause_idx: crate::test_helpers::clause_index(&program, &meta),
             bindings: [p, p].map(VarReg::from_addr).into_iter().collect(),
         };
-        (predicate_table, meta, meta_sub)
+        (program, meta, meta_sub)
     }
 
     #[test]
     fn template_reads_the_meta_clause_by_arena_index() {
         let mut prog_heap = ProgramHeap::new();
         let symbols = &SymbolDB::new();
-        let (predicate_table, meta, meta_sub) =
+        let (program, meta, meta_sub) =
             table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
-        assert_eq!(meta_sub.template(&predicate_table), &meta);
+        assert_eq!(meta_sub.template(&program), &meta);
     }
 
     #[test]
@@ -117,16 +117,16 @@ mod template_tests {
     fn template_refuses_an_index_that_no_longer_holds_its_meta_clause() {
         let mut prog_heap = ProgramHeap::new();
         let symbols = &SymbolDB::new();
-        let (mut predicate_table, _meta, meta_sub) =
+        let (mut program, _meta, meta_sub) =
             table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         // (0, 1) sorts before (0, 2), so this moves the meta clause along.
         let fact = parse_clause(&mut prog_heap, "a(X).", symbols);
-        predicate_table
+        program
             .add_clause_to_predicate(fact, (0, 1))
             .unwrap();
 
-        meta_sub.template(&predicate_table);
+        meta_sub.template(&program);
     }
 
     #[test]
@@ -135,17 +135,17 @@ mod template_tests {
     fn template_refuses_a_meta_clause_with_a_different_number_of_meta_variables() {
         let mut prog_heap = ProgramHeap::new();
         let symbols = &SymbolDB::new();
-        let (mut predicate_table, _meta, meta_sub) =
+        let (mut program, _meta, meta_sub) =
             table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         // Put a three-variable meta clause where the two-variable one was.
-        predicate_table.remove_predicate((0, 2));
+        program.remove_predicate((0, 2));
         let wider = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
-        predicate_table
+        program
             .add_clause_to_predicate(wider, (0, 2))
             .unwrap();
 
-        meta_sub.template(&predicate_table);
+        meta_sub.template(&program);
     }
 }
 

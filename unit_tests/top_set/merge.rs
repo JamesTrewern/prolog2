@@ -9,13 +9,7 @@ fn merge(
     symbols: &SymbolDB,
 ) -> (Vec<Cell>, PackedMetaSubGroups, PredDefTable) {
     // No meta clauses, so no symmetries.
-    merge_messages(
-        results,
-        &PredicateTable::new(),
-        symbols,
-        &ProgramHeap::new(),
-        &"",
-    )
+    merge_messages(results, &Program::new(), symbols, &ProgramHeap::new(), &"")
 }
 
 /// A fresh heap to build a test's clauses and predicate definitions against.
@@ -292,7 +286,7 @@ fn merge_drops_a_hypothesis_that_is_another_with_a_body_reordered() {
     ];
     let symbols = ["p", "q", "r"].map(|name| symbol_db.set_const(name));
     let prog: &'static ProgramHeap = Box::leak(Box::new(prog));
-    let mut table = PredicateTable::new();
+    let mut table = Program::new();
     crate::test_helpers::add_clauses(
         &mut table,
         rules

@@ -48,13 +48,13 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
         }
     }
 
-    /// `state.predicate_table` is borrowed for the proof's whole life, not just
+    /// `state.program` is borrowed for the proof's whole life, not just
     /// this call: a goal's `Choices` point into
     /// the table's clause arena rather than copying out of it, and those
     /// cursors live on the goal stack until the goal is exhausted.
     pub fn prove(&mut self, heap: &mut QueryHeap, state: AppState<'a>) -> bool {
         let AppState {
-            predicate_table,
+            program,
             symbols,
             config,
         } = state;
@@ -71,7 +71,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                     eprintln!("[RESTART_HYPOTHESIS]");
                     eprintln!(
                         "{}",
-                        self.hypothesis.to_string(heap, predicate_table, symbols)
+                        self.hypothesis.to_string(heap, program, symbols)
                     );
                 }
 
@@ -97,7 +97,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                     self.stack[self.pointer].get_choices(
                         heap,
                         &mut self.hypothesis,
-                        predicate_table,
+                        program,
                         config.protect_h_preds,
                     );
                     if config.debug {
@@ -137,7 +137,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
             // A meta variable standing for a constant must be given one. A
             // proof that leaves one unbound is not a solution: the search goes
             // on as if asked for the next.
-            if !self.hypothesis.unbound_meta_constant(heap, predicate_table) {
+            if !self.hypothesis.unbound_meta_constant(heap, program) {
                 return true;
             }
             if config.debug {

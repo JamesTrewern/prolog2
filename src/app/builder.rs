@@ -10,7 +10,7 @@ use crate::{
     heap::ProgramHeap,
     parser::{execute_tree, tokenise, Namespaces, TokenStream},
     predicate_modules::{maths::set_approx_tolerance, PredicateModule, STANDARD_MODULES},
-    program::PredicateTable,
+    program::Program,
     Error, Result,
 };
 
@@ -46,7 +46,7 @@ use crate::{
 /// - [`App::query_session`] returns a [`QuerySession`](super::QuerySession) for programmatic
 ///   iteration over solutions without any I/O side-effects.
 pub struct App {
-    pub(crate) predicate_table: PredicateTable,
+    pub(crate) program: Program,
     pub(crate) prog_heap: ProgramHeap,
     pub(crate) symbols: SymbolDB,
     pub(crate) resolution: ResolutionConfig,
@@ -71,7 +71,7 @@ impl Default for App {
 impl App {
     /// The state a proof over this app reads.
     pub fn state(&self) -> AppState<'_> {
-        AppState::new(&self.predicate_table, &self.symbols, self.resolution)
+        AppState::new(&self.program, &self.symbols, self.resolution)
     }
 
     /// Creates a bare engine with no predicates loaded.
@@ -80,7 +80,7 @@ impl App {
     /// (arithmetic, meta-predicates, etc.) included automatically.
     pub fn new() -> Self {
         App {
-            predicate_table: PredicateTable::new(),
+            program: Program::new(),
             prog_heap: ProgramHeap::new(),
             symbols: SymbolDB::new(),
             resolution: ResolutionConfig::default(),
@@ -252,7 +252,7 @@ impl App {
         set_approx_tolerance(config.approx_tolerance_pct);
 
         let mut app = App {
-            predicate_table: PredicateTable::new(),
+            program: Program::new(),
             prog_heap: ProgramHeap::new(),
             symbols: SymbolDB::new(),
             resolution: config.resolution,
@@ -309,7 +309,7 @@ impl App {
         execute_tree(
             syntax_tree,
             &mut self.prog_heap,
-            &mut self.predicate_table,
+            &mut self.program,
             &self.namespaces,
             &self.symbols,
         )?;
@@ -360,7 +360,7 @@ impl App {
     /// source contains a syntax error.
     pub fn load_module(mut self, predicate_module: &PredicateModule) -> Result<Self> {
         for (symbol, arity, pred_fn) in predicate_module.0.iter() {
-            self.predicate_table
+            self.program
                 .insert_predicate_function((self.symbols.set_const(*symbol), *arity), *pred_fn)
                 .map_err(|_| Error::Module(format!("{symbol}/{arity} is already defined")))?;
         }
@@ -400,7 +400,7 @@ impl App {
         for item in body_preds {
             let BodyPred { symbol, arity } = item.try_into_body_pred()?;
             let sym = self.symbols.set_const(symbol.clone());
-            self.predicate_table
+            self.program
                 .set_body((sym, arity), true)
                 .map_err(|e| Error::BodyPred(format!("{e}: {symbol}/{arity}")))?;
         }

@@ -4,17 +4,17 @@ use crate::term_utils::*;
 use crate::{
     heap::{ProgramHeap, QueryHeap},
     hypothesis::{ClauseH, Hypothesis},
-    program::{Clause, PredicateTable},
+    program::{Clause, Program},
     resolution::build,
     test_helpers::parse_clause,
 };
 
 /// `source` inlined with `t/2` kept, a clause to a string.
 fn inlined(source: &[&str]) -> Vec<String> {
-    inlined_with(source, &PredicateTable::new())
+    inlined_with(source, &Program::new())
 }
 
-fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String> {
+fn inlined_with(source: &[&str], program: &Program) -> Vec<String> {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let parsed: ClauseH = source
@@ -37,8 +37,8 @@ fn inlined_with(source: &[&str], predicate_table: &PredicateTable) -> Vec<String
         })
         .collect();
     clauses
-        .inlined(&[(t, 2)], &mut heap, predicate_table, symbols)
-        .clause_strings(&mut heap, predicate_table, symbols)
+        .inlined(&[(t, 2)], &mut heap, program, symbols)
+        .clause_strings(&mut heap, program, symbols)
 }
 
 #[test]
@@ -165,17 +165,17 @@ fn a_predicate_passed_as_an_argument_is_left() {
 fn a_predicate_the_program_also_defines_is_left() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut predicate_table = PredicateTable::new();
+    let mut program = Program::new();
     let clause = parse_clause(&mut prog, "inv(a,b).", symbols);
     let key = prog.symbol_arity(clause.head());
-    predicate_table
+    program
         .add_clause_to_predicate(clause, key)
         .unwrap();
     // The symbol ids of `prog` and of the heap `inlined_with` makes agree,
     // as `inv` is the first symbol either sees.
     let source = ["inv(X,Y):-q(X,Y).", "t(X,Y):-inv(X,Y)."];
     assert_eq!(
-        inlined_with(&source, &predicate_table),
+        inlined_with(&source, &program),
         ["inv(A,B):-q(A,B).", "t(A,B):-inv(A,B)."]
     );
 }

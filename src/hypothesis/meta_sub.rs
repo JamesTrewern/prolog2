@@ -7,7 +7,7 @@ use crate::bindings::{
 };
 use crate::{
     heap::Heap,
-    program::{BitFlag64, Clause, PredicateTable},
+    program::{BitFlag64, Clause, Program},
     term_utils::*,
     utils::BitFlag,
     META_SUB_DEFAULT_SIZE,
@@ -96,15 +96,15 @@ pub(crate) trait MetaSubTrait {
     fn bindings(&self) -> impl ExactSizeIterator<Item = VarReg> + '_;
 
     /// The meta clause this substitution was taken against, read from its
-    /// position in `predicate_table`'s clause arena.
+    /// position in `program`'s clause arena.
     ///
     /// Only right while the table is as it was when the index was recorded:
     /// adding or removing clauses moves the arena. Nothing here can prove
     /// that, so a debug build checks what it can -- that the clause is a
     /// meta clause with as many meta variables as there are bindings --
     /// which catches most stale indices without storing anything extra.
-    fn template<'t>(&self, predicate_table: &'t PredicateTable) -> &'t Clause {
-        let clause = predicate_table
+    fn template<'t>(&self, program: &'t Program) -> &'t Clause {
+        let clause = program
             .clause_at(self.clause_idx())
             .expect("a MetaSub's clause index is inside the clause arena");
         debug_assert!(

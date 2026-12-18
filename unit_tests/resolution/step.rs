@@ -125,14 +125,14 @@ mod fixture {
 
     /// The program clauses of `name/arity`.
     pub(super) fn clauses<'a>(app: &'a App, name: &str, arity: usize) -> &'a [Clause] {
-        app.predicate_table
+        app.program
             .get_predicate_clauses((app.symbols.set_const(name), arity))
             .expect("predicate should be in the test program")
     }
 
     /// The one meta clause of the test program.
     pub(super) fn meta_clause(app: &App) -> &Clause {
-        &app.predicate_table
+        &app.program
             .get_variable_clauses(1)
             .expect("the test program has a meta clause")[0]
     }
@@ -149,7 +149,7 @@ mod fixture {
         let mut substitution =
             try_clause(heap, goal, meta, &*hypothesis).expect("the meta clause should match");
         let (new_goals, learned) =
-            expand(heap, goal, meta, &mut substitution, &app.predicate_table);
+            expand(heap, goal, meta, &mut substitution, &app.program);
         let Learned {
             meta_sub,
             constrained,
@@ -200,7 +200,7 @@ mod call_tests {
             &heap,
             goal,
             &ActiveHypothesis::default(),
-            &app.predicate_table,
+            &app.program,
             true,
         );
         let Call::Conjunction(elements) = call else {
@@ -223,7 +223,7 @@ mod call_tests {
             &heap,
             goal,
             &ActiveHypothesis::default(),
-            &app.predicate_table,
+            &app.program,
             true,
         );
         assert!(matches!(call, Call::Function(_)), "got {call:?}");
@@ -239,7 +239,7 @@ mod call_tests {
         let goal = goal(&app, &mut heap, "q(a).");
 
         for protect in [true, false] {
-            let call = call(&heap, goal, &hypothesis, &app.predicate_table, protect);
+            let call = call(&heap, goal, &hypothesis, &app.program, protect);
             assert_eq!(
                 offered(&app, &heap, call),
                 (strings(&["q(a).", "q(b)."]), 1, protect),
@@ -257,7 +257,7 @@ mod call_tests {
         learn(&app, &mut heap, &mut hypothesis, target);
         let goal = goal(&app, &mut heap, "t(b).");
 
-        let call = call(&heap, goal, &hypothesis, &app.predicate_table, true);
+        let call = call(&heap, goal, &hypothesis, &app.program, true);
         assert_eq!(
             offered(&app, &heap, call),
             (strings(&[META]), 1, false),
@@ -275,7 +275,7 @@ mod call_tests {
             &heap,
             goal,
             &ActiveHypothesis::default(),
-            &app.predicate_table,
+            &app.program,
             true,
         );
         assert_eq!(
@@ -293,14 +293,14 @@ mod call_tests {
         // Learning from a variable goal invents its predicate.
         learn(&app, &mut heap, &mut hypothesis, goal);
 
-        let protected = call(&heap, goal, &hypothesis, &app.predicate_table, true);
+        let protected = call(&heap, goal, &hypothesis, &app.program, true);
         assert_eq!(
             offered(&app, &heap, protected),
             (strings(&[META]), 1, false),
             "the hypothesis is still offered whole"
         );
 
-        let unprotected = call(&heap, goal, &hypothesis, &app.predicate_table, false);
+        let unprotected = call(&heap, goal, &hypothesis, &app.program, false);
         assert_eq!(
             offered(&app, &heap, unprotected),
             (strings(&[META, "q(a).", "q(b).", "r(c)."]), 1, false)
@@ -386,7 +386,7 @@ mod try_tests {
 
         let goal = goal(&app, &mut heap, "t(b).");
         let (template, mut substitution) =
-            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.predicate_table, true)
+            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, true)
                 .expect("t(b) unifies with the head of t(X):-q(X)");
         assert!(std::ptr::eq(template, meta_clause(&app)));
 
@@ -408,7 +408,7 @@ mod try_tests {
 
         let goal = goal(&app, &mut heap, "s(a,a).");
         assert!(
-            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.predicate_table, true).is_none()
+            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, true).is_none()
         );
     }
 
@@ -422,10 +422,10 @@ mod try_tests {
 
         let goal = goal(&app, &mut heap, "q(a).");
         assert!(
-            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.predicate_table, true).is_none()
+            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, true).is_none()
         );
         assert!(
-            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.predicate_table, false).is_some(),
+            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, false).is_some(),
             "unprotected, q(a) binds the invented predicate to q"
         );
     }
@@ -456,7 +456,7 @@ mod expand_tests {
             goal,
             rule,
             &mut substitution,
-            &app.predicate_table,
+            &app.program,
         );
 
         assert_eq!(strings(&app, &heap, &new_goals), ["q(a)", "r(a)"]);
@@ -481,7 +481,7 @@ mod expand_tests {
             goal,
             fact,
             &mut substitution,
-            &app.predicate_table,
+            &app.program,
         );
 
         assert!(new_goals.is_empty());
@@ -503,7 +503,7 @@ mod expand_tests {
             goal,
             meta,
             &mut substitution,
-            &app.predicate_table,
+            &app.program,
         );
         let learned = learned.expect("a meta clause learns a clause");
 
@@ -514,7 +514,7 @@ mod expand_tests {
         assert_eq!(heap.term_string(new_goals[0] + 2, &app.symbols), "a");
 
         assert_eq!(
-            app.predicate_table.index_of(meta),
+            app.program.index_of(meta),
             Some(learned.meta_sub.clause_idx)
         );
         assert_eq!(
@@ -557,7 +557,7 @@ mod expand_tests {
             goal,
             meta,
             &mut substitution,
-            &app.predicate_table,
+            &app.program,
         );
 
         assert_eq!(learned.expect("a meta clause learns").invented, Some(p_var));
@@ -577,7 +577,7 @@ mod head_constraint_tests {
         let mut heap = QueryHeap::new(&app.prog_heap);
         let goal = goal(&app, &mut heap, query);
         let meta_fact = &app
-            .predicate_table
+            .program
             .get_variable_clauses(2)
             .expect("the test program has a meta fact")[0];
         try_clause(&mut heap, goal, meta_fact, &ActiveHypothesis::default()).is_some()

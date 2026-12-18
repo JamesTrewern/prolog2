@@ -176,7 +176,7 @@ impl App {
         };
         learn::<ParallelGeneraliser>(
             examples,
-            AppState::new(&self.predicate_table, &self.symbols, self.resolution),
+            AppState::new(&self.program, &self.symbols, self.resolution),
             &mut self.prog_heap,
             self.parallel.unwrap_or_default(),
         )
@@ -320,7 +320,7 @@ impl<'a> Iterator for QuerySession<'a> {
             let hypothesis = if !self.proof.hypothesis.is_empty() {
                 let clause_strings = self.proof.hypothesis.clause_strings(
                     &mut self.heap,
-                    self.state.predicate_table,
+                    self.state.program,
                     self.state.symbols,
                 );
                 hypothesis_text(&clause_strings)

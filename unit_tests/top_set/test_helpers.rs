@@ -7,7 +7,7 @@ pub(super) mod fixture {
     use crate::{
         heap::{Heap, ProgramHeap, Tag::Con},
         hypothesis::{MetaSub, PackedMetaSubGroups},
-        program::PredicateTable,
+        program::Program,
         term_utils::*,
         test_helpers::parse_clause,
         top_set::pipeline::compile_examples,
@@ -30,7 +30,7 @@ pub(super) mod fixture {
     /// sub hypotheses of its instances.
     pub(in crate::top_set) struct Fixture {
         pub(in crate::top_set) prog_heap: ProgramHeap,
-        pub(in crate::top_set) predicate_table: PredicateTable,
+        pub(in crate::top_set) program: Program,
         pub(in crate::top_set) symbols: crate::app::SymbolDB,
         pub(in crate::top_set) hypotheses: PackedMetaSubGroups,
         pub(in crate::top_set) pdt: PredDefTable,
@@ -54,16 +54,16 @@ pub(super) mod fixture {
         let mut prog_heap = ProgramHeap::new();
         let symbol_db = SymbolDB::new();
         let symbols = &symbol_db;
-        let mut predicate_table = PredicateTable::new();
+        let mut program = Program::new();
         for src in ["P(X):-Q(X),{P,Q}."].iter().chain(facts) {
             let clause = parse_clause(&mut prog_heap, src, symbols);
             let symbol_arity = prog_heap.symbol_arity(clause.head());
-            predicate_table
+            program
                 .add_clause_to_predicate(clause, symbol_arity)
                 .unwrap();
         }
-        let rule = predicate_table.get_variable_clauses(1).unwrap();
-        let clause_idx = predicate_table.index_of(&rule[0]).unwrap();
+        let rule = program.get_variable_clauses(1).unwrap();
+        let clause_idx = program.index_of(&rule[0]).unwrap();
 
         let mut hypotheses = PackedMetaSubGroups::default();
         for hypothesis in clauses {
@@ -87,7 +87,7 @@ pub(super) mod fixture {
         let neg_goals = compile_examples(&negatives, &mut prog_heap, symbols).unwrap();
         Fixture {
             prog_heap,
-            predicate_table,
+            program,
             symbols: symbol_db,
             hypotheses,
             pdt: PredDefTable::default(),
@@ -99,7 +99,7 @@ pub(super) mod fixture {
         pub(in crate::top_set) fn ctx(&self, parallel: ParallelConfig) -> SearchCtx<'_> {
             SearchCtx::new(
                 &self.prog_heap,
-                AppState::new(&self.predicate_table, &self.symbols, config()),
+                AppState::new(&self.program, &self.symbols, config()),
                 &self.hypotheses,
                 &self.pdt,
                 parallel,

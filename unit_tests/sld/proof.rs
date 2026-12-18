@@ -299,7 +299,7 @@ mod hypothesis_resolution_tests {
         let before = (heap.cells.clone(), heap.var_regs.clone());
         let printed = proof
             .hypothesis
-            .to_string(&mut heap, &app.predicate_table, &app.symbols);
+            .to_string(&mut heap, &app.program, &app.symbols);
         assert_eq!(before, (heap.cells.clone(), heap.var_regs.clone()));
 
         assert_eq!(printed.lines().count(), 1);
@@ -365,7 +365,7 @@ mod unbound_meta_constant_tests {
         proof.prove(&mut heap, app.state()).then(|| {
             proof
                 .hypothesis
-                .to_string(&mut heap, &app.predicate_table, &app.symbols)
+                .to_string(&mut heap, &app.program, &app.symbols)
         })
     }
 

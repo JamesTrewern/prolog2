@@ -15,7 +15,7 @@ use crate::bindings::{
 use crate::{
     heap::{Heap, QueryHeap, Tag::*},
     hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSub, PackedMetaSubGroups},
-    program::PredicateTable,
+    program::Program,
     utils::{BitFlag, BitTable, DirGraph},
     PRED_DEF_DEFAULT_SIZE,
 };
@@ -124,7 +124,7 @@ impl PredDef {
     /// substitutions' variables live on.
     pub(crate) fn extract_pred_defs_from_h(
         meta_subs: &mut Vec<MetaSub>,
-        predicate_table: &PredicateTable,
+        program: &Program,
         heap: &impl Heap,
     ) -> Vec<Self> {
         /// The predicate variable a substitution names, if it still names one.
@@ -144,7 +144,7 @@ impl PredDef {
         let mut dependencies: Vec<HashSet<usize>> = Vec::with_capacity(meta_subs.len());
 
         for idx in (0..meta_subs.len()).rev() {
-            let meta_clause = meta_subs[idx].template(predicate_table);
+            let meta_clause = meta_subs[idx].template(program);
             let Some(var_id) = meta_clause
                 .head_pred_sub_index()
                 .and_then(|head_idx| pred_var(&meta_subs[idx], head_idx, heap))
@@ -244,8 +244,8 @@ fn resolve(var_reg: VarReg, heap: &QueryHeap) -> VarBind {
 
 /// The symmetries of the meta clause at `clause_idx` of the clause arena:
 /// see [`Clause::symmetries`](crate::program::Clause::symmetries).
-fn symmetries(predicate_table: &PredicateTable, clause_idx: usize) -> impl Iterator<Item = &[u8]> {
-    predicate_table
+fn symmetries(program: &Program, clause_idx: usize) -> impl Iterator<Item = &[u8]> {
+    program
         .clause_at(clause_idx)
         .into_iter()
         .flat_map(|clause| clause.symmetries())
@@ -258,11 +258,11 @@ fn symmetries(predicate_table: &PredicateTable, clause_idx: usize) -> impl Itera
 pub(super) fn least_reordering<T: Copy, K: Ord>(
     bindings: &mut [T],
     key: impl Fn(T) -> K,
-    predicate_table: &PredicateTable,
+    program: &Program,
     clause_idx: usize,
 ) {
     let mut written: SmallVec<[T; 8]> = SmallVec::new();
-    for symmetry in symmetries(predicate_table, clause_idx) {
+    for symmetry in symmetries(program, clause_idx) {
         if written.is_empty() {
             written.extend_from_slice(bindings);
         }
@@ -320,7 +320,7 @@ impl<G: BitTable> Pairings<G> {
     fn new<S: PredDefLike + ?Sized, I: PredDefLike>(
         stored: &S,
         incoming: &I,
-        predicate_table: &PredicateTable,
+        program: &Program,
         heap: &QueryHeap,
     ) -> Option<Self> {
         let count = stored.clause_count();
@@ -375,7 +375,7 @@ impl<G: BitTable> Pairings<G> {
                 // The clause as written, then each reordering of its body.
                 let mut ways: SmallVec<[G; 2]> = SmallVec::new();
                 ways.extend(pairings.pair(held, &bindings, None, heap));
-                for symmetry in symmetries(predicate_table, clause.clause_idx()) {
+                for symmetry in symmetries(program, clause.clause_idx()) {
                     if let Some(needed) = pairings.pair(held, &bindings, Some(symmetry), heap) {
                         if !ways.contains(&needed) {
                             ways.push(needed);
@@ -482,7 +482,7 @@ impl<G: BitTable> Pairings<G> {
 fn bind_heads<G, S, I>(
     stored: &S,
     incoming: &I,
-    predicate_table: &PredicateTable,
+    program: &Program,
     heap: &mut QueryHeap,
 ) -> bool
 where
@@ -490,7 +490,7 @@ where
     S: PredDefLike + ?Sized,
     I: PredDefLike,
 {
-    let Some(pairings) = Pairings::<G>::new(stored, incoming, predicate_table, heap) else {
+    let Some(pairings) = Pairings::<G>::new(stored, incoming, program, heap) else {
         return false;
     };
     let Some(chosen) = pairings.assign(0, 0, G::empty()) else {
@@ -533,11 +533,11 @@ pub(super) trait PredDefLike {
     ///
     /// Two clauses are also the same clause when one is the other with its
     /// body reordered by a symmetry of their meta clause, read from
-    /// `predicate_table`.
+    /// `program`.
     fn unify<O: PredDefLike>(
         &self,
         other: &O,
-        predicate_table: &PredicateTable,
+        program: &Program,
         heap: &mut QueryHeap,
     ) -> bool {
         // TODO consider if different meta_rules might result in the same clause
@@ -547,9 +547,9 @@ pub(super) trait PredDefLike {
         // A definition has no more predicates than clauses, so the clause
         // count picks the narrowest table that holds its bindings.
         match self.clause_count() {
-            0..=4 => bind_heads::<u16, _, _>(self, other, predicate_table, heap),
-            5..=8 => bind_heads::<[u8; 8], _, _>(self, other, predicate_table, heap),
-            _ => bind_heads::<[u16; 16], _, _>(self, other, predicate_table, heap),
+            0..=4 => bind_heads::<u16, _, _>(self, other, program, heap),
+            5..=8 => bind_heads::<[u8; 8], _, _>(self, other, program, heap),
+            _ => bind_heads::<[u16; 16], _, _>(self, other, program, heap),
         }
     }
 
@@ -708,7 +708,7 @@ pub(super) type KeyProfile = SmallVec<[(usize, SmallVec<[usize; 4]>); PRED_DEF_D
 pub(super) fn key_from_profile(
     profile: &KeyProfile,
     flips: &[usize],
-    predicate_table: &PredicateTable,
+    program: &Program,
 ) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -719,7 +719,7 @@ pub(super) fn key_from_profile(
                 .iter()
                 .map(|pos| if flips.contains(pos) { OWN } else { *pos })
                 .collect();
-            least_reordering(&mut positions, |pos| pos, predicate_table, *clause_idx);
+            least_reordering(&mut positions, |pos| pos, program, *clause_idx);
             (*clause_idx, positions)
         })
         .collect();
@@ -766,22 +766,22 @@ impl PredDefTable {
     pub(super) fn insert(
         &mut self,
         pred_def: PredDef,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
         heap: &mut QueryHeap,
     ) {
         let Some(profile) = pred_def.key_profile(heap) else {
             // Unkeyable (a dependency inserted out of order): scan everything
             // with the same signature, as the whole table once was.
-            if self.unify_against(None, &pred_def, predicate_table, heap) {
+            if self.unify_against(None, &pred_def, program, heap) {
                 return;
             }
-            self.add_def(pred_def, None, predicate_table, symbols, heap);
+            self.add_def(pred_def, None, program, symbols, heap);
             return;
         };
 
-        let primary = key_from_profile(&profile, &[], predicate_table);
-        if self.unify_against(Some(primary), &pred_def, predicate_table, heap) {
+        let primary = key_from_profile(&profile, &[], program);
+        if self.unify_against(Some(primary), &pred_def, program, heap) {
             return;
         }
 
@@ -814,19 +814,19 @@ impl PredDefTable {
                     .filter(|(i, _)| mask & (1 << i) != 0)
                     .map(|(_, &addr)| addr)
                     .collect();
-                let key = key_from_profile(&profile, &flips, predicate_table);
-                if key != primary && self.unify_against(Some(key), &pred_def, predicate_table, heap)
+                let key = key_from_profile(&profile, &flips, program);
+                if key != primary && self.unify_against(Some(key), &pred_def, program, heap)
                 {
                     return;
                 }
             }
-        } else if self.unify_against(None, &pred_def, predicate_table, heap) {
+        } else if self.unify_against(None, &pred_def, program, heap) {
             // Too many subsets to enumerate: the signature scan covers every
             // bucket an alternate key could have named.
             return;
         }
 
-        self.add_def(pred_def, Some(primary), predicate_table, symbols, heap);
+        self.add_def(pred_def, Some(primary), program, symbols, heap);
     }
 
     /// Try to unify `pred_def` onto an existing entry: the ones in `key`'s
@@ -835,7 +835,7 @@ impl PredDefTable {
         &self,
         key: Option<u64>,
         pred_def: &PredDef,
-        predicate_table: &PredicateTable,
+        program: &Program,
         heap: &mut QueryHeap,
     ) -> bool {
         let candidates: &[usize] = match key {
@@ -851,7 +851,7 @@ impl PredDefTable {
             .iter()
             // Pred defs from the same hypothesis are updated with bindings
             // by a successful unification.
-            .any(|&i| self.get(i).unify(pred_def, predicate_table, heap))
+            .any(|&i| self.get(i).unify(pred_def, program, heap))
     }
 
     /// Number of definitions.
@@ -953,7 +953,7 @@ impl PredDefTable {
         &mut self,
         mut pred_def: PredDef,
         key: Option<u64>,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
         heap: &mut QueryHeap,
     ) {
@@ -988,7 +988,7 @@ impl PredDefTable {
             let profile = pred_def
                 .key_profile(heap)
                 .expect("a grounded definition has no unbound positions left to block its key");
-            key_from_profile(&profile, &[], predicate_table)
+            key_from_profile(&profile, &[], program)
         });
 
         let index = self.pred_defs.len();

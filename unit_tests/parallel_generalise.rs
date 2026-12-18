@@ -15,11 +15,11 @@ fn proof_with_hypothesis<'a>(proof_heap: &QueryHeap, meta_subs: Vec<MetaSub>) ->
 
 /// A program heap holding the meta rule `P(X,Y):-Q(X,Y)`, the table to
 /// look it up in, and its arena index. Its substitutions are `[P, Q]`.
-fn prog_with_meta_rule() -> (ProgramHeap, PredicateTable, usize) {
+fn prog_with_meta_rule() -> (ProgramHeap, Program, usize) {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let meta = crate::test_helpers::parse_clause(&mut prog, "P(X,Y):-Q(X,Y),{P,Q}.", symbols);
-    let mut table = PredicateTable::new();
+    let mut table = Program::new();
     let symbol_arity = prog.symbol_arity(meta.head());
     table
         .add_clause_to_predicate(meta.clone(), symbol_arity)
@@ -228,7 +228,7 @@ fn a_search_stops_once_the_collector_has_hung_up() {
     let mut app = App::default().load_code("p.\np:-p.").unwrap();
     let goal = crate::test_helpers::parse_clause(&mut app.prog_heap, "p.", &app.symbols).head();
     let config = ResolutionConfig::default().max_depth(1_000_000);
-    let state = AppState::new(&app.predicate_table, &app.symbols, config);
+    let state = AppState::new(&app.program, &app.symbols, config);
 
     let (tx, rx) = mpsc::sync_channel(1);
     drop(rx);

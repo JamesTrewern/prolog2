@@ -24,7 +24,7 @@ use crate::bindings::{
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap},
     hypothesis::MetaSub,
-    program::PredicateTable,
+    program::Program,
     sld::Proof,
     top_set::{Generaliser, HypothesisMsg, PredDef, SmallH},
 };
@@ -124,8 +124,7 @@ fn generalise_thread(
 
     while proof.prove(&mut query_heap, state) {
         let mut dst = QueryHeap::detached();
-        let (hypothesis, defs) =
-            extract_hypothesis(&proof, &query_heap, &mut dst, state.predicate_table);
+        let (hypothesis, defs) = extract_hypothesis(&proof, &query_heap, &mut dst, state.program);
         if tx
             .send((hypothesis, defs, (dst.cells, dst.var_regs)))
             .is_err()
@@ -148,7 +147,7 @@ fn extract_hypothesis(
     proof: &Proof,
     proof_heap: &QueryHeap,
     dst: &mut QueryHeap,
-    predicate_table: &PredicateTable,
+    program: &Program,
 ) -> (SmallH, Vec<PredDef>) {
     let mut ref_map = HashMap::new();
 
@@ -159,7 +158,7 @@ fn extract_hypothesis(
         .map(|meta_sub| clone_meta_sub(dst, proof_heap, meta_sub, &mut ref_map))
         .collect();
 
-    let pred_defs = PredDef::extract_pred_defs_from_h(&mut meta_subs, predicate_table, dst);
+    let pred_defs = PredDef::extract_pred_defs_from_h(&mut meta_subs, program, dst);
     // Collected, not `into()`: converting a `Vec` keeps its heap buffer.
     (meta_subs.into_iter().collect(), pred_defs)
 }

@@ -17,7 +17,7 @@ pub fn not(
     state: AppState,
 ) -> PredReturn {
     let AppState {
-        predicate_table: _,
+        program: _,
         symbols,
         config,
     } = state;

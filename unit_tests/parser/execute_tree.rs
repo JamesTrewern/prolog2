@@ -2,7 +2,7 @@ use crate::app::SymbolDB;
 use crate::{
     heap::{ProgramHeap, Tag},
     parser::execute_tree::{execute_tree, Namespaces},
-    program::{PredicateRef, PredicateTable},
+    program::{PredicateRef, Program},
 };
 
 use super::super::{build_tree::TokenStream, tokeniser::tokenise};
@@ -11,23 +11,16 @@ use super::super::{build_tree::TokenStream, tokeniser::tokenise};
 fn facts() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut pred_table = PredicateTable::new();
+    let mut program = Program::new();
     let facts = TokenStream::new(tokenise("p(a,b).q(c).").unwrap())
         .parse_all()
         .unwrap();
 
     let [p, q, a, b, c] = ["p", "q", "a", "b", "c"].map(|s| symbols.set_const(s));
 
-    execute_tree(
-        facts,
-        &mut heap,
-        &mut pred_table,
-        &Namespaces::new(),
-        symbols,
-    )
-    .unwrap();
+    execute_tree(facts, &mut heap, &mut program, &Namespaces::new(), symbols).unwrap();
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((p, 2)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((p, 2)).unwrap() {
         let fact = &clauses[0];
         assert_eq!(
             &heap[fact[0]..fact[0] + 4],
@@ -37,7 +30,7 @@ fn facts() {
         panic!()
     }
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((q, 1)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((q, 1)).unwrap() {
         let fact = &clauses[0];
         assert_eq!(
             &heap[fact[0]..fact[0] + 3],
@@ -52,7 +45,7 @@ fn facts() {
 fn rules() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut pred_table = PredicateTable::new();
+    let mut program = Program::new();
     let facts =
         TokenStream::new(tokenise("p(X,Y):-q(X,a),q(Y,b). q(X):-r(X). q(X):-p(X).").unwrap())
             .parse_all()
@@ -60,16 +53,9 @@ fn rules() {
 
     let [p, q, r, a, b] = ["p", "q", "r", "a", "b"].map(|s| symbols.set_const(s));
 
-    execute_tree(
-        facts,
-        &mut heap,
-        &mut pred_table,
-        &Namespaces::new(),
-        symbols,
-    )
-    .unwrap();
+    execute_tree(facts, &mut heap, &mut program, &Namespaces::new(), symbols).unwrap();
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((p, 2)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((p, 2)).unwrap() {
         let rule = &clauses[0];
         assert_eq!(
             &heap[rule[0]..rule[0] + 4],
@@ -87,7 +73,7 @@ fn rules() {
         panic!()
     }
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((q, 1)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((q, 1)).unwrap() {
         let rule = &clauses[0];
         assert_eq!(
             &heap[rule[0]..rule[0] + 3],
@@ -116,20 +102,13 @@ fn rules() {
 fn meta_rule_simple() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut pred_table = PredicateTable::new();
+    let mut program = Program::new();
     let clause = TokenStream::new(tokenise("P(X,Y):-Q(X),R(Y),{P,Q,R}.").unwrap())
         .parse_all()
         .unwrap();
-    execute_tree(
-        clause,
-        &mut heap,
-        &mut pred_table,
-        &Namespaces::new(),
-        symbols,
-    )
-    .unwrap();
+    execute_tree(clause, &mut heap, &mut program, &Namespaces::new(), symbols).unwrap();
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((0, 2)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((0, 2)).unwrap() {
         let meta_rule = &clauses[0];
         assert_eq!(
             &heap[meta_rule[0]..meta_rule[0] + 4],
@@ -158,22 +137,15 @@ fn meta_rule_simple() {
 fn meta_rule_complex() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut pred_table = PredicateTable::new();
+    let mut program = Program::new();
     let clause = TokenStream::new(tokenise("p(X,Y):-Q(X,a),R(Y,b),{Q,R}.").unwrap())
         .parse_all()
         .unwrap();
     let [p, _q, _r, a, b] = ["p", "q", "r", "a", "b"].map(|s| symbols.set_const(s));
 
-    execute_tree(
-        clause,
-        &mut heap,
-        &mut pred_table,
-        &Namespaces::new(),
-        symbols,
-    )
-    .unwrap();
+    execute_tree(clause, &mut heap, &mut program, &Namespaces::new(), symbols).unwrap();
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((p, 2)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((p, 2)).unwrap() {
         let meta_rule = &clauses[0];
         assert_eq!(
             &heap[meta_rule[0]..meta_rule[0] + 4],
@@ -207,7 +179,7 @@ fn meta_rules_with_unconstrained_list() {
     // constrained_vars = {El} = {0}
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut pred_table = PredicateTable::new();
+    let mut program = Program::new();
     let facts = TokenStream::new(tokenise("edge(El,Q1,Q2):-q(Q1),q(Q2),{El},[Q1,Q2].").unwrap())
         .parse_all()
         .unwrap();
@@ -215,16 +187,9 @@ fn meta_rules_with_unconstrained_list() {
     let edge = symbols.set_const("edge");
     let _q = symbols.set_const("q");
 
-    execute_tree(
-        facts,
-        &mut heap,
-        &mut pred_table,
-        &Namespaces::new(),
-        symbols,
-    )
-    .unwrap();
+    execute_tree(facts, &mut heap, &mut program, &Namespaces::new(), symbols).unwrap();
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((edge, 3)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((edge, 3)).unwrap() {
         let meta_rule = &clauses[0];
         // All three are meta_vars
         assert!(meta_rule.meta_var(0).unwrap()); // El
@@ -247,7 +212,7 @@ fn meta_rules_list_only() {
     // constrained_vars = {} (empty)
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut pred_table = PredicateTable::new();
+    let mut program = Program::new();
     let facts = TokenStream::new(tokenise("edge(El,Q1,Q2):-q(Q1),q(Q2),[El,Q1,Q2].").unwrap())
         .parse_all()
         .unwrap();
@@ -255,16 +220,9 @@ fn meta_rules_list_only() {
     let edge = symbols.set_const("edge");
     let _q = symbols.set_const("q");
 
-    execute_tree(
-        facts,
-        &mut heap,
-        &mut pred_table,
-        &Namespaces::new(),
-        symbols,
-    )
-    .unwrap();
+    execute_tree(facts, &mut heap, &mut program, &Namespaces::new(), symbols).unwrap();
 
-    if let PredicateRef::Clauses(clauses) = pred_table.get_predicate((edge, 3)).unwrap() {
+    if let PredicateRef::Clauses(clauses) = program.get_predicate((edge, 3)).unwrap() {
         let meta_rule = &clauses[0];
         // All three are meta_vars
         assert!(meta_rule.meta_var(0).unwrap()); // El
@@ -283,19 +241,12 @@ fn meta_rules_list_only() {
 fn meta_facts() {
     let mut heap = ProgramHeap::new();
     let symbols = &SymbolDB::new();
-    let mut pred_table = PredicateTable::new();
+    let mut program = Program::new();
     let facts = TokenStream::new(tokenise("Map([],[],X),{Map}.").unwrap())
         .parse_all()
         .unwrap();
 
-    execute_tree(
-        facts,
-        &mut heap,
-        &mut pred_table,
-        &Namespaces::new(),
-        symbols,
-    )
-    .unwrap();
+    execute_tree(facts, &mut heap, &mut program, &Namespaces::new(), symbols).unwrap();
 
     // Map is a variable, so we need to check via arity 3
     // The predicate symbol will be Arg 0 (the Map variable)
@@ -441,7 +392,7 @@ mod namespace_tests {
     fn count(app: App, code: &str, symbol: &str, arity: usize) -> usize {
         let app = app.load_code(code).unwrap();
         let symbol = app.symbols.set_const(symbol);
-        app.predicate_table
+        app.program
             .get_predicate_clauses((symbol, arity))
             .map_or(0, |clauses| clauses.len())
     }
@@ -469,7 +420,7 @@ mod namespace_tests {
     fn variants(code: &str, symbol: &str, arity: usize) -> Vec<Vec<Vec<u8>>> {
         let app = comparators().load_code(code).unwrap();
         let symbol = app.symbols.set_const(symbol);
-        app.predicate_table
+        app.program
             .get_predicate_clauses((symbol, arity))
             .unwrap_or_default()
             .iter()
@@ -557,7 +508,7 @@ mod namespace_tests {
             .unwrap();
         let app = app.load_code("p(X):-Q(X),R(X),{Q:cmp,R:other}.").unwrap();
         let symbol = app.symbols.set_const("p");
-        let clauses = app.predicate_table.get_predicate_clauses((symbol, 1));
+        let clauses = app.program.get_predicate_clauses((symbol, 1));
         assert_eq!(clauses.unwrap().len(), 6);
     }
 

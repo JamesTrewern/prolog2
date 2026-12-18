@@ -6,7 +6,7 @@ use super::{check_constraints, Hypothesis, MetaSub, MetaSubTrait};
 use crate::bindings::{VarBind::*, VarReg};
 use crate::{
     heap::{Heap, QueryHeap},
-    program::{BitFlag64, Clause, PredicateTable},
+    program::{BitFlag64, Clause, Program},
     utils::BitFlag,
     HYPOTHESIS_DEFAULT_SIZE,
 };
@@ -115,20 +115,20 @@ impl ActiveHypothesis {
     pub fn to_string(
         &self,
         heap: &mut impl Heap,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
     ) -> String {
-        Hypothesis::to_string(self, heap, predicate_table, symbols)
+        Hypothesis::to_string(self, heap, program, symbols)
     }
 
     /// As [`Self::to_string`], one string per clause.
     pub fn clause_strings(
         &self,
         heap: &mut impl Heap,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
     ) -> Vec<String> {
-        Hypothesis::clause_strings(self, heap, predicate_table, symbols)
+        Hypothesis::clause_strings(self, heap, program, symbols)
     }
 
     pub fn invented_pred_count(&self) -> usize {
@@ -151,13 +151,13 @@ impl Hypothesis for ActiveHypothesis {
         self.meta_subs.len()
     }
 
-    fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause {
-        self.meta_subs[index].template(predicate_table)
+    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause {
+        self.meta_subs[index].template(program)
     }
 
-    fn unbound_meta_constant(&self, heap: &impl Heap, predicate_table: &PredicateTable) -> bool {
+    fn unbound_meta_constant(&self, heap: &impl Heap, program: &Program) -> bool {
         self.meta_subs.iter().any(|meta_sub| {
-            let clause = meta_sub.template(predicate_table);
+            let clause = meta_sub.template(program);
             let Some(meta_data) = &clause.meta_data else {
                 return false;
             };
@@ -212,8 +212,8 @@ impl Hypothesis for &ActiveHypothesis {
         Hypothesis::len(*self)
     }
 
-    fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause {
-        Hypothesis::template(*self, index, predicate_table)
+    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause {
+        Hypothesis::template(*self, index, program)
     }
 
     fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {

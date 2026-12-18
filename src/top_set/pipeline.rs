@@ -31,7 +31,7 @@ use crate::{
     heap::{ProgramHeap, QueryHeap},
     hypothesis::{Hypothesis, OwnedPackedH, PackedH, PackedMetaSubGroups},
     parser::{build_clause, tokenise, TokenStream},
-    program::{PredicateTable, SymbolArity},
+    program::{Program, SymbolArity},
     Error, Result,
 };
 
@@ -104,7 +104,7 @@ pub(crate) fn learn<G: Generaliser>(
         let (messages, progress) = G::start(scope, &pos_goals, state, heap);
         merge_messages(
             messages,
-            state.predicate_table,
+            state.program,
             state.symbols,
             heap,
             &progress,
@@ -311,7 +311,7 @@ fn specialise_and_reduce_as<B: ExampleSet>(
             &hypothesis,
             &targets,
             ctx.heap,
-            ctx.state.predicate_table,
+            ctx.state.program,
             ctx.state.symbols,
         ));
 
@@ -338,12 +338,12 @@ fn hypothesis_string(
     hypothesis: &PackedH<'_>,
     targets: &[SymbolArity],
     heap: &ProgramHeap,
-    predicate_table: &PredicateTable,
+    program: &Program,
     symbols: &SymbolDB,
 ) -> String {
     // Clauses are built to be printed, on a scratch heap.
     let mut scratch = QueryHeap::new(heap);
-    let clauses = hypothesis.inlined(targets, &mut scratch, predicate_table, symbols);
+    let clauses = hypothesis.inlined(targets, &mut scratch, program, symbols);
     let mut buffer = String::new();
     for clause in &clauses {
         buffer += &clause.to_string(&scratch, symbols);

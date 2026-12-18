@@ -711,7 +711,7 @@ fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
 
     let mut literals = Vec::new();
     for index in 0..hypothesis.len() {
-        let template = hypothesis.template(index, ctx.state.predicate_table);
+        let template = hypothesis.template(index, ctx.state.program);
         let threshold = template
             .meta_threshold()
             .expect("a hypothesis clause instantiates a meta clause");
@@ -930,7 +930,7 @@ pub(super) fn report_positive<B: ExampleSet>(
             .test_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
         meta_subs
             .as_slice()
-            .clause_strings(heap, ctx.state.predicate_table, ctx.state.symbols)
+            .clause_strings(heap, ctx.state.program, ctx.state.symbols)
     };
 
     let name = heap.term_string(pos_goals[positive.pos], ctx.state.symbols);
@@ -1021,7 +1021,7 @@ pub(super) fn report_positive<B: ExampleSet>(
                 .collect();
             let clauses = meta_subs.as_slice().clause_strings(
                 &mut heap,
-                ctx.state.predicate_table,
+                ctx.state.program,
                 ctx.state.symbols,
             );
             report.list("Definition", clauses);
@@ -1128,7 +1128,7 @@ pub(super) fn report_positive<B: ExampleSet>(
         let meta_subs = ctx.pdt.union_meta_subs(sub_hypotheses, ctx.heap);
         let clauses = meta_subs.as_slice().clause_strings(
             &mut heap,
-            ctx.state.predicate_table,
+            ctx.state.program,
             ctx.state.symbols,
         );
         report.list(

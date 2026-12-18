@@ -8,7 +8,7 @@ use crate::{
         TreeClause,
     },
     predicate_modules::PredicateModule,
-    program::{Clause, PredicateTable},
+    program::{Clause, Program},
     term_utils::{const_string, TermPrint},
     ResolutionConfig,
 };
@@ -112,7 +112,7 @@ pub(crate) fn test_symbols() -> &'static SymbolDB {
 
 /// Add each clause to `table` under its symbol and arity, in order.
 pub(crate) fn add_clauses(
-    table: &mut PredicateTable,
+    table: &mut Program,
     clauses: impl IntoIterator<Item = ((usize, usize), Clause)>,
 ) {
     for (symbol_arity, clause) in clauses {
@@ -124,7 +124,7 @@ pub(crate) fn add_clauses(
 
 /// Where the table's copy of `clause` sits in its clause arena: what a
 /// `MetaSub` records as its `clause_idx`.
-pub(crate) fn clause_index(table: &PredicateTable, clause: &Clause) -> usize {
+pub(crate) fn clause_index(table: &Program, clause: &Clause) -> usize {
     (0..)
         .map_while(|index| table.clause_at(index))
         .position(|stored| stored == clause)

@@ -16,7 +16,7 @@ use crate::{
     heap::Heap,
     parser::ParserError,
     program::{
-        PredicateTable, {Clause, MAX_ARG},
+        Program, {Clause, MAX_ARG},
     },
     Error,
 };
@@ -421,7 +421,7 @@ fn expand_namespaces(
 pub(crate) fn execute_tree(
     syntax_tree: Vec<TreeClause>,
     heap: &mut impl Heap,
-    pred_table: &mut PredicateTable,
+    program: &mut Program,
     namespaces: &Namespaces,
     symbols: &SymbolDB,
 ) -> crate::Result<()> {
@@ -458,7 +458,7 @@ pub(crate) fn execute_tree(
         for (literals, meta_vars) in variants {
             let clause = build_clause(literals, meta_vars, heap, false, symbols);
             let symbol_arity = heap.symbol_arity(clause[0]);
-            pred_table
+            program
                 .add_clause_to_predicate(clause, symbol_arity)
                 .expect("a parsed clause never targets a built-in predicate function");
         }

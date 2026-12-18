@@ -9,7 +9,7 @@ use super::{
 use crate::bindings::{Substitution, VarReg};
 use crate::{
     heap::{Heap, QueryHeap},
-    program::{BitFlag64, Clause, PredicateTable, SymbolArity},
+    program::{BitFlag64, Clause, Program, SymbolArity},
     resolution::build,
 };
 
@@ -38,8 +38,8 @@ pub trait Hypothesis {
     fn len(&self) -> usize;
 
     /// The meta clause that clause `index` instantiates. Its index must be
-    /// good for `predicate_table`.
-    fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause;
+    /// good for `program`.
+    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause;
 
     /// Load clause `index`'s substitution into `meta_regs`, the registers
     /// of its template's meta variables.
@@ -48,7 +48,7 @@ pub trait Hypothesis {
     /// Whether a learned clause has a meta variable that stands for a
     /// constant and is still unbound. A meta variable standing for a
     /// predicate may be: it names an invented predicate.
-    fn unbound_meta_constant(&self, _heap: &impl Heap, _predicate_table: &PredicateTable) -> bool {
+    fn unbound_meta_constant(&self, _heap: &impl Heap, _program: &Program) -> bool {
         false
     }
 
@@ -73,12 +73,12 @@ pub trait Hypothesis {
     fn clause_strings(
         &self,
         heap: &mut impl Heap,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
     ) -> Vec<String> {
         let heap_point = heap.heap_point();
         let strings = self
-            .clauses(heap, predicate_table)
+            .clauses(heap, program)
             .iter()
             .map(|clause| clause.to_string(heap, symbols))
             .collect();
@@ -88,10 +88,10 @@ pub trait Hypothesis {
 
     /// Each clause built onto `heap` and left there. Its first-order
     /// variables stay `Arg` cells.
-    fn clauses(&self, heap: &mut impl Heap, predicate_table: &PredicateTable) -> ClauseH {
+    fn clauses(&self, heap: &mut impl Heap, program: &Program) -> ClauseH {
         (0..self.len())
             .map(|index| {
-                let template = self.template(index, predicate_table);
+                let template = self.template(index, program);
                 let threshold = template
                     .meta_threshold()
                     .expect("a hypothesis clause instantiates a meta clause");
@@ -118,21 +118,21 @@ pub trait Hypothesis {
         &self,
         keep: &[SymbolArity],
         heap: &mut impl Heap,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
     ) -> ClauseH {
-        let clauses = self.clauses(heap, predicate_table);
-        inline::inline(clauses, keep, heap, predicate_table, symbols)
+        let clauses = self.clauses(heap, program);
+        inline::inline(clauses, keep, heap, program, symbols)
     }
 
     /// [`Self::clause_strings`], one per line.
     fn to_string(
         &self,
         heap: &mut impl Heap,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
     ) -> String {
-        self.clause_strings(heap, predicate_table, symbols)
+        self.clause_strings(heap, program, symbols)
             .join("\n")
     }
 
@@ -160,8 +160,8 @@ impl Hypothesis for &PackedH<'_> {
         <[_]>::len(self)
     }
 
-    fn template<'t>(&'t self, index: usize, predicate_table: &'t PredicateTable) -> &'t Clause {
-        self[index].template(predicate_table)
+    fn template<'t>(&'t self, index: usize, program: &'t Program) -> &'t Clause {
+        self[index].template(program)
     }
 
     fn load_sub(&self, index: usize, meta_regs: &mut [VarReg]) {
@@ -183,7 +183,7 @@ impl Hypothesis for ClauseH {
         <[_]>::len(self)
     }
 
-    fn template<'t>(&'t self, index: usize, _predicate_table: &'t PredicateTable) -> &'t Clause {
+    fn template<'t>(&'t self, index: usize, _program: &'t Program) -> &'t Clause {
         &self[index]
     }
 
@@ -191,7 +191,7 @@ impl Hypothesis for ClauseH {
         debug_assert!(meta_regs.is_empty());
     }
 
-    fn clauses(&self, _heap: &mut impl Heap, _predicate_table: &PredicateTable) -> ClauseH {
+    fn clauses(&self, _heap: &mut impl Heap, _program: &Program) -> ClauseH {
         self.clone()
     }
 }

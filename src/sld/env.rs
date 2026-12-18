@@ -10,7 +10,7 @@ use crate::{
     heap::{Heap, HeapPoint, QueryHeap},
     hypothesis::Hypothesis,
     predicate_modules::{FnChoice, PredReturn, PredicateFunction},
-    program::PredicateTable,
+    program::Program,
     resolution::{
         call, expand, expand_hypothesis, try_clause, try_hypothesis, Call, Choices, Learned,
     },
@@ -92,12 +92,12 @@ impl<'a> Env<'a> {
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
-        predicate_table: &'a PredicateTable,
+        program: &'a Program,
         protect: bool,
     ) {
         self.got_choices = true;
         self.heap_point = heap.heap_point();
-        self.strategy = match call(heap, self.goal, hypothesis, predicate_table, protect) {
+        self.strategy = match call(heap, self.goal, hypothesis, program, protect) {
             Call::Conjunction(goals) => Strategy::Conjunction {
                 goals,
                 expanded: false,
@@ -188,7 +188,7 @@ impl<'a> Env<'a> {
         state: AppState<'a>,
     ) -> Option<Vec<Env<'a>>> {
         let AppState {
-            predicate_table,
+            program,
             symbols,
             config,
         } = state;
@@ -208,7 +208,7 @@ impl<'a> Env<'a> {
             Strategy::Clause { .. } => self.try_clause(
                 heap,
                 hypothesis,
-                predicate_table,
+                program,
                 symbols,
                 H::LEARNS && hypothesis.len() < config.max_clause,
                 config.debug,
@@ -288,7 +288,7 @@ impl<'a> Env<'a> {
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &mut H,
-        predicate_table: &'a PredicateTable,
+        program: &'a Program,
         symbols: &SymbolDB,
         allow_new_clause: bool,
         debug: bool,
@@ -338,8 +338,7 @@ impl<'a> Env<'a> {
                 );
             }
 
-            let (new_goals, learned) =
-                expand(heap, self.goal, clause, &mut substitution, predicate_table);
+            let (new_goals, learned) = expand(heap, self.goal, clause, &mut substitution, program);
 
             if let Some(Learned {
                 meta_sub,
@@ -374,7 +373,7 @@ impl<'a> Env<'a> {
                         "[ADD_CLAUSE|{}] {}\n[HYPOTHESIS]:\n{}",
                         self.depth,
                         heap.term_string(self.goal, symbols),
-                        hypothesis.to_string(heap, predicate_table, symbols)
+                        hypothesis.to_string(heap, program, symbols)
                     );
                 }
             }
@@ -383,9 +382,7 @@ impl<'a> Env<'a> {
         }
 
         // Every program clause is spent; the hypothesis is tried last.
-        if let Some(children) =
-            self.try_hypothesis(heap, hypothesis, predicate_table, symbols, debug)
-        {
+        if let Some(children) = self.try_hypothesis(heap, hypothesis, program, symbols, debug) {
             return Some(children);
         }
 
@@ -413,7 +410,7 @@ impl<'a> Env<'a> {
         &mut self,
         heap: &mut QueryHeap,
         hypothesis: &H,
-        predicate_table: &'a PredicateTable,
+        program: &'a Program,
         symbols: &SymbolDB,
         debug: bool,
     ) -> Option<Vec<Env<'a>>> {
@@ -432,12 +429,12 @@ impl<'a> Env<'a> {
             );
 
             if debug {
-                let template = hypothesis.template(index, predicate_table);
+                let template = hypothesis.template(index, program);
                 eprintln!("[CALL|H{index}] {}", template.to_string(heap, symbols));
             }
 
             let Some((template, mut substitution)) =
-                try_hypothesis(heap, self.goal, index, hypothesis, predicate_table, protect)
+                try_hypothesis(heap, self.goal, index, hypothesis, program, protect)
             else {
                 continue;
             };

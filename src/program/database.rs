@@ -88,7 +88,7 @@ struct ArityBlock {
 /// *positional* indices into `predicates`, which every insertion shifts.
 #[derive(Debug)]
 #[cfg_attr(test, derive(PartialEq))]
-pub struct PredicateTable {
+pub struct Program {
     predicates: Vec<PredicateEntry>,
     /// Every clause in the program, laid out as described on [`ArityBlock`].
     clauses: Vec<Clause>,
@@ -96,15 +96,15 @@ pub struct PredicateTable {
     blocks: Vec<ArityBlock>,
 }
 
-impl Default for PredicateTable {
+impl Default for Program {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl PredicateTable {
+impl Program {
     pub fn new() -> Self {
-        PredicateTable {
+        Program {
             predicates: vec![],
             clauses: vec![],
             blocks: vec![],
@@ -391,7 +391,7 @@ impl PredicateTable {
 /// `Vec` would bypass the arena bookkeeping in [`PredicateTable::shift_up`]
 /// and leave the ranges pointing at the
 /// wrong clauses.
-impl Deref for PredicateTable {
+impl Deref for Program {
     type Target = Vec<PredicateEntry>;
 
     fn deref(&self) -> &Self::Target {
@@ -400,5 +400,5 @@ impl Deref for PredicateTable {
 }
 
 #[cfg(test)]
-#[path = "../../unit_tests/program/predicate_table.rs"]
+#[path = "../../unit_tests/program/program.rs"]
 mod tests;

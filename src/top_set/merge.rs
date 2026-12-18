@@ -28,7 +28,7 @@ use crate::{
         Tag::{Con, ELis, Flt, Int, Stri, Var},
     },
     hypothesis::{MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSubGroups},
-    program::PredicateTable,
+    program::Program,
 };
 
 /// The clauses of one sub hypothesis, less those of the predicates it
@@ -62,7 +62,7 @@ pub(crate) type HypothesisMsg = (SmallH, Vec<PredDef>, (Vec<Cell>, Vec<VarReg>))
 /// meta clause's symmetries allow.
 pub(super) fn merge_messages(
     messages: impl IntoIterator<Item = HypothesisMsg>,
-    predicate_table: &PredicateTable,
+    program: &Program,
     symbols: &SymbolDB,
     heap: &ProgramHeap,
     progress: &impl Display,
@@ -98,7 +98,7 @@ pub(super) fn merge_messages(
             for meta_sub in &mut pred_def.meta_subs {
                 terms.intern_sub(meta_sub, &msg_heap, &mut acc_heap);
             }
-            pdt.insert(pred_def, predicate_table, symbols, &mut acc_heap);
+            pdt.insert(pred_def, program, symbols, &mut acc_heap);
         }
 
         //Inline variable bindings from pred def unification
@@ -134,7 +134,7 @@ pub(super) fn merge_messages(
             least_reordering(
                 &mut meta_sub.bindings,
                 |binding| binding.0,
-                predicate_table,
+                program,
                 meta_sub.clause_idx,
             );
         }

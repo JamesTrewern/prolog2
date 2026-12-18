@@ -92,7 +92,7 @@ impl<B: BitFlag> HProfile<B> {
 
         let n_literals: usize = meta_subs
             .iter()
-            .map(|meta_sub| meta_sub.template(ctx.state.predicate_table).body().len())
+            .map(|meta_sub| meta_sub.template(ctx.state.program).body().len())
             .sum();
         Self {
             h,

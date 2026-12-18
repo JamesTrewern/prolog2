@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use crate::{
     heap::{Heap, Tag::*},
     hypothesis::ClauseH,
-    program::{Clause, PredicateTable, SymbolArity},
+    program::{Clause, Program, SymbolArity},
 };
 
 /// `clauses` with every call to an unfoldable predicate replaced by that
@@ -41,7 +41,7 @@ pub(super) fn inline(
     mut clauses: ClauseH,
     keep: &[SymbolArity],
     heap: &mut impl Heap,
-    predicate_table: &PredicateTable,
+    program: &Program,
     symbols: &SymbolDB,
 ) -> ClauseH {
     if clauses.iter().any(|clause| has_var_cell(clause, heap)) {
@@ -49,7 +49,7 @@ pub(super) fn inline(
     }
 
     // Each pass removes one definition, so this ends.
-    while let Some(index) = unfoldable(&clauses, keep, heap, predicate_table) {
+    while let Some(index) = unfoldable(&clauses, keep, heap, program) {
         let def = clauses.remove(index);
         let key = heap.symbol_arity(def.head());
         let head_args = head_arg_ids(def.head(), heap).expect("checked by `unfoldable`");
@@ -105,7 +105,7 @@ fn unfoldable(
     clauses: &[Clause],
     keep: &[SymbolArity],
     heap: &impl Heap,
-    predicate_table: &PredicateTable,
+    program: &Program,
 ) -> Option<usize> {
     let keys: Vec<SymbolArity> = clauses
         .iter()
@@ -122,7 +122,7 @@ fn unfoldable(
         };
         keys.iter().filter(|&&other| other == key).count() == 1
             && !keep.contains(&key)
-            && predicate_table.get_predicate(key).is_none()
+            && program.get_predicate(key).is_none()
             && !calls(def)
             && head_arg_ids(def.head(), heap).is_some()
             && clauses.iter().any(calls)

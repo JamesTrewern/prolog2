@@ -9,7 +9,7 @@ use crate::term_utils::*;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*},
     hypothesis::{ActiveHypothesis, MetaSub, MetaSubTrait, PackedMetaSubGroups},
-    program::{Clause, PredicateTable},
+    program::{Clause, Program},
     resolution::build,
     sld::Proof,
     test_helpers::{add_clauses, clause_index, parse_clause},
@@ -23,11 +23,11 @@ impl PredDef {
     /// [`Self::extract_pred_defs_from_h`] for a hypothesis the tests built.
     pub(in crate::top_set) fn extract_from_test_hypothesis(
         meta_subs: &mut SmallVec<[MetaSub; crate::HYPOTHESIS_DEFAULT_SIZE]>,
-        predicate_table: &PredicateTable,
+        program: &Program,
         heap: &impl Heap,
     ) -> Vec<Self> {
         let mut rest = std::mem::take(meta_subs).into_vec();
-        let pred_defs = Self::extract_pred_defs_from_h(&mut rest, predicate_table, heap);
+        let pred_defs = Self::extract_pred_defs_from_h(&mut rest, program, heap);
         *meta_subs = rest.into();
         pred_defs
     }
@@ -71,12 +71,12 @@ impl PredDefTable {
     pub(in crate::top_set) fn extract_pred_defs_from_h(
         &mut self,
         meta_subs: &mut SmallVec<[MetaSub; crate::HYPOTHESIS_DEFAULT_SIZE]>,
-        predicate_table: &PredicateTable,
+        program: &Program,
         symbols: &SymbolDB,
         heap: &mut QueryHeap,
     ) {
-        for pred_def in PredDef::extract_from_test_hypothesis(meta_subs, predicate_table, heap) {
-            self.insert(pred_def, predicate_table, symbols, heap);
+        for pred_def in PredDef::extract_from_test_hypothesis(meta_subs, program, heap) {
+            self.insert(pred_def, program, symbols, heap);
         }
     }
 
@@ -118,8 +118,8 @@ fn get_const_ids<const N: usize>(symbols: &SymbolDB, names: [&'static str; N]) -
 }
 
 /// A predicate table holding `rules`.
-fn table_of(prog: &ProgramHeap, rules: &[&Clause]) -> PredicateTable {
-    let mut table = PredicateTable::new();
+fn table_of(prog: &ProgramHeap, rules: &[&Clause]) -> Program {
+    let mut table = Program::new();
     add_clauses(
         &mut table,
         rules
@@ -153,7 +153,7 @@ fn instantiate_meta_rule(
 fn build_hypothesis<const N: usize, const M: usize>(
     meta_rules: [(&Clause, usize); N],
     meta_binds: [(usize, &[VarBind]); M],
-    table: &PredicateTable,
+    table: &Program,
     heap: &mut QueryHeap,
 ) -> ActiveHypothesis {
     let mut h = ActiveHypothesis::default();
