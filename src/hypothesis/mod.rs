@@ -15,21 +15,7 @@ mod inline;
 mod meta_sub;
 
 pub use active_hypothesis::ActiveHypothesis;
-pub(crate) use hypothesis_trait::Hypothesis;
+pub(crate) use hypothesis_trait::{ClauseH, Hypothesis, OwnedPackedH, PackedH};
 pub(crate) use meta_sub::{
     constraints_hold, MetaSub, MetaSubGroup, MetaSubTrait, PackedMetaSub, PackedMetaSubGroups,
 };
-
-use crate::program::Clause;
-
-/// A ground hypothesis: clauses borrowed from a [`PackedMetaSubGroups`],
-/// from any of its groups. Read through `&PackedH`.
-pub(crate) type PackedH<'a> = [&'a PackedMetaSub];
-
-/// A [`PackedH`] that owns its list of clauses, so clauses can be
-/// added and removed.
-pub(crate) type OwnedPackedH<'a> = Vec<&'a PackedMetaSub>;
-
-/// Hypothesis described by an array of [`Clause`] structs.
-/// literals are compiled to the heap and stored in [`Clause`].
-pub(crate) type ClauseH = Vec<Clause>;

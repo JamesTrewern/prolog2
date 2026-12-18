@@ -10,7 +10,7 @@
 use crate::app::SymbolDB;
 
 use super::{
-    active_hypothesis::EMPTY, inline, ActiveHypothesis, ClauseH, MetaSub, MetaSubTrait, PackedH,
+    active_hypothesis::EMPTY, inline, ActiveHypothesis, MetaSub, MetaSubTrait, PackedMetaSub,
 };
 use crate::bindings::{Substitution, VarReg};
 use crate::{
@@ -18,6 +18,18 @@ use crate::{
     program::{BitFlag64, Clause, Program, SymbolArity},
     resolution::build,
 };
+
+/// A ground hypothesis: clauses borrowed from a [`PackedMetaSubGroups`],
+/// from any of its groups. Read through `&PackedH`.
+pub(crate) type PackedH<'a> = [&'a PackedMetaSub];
+
+/// A [`PackedH`] that owns its list of clauses, so clauses can be
+/// added and removed.
+pub(crate) type OwnedPackedH<'a> = Vec<&'a PackedMetaSub>;
+
+/// Hypothesis described by an array of [`Clause`] structs.
+/// literals are compiled to the heap and stored in [`Clause`].
+pub(crate) type ClauseH = Vec<Clause>;
 
 /// The clauses a [`Proof`](crate::sld::Proof) resolves goals against
 /// besides the program's own, in whichever form they are held:
