@@ -310,7 +310,7 @@ mod hypothesis_resolution_tests {
     }
 
     #[test]
-    fn test_meta_subs_resolve_as_the_hypothesis_they_were_packed_from() {
+    fn checked_meta_subs_resolve_as_the_hypothesis_they_were_packed_from() {
         let mut app = app(1);
         let learn = goal(&mut app, "t(a).");
         let cases = [

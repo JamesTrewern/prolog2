@@ -11,7 +11,7 @@ pub(crate) type SymbolArity = (usize, usize);
 /// table's arena.
 ///
 /// The clause variant holds a *range*, not the clauses themselves: every
-/// clause in the program lives in one [`PredicateTable::clauses`] vector, so
+/// clause in the program lives in one [`Program::clauses`] vector, so
 /// that walking the clauses of several predicates in a row -- which is what
 /// gathering choices for a variable-predicate goal does -- stays within one
 /// allocation instead of chasing a separate boxed slice per predicate.
@@ -56,13 +56,13 @@ pub struct PredicateEntry {
 ///
 /// Within a block, the clauses of *body* predicates are packed at the front,
 /// in `range.start..body_end`. That is what lets
-/// [`PredicateTable::get_body_clauses`] return a single slice: the body
+/// [`Program::get_body_clauses`] return a single slice: the body
 /// clauses of a given arity are contiguous even though they belong to several
 /// different predicates, because grouping by arity is a coarser partition
 /// than grouping by predicate, so both runs can be contiguous at once.
 ///
 /// This layout is deliberately independent of the order of
-/// [`PredicateTable::predicates`], which is sorted by `(symbol, arity)` --
+/// [`Program::predicates`], which is sorted by `(symbol, arity)` --
 /// symbol first -- and so does not group arities together at all. The ranges
 /// held by the entries are therefore *not* monotonic in entry order.
 #[derive(PartialEq, Eq, Debug, Clone)]
@@ -388,7 +388,7 @@ impl Program {
 /// they did when the table was a bare `Vec`.
 ///
 /// Deliberately not `DerefMut`: inserting or removing an entry through the
-/// `Vec` would bypass the arena bookkeeping in [`PredicateTable::shift_up`]
+/// `Vec` would bypass the arena bookkeeping in [`Program::shift_up`]
 /// and leave the ranges pointing at the
 /// wrong clauses.
 impl Deref for Program {

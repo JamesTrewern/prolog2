@@ -26,12 +26,12 @@ pub trait TermCopy: Heap {
     }
 
     /// Clone a term, inlining bound variables and giving each unbound
-    /// variable a fresh one. `ref_map` maps a variable to its fresh one, and
+    /// variable a fresh one. `var_map` maps a variable to its fresh one, and
     /// may be shared between calls to keep variables shared between terms.
-    fn clone_term(&mut self, addr: usize, ref_map: &mut HashMap<usize, usize>) {
+    fn clone_term(&mut self, addr: usize, var_map: &mut HashMap<usize, usize>) {
         let mut walk = TermWalk::new(addr);
         while let Some(cell) = walk.next_cell(self) {
-            push_clone(self, cell, ref_map);
+            push_clone(self, cell, var_map);
         }
     }
 
@@ -40,11 +40,11 @@ pub trait TermCopy: Heap {
         &mut self,
         other: &impl Heap,
         addr: usize,
-        ref_map: &mut HashMap<usize, usize>,
+        var_map: &mut HashMap<usize, usize>,
     ) {
         let mut walk = TermWalk::new(addr);
         while let Some(cell) = walk.next_cell(other) {
-            push_clone(self, cell, ref_map);
+            push_clone(self, cell, var_map);
         }
     }
 }
@@ -52,15 +52,15 @@ pub trait TermCopy: Heap {
 impl<H: Heap> TermCopy for H {}
 
 /// Push one cell of a term being cloned: an unbound variable as its fresh
-/// one in `ref_map`, made on first sight, and any other cell as it is.
-fn push_clone(heap: &mut impl Heap, (tag, value): Cell, ref_map: &mut HashMap<usize, usize>) {
+/// one in `var_map`, made on first sight, and any other cell as it is.
+fn push_clone(heap: &mut impl Heap, (tag, value): Cell, var_map: &mut HashMap<usize, usize>) {
     if tag != Var {
         heap.heap_push((tag, value));
-    } else if let Some(var_id) = ref_map.get(&value) {
+    } else if let Some(var_id) = var_map.get(&value) {
         heap.heap_push((tag, *var_id));
     } else {
         let var_id = heap.set_var(None);
-        ref_map.insert(value, var_id);
+        var_map.insert(value, var_id);
     }
 }
 

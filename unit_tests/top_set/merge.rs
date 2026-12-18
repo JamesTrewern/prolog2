@@ -233,7 +233,7 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
 
 #[test]
 #[should_panic(expected = "Not all variable predicates given constant terms")]
-fn merge_panics_if_a_ref_cell_survives_grounding() {
+fn merge_panics_if_a_var_cell_survives_grounding() {
     // A term holding a variable that no pred_def grounds must trip the
     // same guard `learn` relies on never firing.
     let symbols = &SymbolDB::new();

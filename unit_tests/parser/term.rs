@@ -27,7 +27,7 @@ fn encode_argument() {
 }
 
 #[test]
-fn encode_ref() {
+fn encode_var() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let mut heap = QueryHeap::new(&prog);

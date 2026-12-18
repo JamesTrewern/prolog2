@@ -29,14 +29,14 @@ fn prog_with_meta_rule() -> (ProgramHeap, Program, usize) {
 }
 
 #[test]
-fn clone_var_reg_reuses_ref_map_for_repeated_unbound_variable() {
+fn clone_var_reg_reuses_var_map_for_repeated_unbound_variable() {
     let mut proof_heap = QueryHeap::new(&[]);
     let v = proof_heap.new_var(VarReg::UNBOUND);
     let mut dst = QueryHeap::detached();
-    let mut ref_map = HashMap::new();
+    let mut var_map = HashMap::new();
 
-    let first = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut ref_map);
-    let second = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut ref_map);
+    let first = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut var_map);
+    let second = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut var_map);
 
     assert!(
         first.var(),
@@ -56,13 +56,13 @@ fn clone_var_reg_clones_a_direct_address_binding() {
     let addr_q = proof_heap.heap_push((Con, sym));
 
     let mut dst = QueryHeap::detached();
-    let mut ref_map = HashMap::new();
+    let mut var_map = HashMap::new();
 
     let cloned = clone_var_reg(
         &mut dst,
         &proof_heap,
         VarReg::from_addr(addr_q),
-        &mut ref_map,
+        &mut var_map,
     );
 
     assert!(cloned.addr());
@@ -82,9 +82,9 @@ fn clone_var_reg_inlines_a_variable_bound_since_the_meta_sub_was_recorded() {
     proof_heap.bind(v, Addr(addr_p));
 
     let mut dst = QueryHeap::detached();
-    let mut ref_map = HashMap::new();
+    let mut var_map = HashMap::new();
 
-    let cloned = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut ref_map);
+    let cloned = clone_var_reg(&mut dst, &proof_heap, VarReg::from_var(v), &mut var_map);
 
     assert!(
         cloned.addr(),
@@ -104,8 +104,8 @@ fn clone_meta_sub_preserves_clause_idx_and_translates_subs() {
     };
 
     let mut dst = QueryHeap::detached();
-    let mut ref_map = HashMap::new();
-    let cloned = clone_meta_sub(&mut dst, &proof_heap, &meta_sub, &mut ref_map);
+    let mut var_map = HashMap::new();
+    let cloned = clone_meta_sub(&mut dst, &proof_heap, &meta_sub, &mut var_map);
 
     assert_eq!(cloned.clause_idx, 7);
     assert_eq!(cloned.bindings.len(), 2);
@@ -153,7 +153,7 @@ fn extract_hypothesis_lifts_predicate_variable_headed_clauses() {
     // `Var(X,Y):-Var(X,Y)` -- the head predicate is a variable, so the
     // clause is lifted into a PredDef, and the variable repeated in its
     // MetaSub must land on a single destination variable (the shared
-    // `ref_map`).
+    // `var_map`).
     let (prog, table, clause_idx) = prog_with_meta_rule();
     let mut proof_heap = QueryHeap::new(&prog);
     let pred_var = proof_heap.new_var(VarReg::UNBOUND);
@@ -187,7 +187,7 @@ fn extract_hypothesis_lifts_predicate_variable_headed_clauses() {
 }
 
 #[test]
-fn extract_hypothesis_uses_a_fresh_ref_map_each_call() {
+fn extract_hypothesis_uses_a_fresh_var_map_each_call() {
     // Two "solutions" of the same proof can legitimately reuse the same
     // proof-heap var id (backtracking resets and reassigns registers).
     // Each call to `extract_hypothesis` must still land on a distinct

@@ -112,12 +112,7 @@ impl ActiveHypothesis {
 
     /// The clauses as text, one per line. Each is built onto `heap` to be
     /// printed, and the heap is then put back as it was.
-    pub fn to_string(
-        &self,
-        heap: &mut impl Heap,
-        program: &Program,
-        symbols: &SymbolDB,
-    ) -> String {
+    pub fn to_string(&self, heap: &mut impl Heap, program: &Program, symbols: &SymbolDB) -> String {
         Hypothesis::to_string(self, heap, program, symbols)
     }
 

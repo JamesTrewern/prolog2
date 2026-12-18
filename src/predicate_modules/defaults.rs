@@ -93,7 +93,7 @@ pub fn univ(
 // Type checks
 // ---------------------------------------------------------------------------
 
-/// `is_var/1`: succeeds if the argument is an unbound variable.
+/// `var/1`: succeeds if the argument is an unbound variable.
 pub fn is_var(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Var).into()
 }
@@ -102,7 +102,7 @@ pub fn non_var(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppSt
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 != Var).into()
 }
 
-/// `is_const/1`: succeeds if the argument is a constant (atom).
+/// `const/1`: succeeds if the argument is a constant (atom).
 pub fn is_const(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
@@ -112,7 +112,7 @@ pub fn is_const(
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Con).into()
 }
 
-/// `is_const/1`: succeeds if the argument is a constant (atom).
+/// `valid_functor/1`: succeeds if the argument is a constant or an unbound variable.
 pub fn valid_functor(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
@@ -123,12 +123,12 @@ pub fn valid_functor(
     (tag == Con || tag == Var).into()
 }
 
-/// `is_int/1`: succeeds if the argument is an integer.
+/// `int/1`: succeeds if the argument is an integer.
 pub fn is_int(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Int).into()
 }
 
-/// `is_float/1`: succeeds if the argument is a float.
+/// `float/1`: succeeds if the argument is a float.
 pub fn is_float(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
@@ -138,7 +138,7 @@ pub fn is_float(
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Flt).into()
 }
 
-/// `is_number/1`: succeeds if the argument is an integer or a float.
+/// `number/1`: succeeds if the argument is an integer or a float.
 pub fn is_number(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
@@ -152,7 +152,7 @@ pub fn is_number(
     .into()
 }
 
-/// `is_string/1`: succeeds if the argument is a string literal.
+/// `string/1`: succeeds if the argument is a string literal.
 pub fn is_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
@@ -162,7 +162,7 @@ pub fn is_string(
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Stri).into()
 }
 
-/// `is_compound/1`: succeeds if the argument is a compound term (functor + args).
+/// `compound/1`: succeeds if the argument is a compound term (functor + args).
 pub fn is_compound(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
@@ -172,17 +172,17 @@ pub fn is_compound(
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Comp).into()
 }
 
-/// `is_tup/1`: succeeds if the argument is a tuple.
+/// `tup/1`: succeeds if the argument is a tuple.
 pub fn is_tup(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Tup).into()
 }
 
-/// `is_set/1`: succeeds if the argument is a set.
+/// `set/1`: succeeds if the argument is a set.
 pub fn is_set(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Set).into()
 }
 
-/// `is_list/1`: succeeds if the argument is a proper list (including `[]`).
+/// `list/1`: succeeds if the argument is a proper list (including `[]`).
 pub fn is_list(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
     let (cell, addr) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
     match cell {

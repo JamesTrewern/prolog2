@@ -102,13 +102,7 @@ pub(crate) fn learn<G: Generaliser>(
     let heap: &ProgramHeap = prog_heap;
     let (cells, hypotheses, pdt) = thread::scope(|scope| {
         let (messages, progress) = G::start(scope, &pos_goals, state, heap);
-        merge_messages(
-            messages,
-            state.program,
-            state.symbols,
-            heap,
-            &progress,
-        )
+        merge_messages(messages, state.program, state.symbols, heap, &progress)
     });
     eprintln!();
 

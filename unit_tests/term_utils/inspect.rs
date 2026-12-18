@@ -8,7 +8,7 @@ use crate::heap::{QueryHeap, Tag::*};
 use crate::term_utils::*;
 
 #[test]
-fn str_symbol_arity() {
+fn symbol_arity() {
     let symbols = test_symbols();
     let p = symbols.set_const("p");
     let f = symbols.set_const("f");

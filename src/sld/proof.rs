@@ -69,10 +69,7 @@ impl<'a, H: Hypothesis> Proof<'a, H> {
                         self.hypothesis.len()
                     );
                     eprintln!("[RESTART_HYPOTHESIS]");
-                    eprintln!(
-                        "{}",
-                        self.hypothesis.to_string(heap, program, symbols)
-                    );
+                    eprintln!("{}", self.hypothesis.to_string(heap, program, symbols));
                 }
 
                 self.pointer -= 1;

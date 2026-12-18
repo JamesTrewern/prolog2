@@ -140,7 +140,7 @@ fn generalise_thread(
 ///
 /// Only the substitutions are cloned; the clauses themselves are never read.
 ///
-/// `ref_map` is fresh per call, since backtracking reuses proof-heap var ids
+/// `var_map` is fresh per call, since backtracking reuses proof-heap var ids
 /// across solutions, but shared across the hypothesis's clauses so a
 /// predicate variable named by several lands on one `dst` variable.
 fn extract_hypothesis(
@@ -149,13 +149,13 @@ fn extract_hypothesis(
     dst: &mut QueryHeap,
     program: &Program,
 ) -> (SmallH, Vec<PredDef>) {
-    let mut ref_map = HashMap::new();
+    let mut var_map = HashMap::new();
 
     let mut meta_subs: Vec<MetaSub> = proof
         .hypothesis
         .meta_subs
         .iter()
-        .map(|meta_sub| clone_meta_sub(dst, proof_heap, meta_sub, &mut ref_map))
+        .map(|meta_sub| clone_meta_sub(dst, proof_heap, meta_sub, &mut var_map))
         .collect();
 
     let pred_defs = PredDef::extract_pred_defs_from_h(&mut meta_subs, program, dst);
@@ -164,19 +164,19 @@ fn extract_hypothesis(
 }
 
 /// Translate one clause's compacted meta-variable substitution from
-/// `proof_heap`'s address space into `dst`'s, sharing `ref_map` with the
+/// `proof_heap`'s address space into `dst`'s, sharing `var_map` with the
 /// clause-literal cloning so a predicate variable named in both a clause head
 /// and its `MetaSub` lands on the same destination variable.
 fn clone_meta_sub(
     dst: &mut QueryHeap,
     proof_heap: &QueryHeap,
     meta_sub: &MetaSub,
-    ref_map: &mut HashMap<usize, usize>,
+    var_map: &mut HashMap<usize, usize>,
 ) -> MetaSub {
     let bindings = meta_sub
         .bindings
         .iter()
-        .map(|&var_reg| clone_var_reg(dst, proof_heap, var_reg, ref_map))
+        .map(|&var_reg| clone_var_reg(dst, proof_heap, var_reg, var_map))
         .collect();
     MetaSub {
         clause_idx: meta_sub.clause_idx,
@@ -191,12 +191,12 @@ fn clone_meta_sub(
 /// variable is dereferenced against `proof_heap` first -- a variable bound
 /// since the `MetaSub` was recorded now resolves to an address, which must be
 /// cloned rather than left as a stale variable reference -- and only mapped
-/// through `ref_map` if it is still unbound.
+/// through `var_map` if it is still unbound.
 fn clone_var_reg(
     dst: &mut QueryHeap,
     proof_heap: &QueryHeap,
     var_reg: VarReg,
-    ref_map: &mut HashMap<usize, usize>,
+    var_map: &mut HashMap<usize, usize>,
 ) -> VarReg {
     let binding = var_reg
         .get_bind()
@@ -208,11 +208,11 @@ fn clone_var_reg(
     match resolved {
         Addr(addr) => {
             let new_addr = dst.heap_len();
-            dst.clone_term_from_other(proof_heap, addr, ref_map);
+            dst.clone_term_from_other(proof_heap, addr, var_map);
             VarReg::from_addr(new_addr)
         }
         VarId(var_id) => {
-            let new_var_id = *ref_map
+            let new_var_id = *var_map
                 .entry(var_id)
                 .or_insert_with(|| dst.new_var(VarReg::UNBOUND));
             VarReg::from_var(new_var_id)

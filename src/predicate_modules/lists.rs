@@ -3,7 +3,7 @@
 //! Lists in Prolog² are singly-linked cons cells terminated by `ELis`.
 //! A proper list `[a, b, c]` is stored as:
 //!   `(Lis, ptr) → head | (Lis, ptr) → head | … | (ELis, 0)`
-//! Partial lists like `[a | T]` have a `Ref` cell as the tail.
+//! Partial lists like `[a | T]` have a `Var` cell as the tail.
 
 use crate::app::AppState;
 use crate::term_utils::*;

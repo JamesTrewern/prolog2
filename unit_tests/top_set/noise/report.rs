@@ -1,6 +1,6 @@
 use super::{
-    report_positive, DefUse, Definitions, Examples, LiteralUse, NoiseReport, NoisyPositive,
-    Profiled,
+    report_positive, DefUse, Definitions, ExampleHypotheses, LiteralUse, NoiseReport,
+    NoisyPositive, Profiled,
 };
 use crate::utils::BitFlag;
 use crate::{
@@ -36,10 +36,10 @@ impl Model {
         noisy_positives(self.profiled()).0
     }
 
-    fn examples(&self, pos: usize) -> Examples {
+    fn examples(&self, pos: usize) -> ExampleHypotheses {
         let noisy = self.noisy();
         let positive = noisy.iter().find(|n| n.pos == pos).unwrap();
-        Examples::find(
+        ExampleHypotheses::find(
             positive,
             &self.kept,
             &self.rest,

@@ -260,7 +260,7 @@ fn equal_tup() {
 }
 
 #[test]
-fn equal_comp_ref_jump() {
+fn equal_comp_var_jump() {
     //Simple ref jump
     query_case("p(a)", "p(X)").given("X", "a").unifies([], []);
     //Ref chain jump
@@ -352,7 +352,7 @@ fn equal_list() {
 /// bound `Ref` cells. Every case is structurally equal, so unification must
 /// succeed without creating any new bindings.
 #[test]
-fn equal_proper_list_with_ref_jump() {
+fn equal_proper_list_with_var_jump() {
     //Jump at a head position: [a,b,c] vs [X,b,c] where X -> a
     query_case("[a,b,c]", "[X,b,c]")
         .given("X", "a")
@@ -377,7 +377,7 @@ fn equal_proper_list_with_ref_jump() {
 /// Improper list `[a,b|c]` vs itself, with the rhs reaching the head, the
 /// partial tail and the constant tail through bound `Ref` cells.
 #[test]
-fn equal_con_tail_list_with_ref_jump() {
+fn equal_con_tail_list_with_var_jump() {
     //Jump at a head position: [a,b|c] vs [X,b|c] where X -> a
     query_case("[a,b|c]", "[X,b|c]")
         .given("X", "a")
@@ -402,7 +402,7 @@ fn equal_con_tail_list_with_ref_jump() {
 /// Nested list `[[a,b],c]` vs itself, with the rhs reaching the inner list,
 /// an element of the inner list, and the outer tail through bound `Ref`s.
 #[test]
-fn equal_nested_list_with_ref_jump() {
+fn equal_nested_list_with_var_jump() {
     //Jump replacing the whole inner list: [[a,b],c] vs [X,c] where X -> [a,b]
     query_case("[[a,b],c]", "[X,c]")
         .given("X", "[a,b]")
@@ -476,7 +476,7 @@ fn equal_nested_list_with_arg_jump() {
 /// Step 3 is the interesting one: the walk has to follow the arg through the
 /// ref it was bound to and land on the list.
 #[test]
-fn equal_proper_list_with_arg_ref_jump() {
+fn equal_proper_list_with_arg_var_jump() {
     case("(A,A,A)", "(X,[a,b,c],[a,b,c])").unifies(["[a,b,c]"], [("X", "[a,b,c]")]);
     //Same shape, but the second list differs so the jump must expose the clash
     case("(A,A,A)", "(X,[a,b,c],[a,b,b])").fails();
@@ -484,7 +484,7 @@ fn equal_proper_list_with_arg_ref_jump() {
 
 /// `Arg` -> `Ref` -> improper list, see `equal_proper_list_with_arg_ref_jump`.
 #[test]
-fn equal_con_tail_list_with_arg_ref_jump() {
+fn equal_con_tail_list_with_arg_var_jump() {
     case("(A,A,A)", "(X,[a,b|c],[a,b|c])").unifies(["[a,b|c]"], [("X", "[a,b|c]")]);
     //A proper list cannot unify with an improper one of the same prefix
     case("(A,A,A)", "(X,[a,b|c],[a,b,c])").fails();
@@ -492,7 +492,7 @@ fn equal_con_tail_list_with_arg_ref_jump() {
 
 /// `Arg` -> `Ref` -> nested list, see `equal_proper_list_with_arg_ref_jump`.
 #[test]
-fn equal_nested_list_with_arg_ref_jump() {
+fn equal_nested_list_with_arg_var_jump() {
     case("(A,A,A)", "(X,[[a,b],c],[[a,b],c])").unifies(["[[a,b],c]"], [("X", "[[a,b],c]")]);
     //A differing inner element must be caught after the jump
     case("(A,A,A)", "(X,[[a,b],c],[[a,c],c])").fails();
@@ -515,7 +515,7 @@ fn unify_tail_same_arg() {
 /// unbound) `Ref`. The arg register records the variable; no heap variable
 /// is bound.
 #[test]
-fn unify_tail_arg_to_ref() {
+fn unify_tail_arg_to_var() {
     //arg to unbound ref: [a,b|A] vs [a,b|X]
     case("[a,b|A]", "[a,b|X]").unifies(["X"], []);
     //Same, with the arg on the right hand side
@@ -533,7 +533,7 @@ fn unify_tail_arg_to_ref() {
 
 /// Two unbound `Ref` tails meeting: one variable is bound to the other.
 #[test]
-fn unify_ref_tails() {
+fn unify_var_tails() {
     //[a,b|X] vs [a,b|Y]
     query_case("[a,b|X]", "[a,b|Y]").unifies([], [("X", "Y")]);
     //The same variable on both tails needs no binding: [a,b|X] vs [a,b|X]
@@ -555,7 +555,7 @@ fn unify_ref_tails() {
 /// arg has to deref through the variable it was bound to, and binding the
 /// two variables together must be reflected back into the arg register.
 #[test]
-fn unify_ref_tails_through_arg() {
+fn unify_var_tails_through_arg() {
     //([a|A],[a|A]) vs ([a|X],[a|Y])
     case("([a|A],[a|A])", "([a|X],[a|Y])").unifies(["Y"], [("X", "Y")]);
     //Same, but the second query variable is behind a chain Y -> Z
@@ -568,7 +568,7 @@ fn unify_ref_tails_through_arg() {
 
 /// `[a,b|X]` vs `[a,b]` — the open tail `X` must bind to the `[]` cell.
 #[test]
-fn bind_ref_tail_to_empty_list() {
+fn bind_var_tail_to_empty_list() {
     //Standard
     query_case("[a,b|X]", "[a,b]").unifies([], [("X", "[]")]);
     //Switch lhs/rhs
@@ -592,7 +592,7 @@ fn bind_ref_tail_to_empty_list() {
 /// `[a|X]` vs `[a,b,c]` — the open tail `X` must bind to the remaining
 /// list `[b,c]`, i.e. to the cons cell that starts it.
 #[test]
-fn bind_ref_tail_to_other_list() {
+fn bind_var_tail_to_other_list() {
     //Standard
     query_case("[a|X]", "[a,b,c]").unifies([], [("X", "[b,c]")]);
     //Switch lhs/rhs
@@ -617,7 +617,7 @@ fn bind_ref_tail_to_other_list() {
 /// `[a,b|X]` vs `[a,b|c]` — the open tail binds to a plain constant,
 /// producing the improper list `[a,b|c]`.
 #[test]
-fn bind_ref_tail_to_con() {
+fn bind_var_tail_to_con() {
     //Standard
     query_case("[a,b|X]", "[a,b|c]").unifies([], [("X", "c")]);
     //Switch lhs/rhs
@@ -633,7 +633,7 @@ fn bind_ref_tail_to_con() {
 /// `[a|X]` vs `[a,[b,c]]` — the open tail binds to the remaining list,
 /// whose single element is itself a list.
 #[test]
-fn bind_ref_tail_to_mested_list() {
+fn bind_var_tail_to_mested_list() {
     //Standard
     query_case("[a|X]", "[a,[b,c]]").unifies([], [("X", "[[b,c]]")]);
     //Switch lhs/rhs
@@ -738,7 +738,7 @@ fn bind_arg_tail_to_mested_list() {
 //-----------------------------------------------------------
 
 #[test]
-fn unify_refs() {
+fn unify_vars() {
     //Simplest
     query_case("X", "Y").unifies([], [("X", "Y")]);
     //Through chain on rhs
@@ -757,7 +757,7 @@ fn unify_refs() {
 }
 
 #[test]
-fn arg_to_ref() {
+fn arg_to_var() {
     //Bind arg to ref
     case("A", "X").unifies(["X"], []);
     //Bind arg to ref through chain
@@ -765,7 +765,7 @@ fn arg_to_ref() {
 }
 
 #[test]
-fn unify_ref_through_arg() {
+fn unify_var_through_arg() {
     // Unify through arg
     case("(A,A)", "(X,Y)").unifies(["Y"], [("X", "Y")]);
     //unify through arg + chain
@@ -784,19 +784,19 @@ fn unify_ref_through_arg() {
 //-----------------------------------------------------------
 
 #[test]
-fn ref_to_con_comp() {
+fn var_to_con_comp() {
     query_case("X", "p(a)").unifies([], [("X", "p(a)")]);
     // switch lhs rhs
     query_case("p(a)", "X").unifies([], [("X", "p(a)")]);
 }
 
 #[test]
-fn ref_to_con_lis() {
+fn var_to_con_lis() {
     query_case("X", "[p,a]").unifies([], [("X", "[p,a]")]);
 }
 
 #[test]
-fn ref_to_con_tup_through_ref_jump() {
+fn var_to_con_tup_through_var_jump() {
     query_case("X", "Y")
         .given("X", "Z")
         .given("Z", "(p,a)")
@@ -809,7 +809,7 @@ fn ref_to_con_tup_through_ref_jump() {
 }
 
 #[test]
-fn ref_to_con_tup_through_arg() {
+fn var_to_con_tup_through_arg() {
     case("(A,A)", "((p,a),X)").unifies(["(p,a)"], [("X", "(p,a)")]);
 }
 
@@ -838,19 +838,19 @@ fn arg_occurs() {
 }
 
 #[test]
-fn ref_occurs() {
+fn var_occurs() {
     query_case("X", "(X,Y)").fails();
     query_case("X", "(Y,Z)").unifies([], [("X", "(Y,Z)")]);
 }
 
 #[test]
-fn arg_occurs_in_bound_ref() {
+fn arg_occurs_in_bound_var() {
     case("(A,(A,B))", "(X,X)").fails();
     case("(A,(B,C))", "(X,X)").unifies(["(B,C)", "_", "_"], [("X", "(B,C)")]);
 }
 
 #[test]
-fn ref_occurs_in_bound_arg() {
+fn var_occurs_in_bound_arg() {
     case("(A,A)", "(X,(X,Y))").fails();
     case("(A,A)", "(X,(Y,Z))").unifies(["(Y,Z)"], [("X", "(Y,Z)")]);
 }
@@ -878,18 +878,18 @@ fn occurs_arg_bound_to_structure_then_var() {
 /// `Y → (A,B)` closes a cycle (`Y = (Y,B)`).
 ///
 /// But `occurs` collects `bound_args` by comparing `get_arg(0)` (== X)
-/// directly against `ref_addr` (== Y). It does not chase `X → Y` via
+/// directly against `bound_addr` (== Y). It does not chase `X → Y` via
 /// `bound()`, so `A` is NOT added to `bound_args`, the tuple walk finds an
 /// `Arg` that isn't flagged, and the cycle slips through.
 ///
 /// A correct occurs check should return `None`.
 #[test]
-fn arg_occurs_arg_ref_chain() {
+fn arg_occurs_arg_var_chain() {
     case("(A,A,(A,B))", "(X,Y,Y)").fails();
 }
 
 #[test]
-fn ref_occurs_arg_ref_chain() {
+fn var_occurs_arg_var_chain() {
     case("(A,B,B)", "(X,X,(X,Y))").fails();
 }
 
@@ -900,14 +900,14 @@ fn ref_occurs_arg_ref_chain() {
 // `Substitution.needs_rebuild[i]` answers one question about
 // `bound_vars[i]`: does the term it is now bound to contain `Arg` cells?
 //
-// `re_build_bound_arg_terms` in `build.rs` is the only consumer. It walks
+// `rebuild_bound_arg_terms` in `build.rs` is the only consumer. It walks
 // the flagged bindings and rebuilds each one in query space, replacing
 // every `Arg` with the ref or address held in the matching arg register.
 // A binding whose target is already free of `Arg` cells is valid where it
 // sits, so the flag must stay `false` for it — rebuilding would copy the
 // term for nothing.
 //
-// Only `bind_ref_to_complex` can produce `true`; it takes the value from
+// Only `bind_var_to_complex` can produce `true`; it takes the value from
 // `occurs`, which reports whether the sub-term walk saw any `Arg`. Every
 // other arm of `unify` that pushes a bound var (`Ref`/`Ref`, and the two
 // `Ref`/atomic catch-alls) passes `false` literally. `bind_arg` pushes no
@@ -998,7 +998,7 @@ fn needs_rebuild_true_for_complex_with_args() {
     assert_eq!(sub.needs_rebuild.as_slice(), &[true]);
     assert_eq!(heap.var_regs[0], Addr(0).into());
 
-    //{a,A} = X  -- sets reach bind_ref_to_complex too
+    //{a,A} = X  -- sets reach bind_var_to_complex too
     heap.cells = vec![(Set, 2), (Con, a), (Arg, 0), (Var, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let sub = unify(&mut heap, 0, 3, 15).unwrap();
@@ -1014,10 +1014,10 @@ fn needs_rebuild_true_for_complex_with_args() {
 }
 
 /// The arms of `unify` that push a bound var without going through
-/// `bind_ref_to_complex` always record `false` — there is no structure to
+/// `bind_var_to_complex` always record `false` — there is no structure to
 /// rebuild.
 #[test]
-fn needs_rebuild_false_for_ref_and_atomic_bindings() {
+fn needs_rebuild_false_for_var_and_atomic_bindings() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.set_const("a");
@@ -1053,7 +1053,7 @@ fn needs_rebuild_false_for_ref_and_atomic_bindings() {
     assert_eq!(heap.var_regs[0], Addr(1).into());
 
     //X = []  -- ELis is not in the Lis|Comp|Set|Tup arm, so this is the
-    //atomic path rather than bind_ref_to_complex. Either way there is
+    //atomic path rather than bind_var_to_complex. Either way there is
     //nothing to rebuild.
     heap.cells = vec![(Var, 0), EMPTY_LIS];
     heap.var_regs = vec![VarReg::UNBOUND];
@@ -1070,7 +1070,7 @@ fn needs_rebuild_false_for_ref_and_atomic_bindings() {
 /// to `Y` is `p(X)`. `p(X)` holds no `Arg` cell directly, but walking it
 /// steps through `X` into `q(A)` and finds one.
 #[test]
-fn needs_rebuild_follows_bound_ref_into_arg_term() {
+fn needs_rebuild_follows_bound_var_into_arg_term() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1342,7 +1342,7 @@ fn head_arg_shared_between_tuple_and_list() {
 /// register into the list tail it picked up inside that compound. No new
 /// variable is bound, so the substitution holds only the arg.
 #[test]
-fn head_arg_jump_meets_goal_ref_jump() {
+fn head_arg_jump_meets_goal_var_jump() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.set_const("a");
@@ -1549,7 +1549,7 @@ fn head_set_inside_list_with_tail_arg() {
 ///
 /// Note the two bindings get different rebuild flags, in order.
 #[test]
-fn head_arg_through_ref_then_into_comp() {
+fn head_arg_through_var_then_into_comp() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.set_const("a");

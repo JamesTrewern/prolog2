@@ -168,9 +168,7 @@ fn a_predicate_the_program_also_defines_is_left() {
     let mut program = Program::new();
     let clause = parse_clause(&mut prog, "inv(a,b).", symbols);
     let key = prog.symbol_arity(clause.head());
-    program
-        .add_clause_to_predicate(clause, key)
-        .unwrap();
+    program.add_clause_to_predicate(clause, key).unwrap();
     // The symbol ids of `prog` and of the heap `inlined_with` makes agree,
     // as `inv` is the first symbol either sees.
     let source = ["inv(X,Y):-q(X,Y).", "t(X,Y):-inv(X,Y)."];

@@ -106,7 +106,7 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
         }
     }
 
-    fn handle_ref(&mut self, heap: &impl Heap, addr: &mut usize, cell: &mut Cell) {
+    fn handle_var(&mut self, heap: &impl Heap, addr: &mut usize, cell: &mut Cell) {
         if let (Var, var_id) = cell {
             match heap.var_deref(*var_id) {
                 VarId(var_id) => cell.1 = var_id,
@@ -125,7 +125,7 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
     fn next_cell(&mut self, heap: &impl Heap) -> Option<Cell> {
         let mut addr = self.next_addr()?;
         let mut cell = heap[addr];
-        self.handle_ref(heap, &mut addr, &mut cell);
+        self.handle_var(heap, &mut addr, &mut cell);
         self.handle_cell_increment(cell);
         Some(cell)
     }
@@ -133,7 +133,7 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
     fn next_cell_with_addr(&mut self, heap: &impl Heap) -> Option<(usize, Cell)> {
         let mut addr = self.next_addr()?;
         let mut cell = heap[addr];
-        self.handle_ref(heap, &mut addr, &mut cell);
+        self.handle_var(heap, &mut addr, &mut cell);
         self.handle_cell_increment(cell);
         Some((addr, cell))
     }

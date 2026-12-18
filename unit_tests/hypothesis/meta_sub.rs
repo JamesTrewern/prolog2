@@ -105,8 +105,7 @@ mod template_tests {
     fn template_reads_the_meta_clause_by_arena_index() {
         let mut prog_heap = ProgramHeap::new();
         let symbols = &SymbolDB::new();
-        let (program, meta, meta_sub) =
-            table_and_recorded_meta_sub(&mut prog_heap, symbols);
+        let (program, meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         assert_eq!(meta_sub.template(&program), &meta);
     }
@@ -117,14 +116,11 @@ mod template_tests {
     fn template_refuses_an_index_that_no_longer_holds_its_meta_clause() {
         let mut prog_heap = ProgramHeap::new();
         let symbols = &SymbolDB::new();
-        let (mut program, _meta, meta_sub) =
-            table_and_recorded_meta_sub(&mut prog_heap, symbols);
+        let (mut program, _meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         // (0, 1) sorts before (0, 2), so this moves the meta clause along.
         let fact = parse_clause(&mut prog_heap, "a(X).", symbols);
-        program
-            .add_clause_to_predicate(fact, (0, 1))
-            .unwrap();
+        program.add_clause_to_predicate(fact, (0, 1)).unwrap();
 
         meta_sub.template(&program);
     }
@@ -135,15 +131,12 @@ mod template_tests {
     fn template_refuses_a_meta_clause_with_a_different_number_of_meta_variables() {
         let mut prog_heap = ProgramHeap::new();
         let symbols = &SymbolDB::new();
-        let (mut program, _meta, meta_sub) =
-            table_and_recorded_meta_sub(&mut prog_heap, symbols);
+        let (mut program, _meta, meta_sub) = table_and_recorded_meta_sub(&mut prog_heap, symbols);
 
         // Put a three-variable meta clause where the two-variable one was.
         program.remove_predicate((0, 2));
         let wider = parse_clause(&mut prog_heap, "P(X,Y):-Q(X),R(Y),{P,Q,R}.", symbols);
-        program
-            .add_clause_to_predicate(wider, (0, 2))
-            .unwrap();
+        program.add_clause_to_predicate(wider, (0, 2)).unwrap();
 
         meta_sub.template(&program);
     }

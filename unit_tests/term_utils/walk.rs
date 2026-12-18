@@ -44,7 +44,7 @@ fn handle_cell_increment() {
 }
 
 #[test]
-fn handle_ref() {
+fn handle_var() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -59,7 +59,7 @@ fn handle_ref() {
     };
     let mut addr = 1;
     let mut cell = (Var, 0);
-    walk.handle_ref(&heap, &mut addr, &mut cell);
+    walk.handle_var(&heap, &mut addr, &mut cell);
     assert_eq!(walk.as_slice(), &[(2, 1)]);
     assert_eq!(cell, (Var, 1));
 
@@ -71,7 +71,7 @@ fn handle_ref() {
     };
     let mut addr = 1;
     let mut cell = (Var, 0);
-    walk.handle_ref(&heap, &mut addr, &mut cell);
+    walk.handle_var(&heap, &mut addr, &mut cell);
     assert_eq!(walk.as_slice(), &[(2, 1), (4, 0)]);
     assert_eq!(cell, (Con, a));
     assert_eq!(addr, 3);
@@ -84,7 +84,7 @@ fn handle_ref() {
     };
     let mut addr = 4;
     let mut cell = (Var, 0);
-    walk.handle_ref(&heap, &mut addr, &mut cell);
+    walk.handle_var(&heap, &mut addr, &mut cell);
     assert_eq!(walk.as_slice(), &[(5, 1), (1, 0)]);
     assert_eq!(cell, (Comp, 2));
 }
@@ -347,7 +347,7 @@ fn sub_walk_simple() {
 }
 
 #[test]
-fn sub_walk_with_ref_jump() {
+fn sub_walk_with_var_jump() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -437,7 +437,7 @@ fn sub_walk_with_arg_jump() {
 }
 
 #[test]
-fn sub_walk_with_arg_ref_jump() {
+fn sub_walk_with_arg_var_jump() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");

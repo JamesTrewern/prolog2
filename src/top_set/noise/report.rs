@@ -51,7 +51,7 @@ use crate::{
 
 /// Sub sections, of one example each, in the unique properties section and
 /// in the similarity comparisons section of a positive's report.
-const EXAMPLES: usize = 2;
+const EXAMPLE_LIMIT: usize = 2;
 /// Width of the lines ruled between the report's sections.
 const RULE_WIDTH: usize = 80;
 /// Predicates given in each sub section of the predicate definitions
@@ -172,7 +172,7 @@ impl Boundary {
 
 /// The example hypotheses for one noisy positive.
 #[derive(Debug)]
-pub(super) struct Examples<B = crate::top_set::coverage::Coverage> {
+pub(super) struct ExampleHypotheses<B = crate::top_set::coverage::Coverage> {
     pub(super) lone: Vec<Lone<B>>,
     pub(super) pairs: Vec<Pair<B>>,
     pub(super) definitions: Definitions,
@@ -279,7 +279,7 @@ pub(super) struct Greedy<B> {
     pub(super) with_neg: B,
 }
 
-impl<B: ExampleSet> Examples<B> {
+impl<B: ExampleSet> ExampleHypotheses<B> {
     /// Pick the examples for `positive`, from the profiles within the
     /// noise bound (`kept`) and over it (`rest`).
     pub(super) fn find(
@@ -343,7 +343,7 @@ struct Cover<'p, B> {
     unique: Vec<String>,
 }
 
-/// The search for one positive's [`Examples`].
+/// The search for one positive's [`ExampleHypotheses`].
 struct Finder<'p, 'c, B> {
     pos: usize,
     targets: &'p [usize],
@@ -430,7 +430,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         // Each further example is the best one whose unique literals differ
         // from those already picked, while there is one.
         let mut picked: Vec<&Cover<B>> = Vec::new();
-        while picked.len() < EXAMPLES.min(order.len()) {
+        while picked.len() < EXAMPLE_LIMIT.min(order.len()) {
             let fresh = |cover: &&&Cover<B>| picked.iter().all(|p| p.unique != cover.unique);
             let unpicked =
                 |cover: &&&Cover<B>| picked.iter().all(|p| p.profile.h != cover.profile.h);
@@ -564,7 +564,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         });
 
         let mut picked: Vec<Candidate<B>> = Vec::new();
-        while picked.len() < EXAMPLES && !candidates.is_empty() {
+        while picked.len() < EXAMPLE_LIMIT && !candidates.is_empty() {
             let shown: HashSet<&String> = picked.iter().flat_map(|p| &p.shared).collect();
             let next = candidates
                 .iter()
@@ -705,7 +705,7 @@ fn greedy_cover<'p, B: ExampleSet>(
 fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
     let meta_subs = ctx
         .pdt
-        .test_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
+        .check_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
     let hypothesis = meta_subs.as_slice();
     let mut heap = QueryHeap::new(ctx.heap);
 
@@ -908,7 +908,7 @@ pub(super) fn report_positive<B: ExampleSet>(
         neg_goals,
         ctx,
     } = profiled;
-    let examples = &Examples::find(positive, kept, rest, pos_goals, ctx);
+    let examples = &ExampleHypotheses::find(positive, kept, rest, pos_goals, ctx);
     let mut heap = QueryHeap::new(ctx.heap);
     // The hypotheses the positive's own are set against.
     let bound = &within_bound(ctx.parallel.neg_noise);
@@ -927,7 +927,7 @@ pub(super) fn report_positive<B: ExampleSet>(
     let clauses = |heap: &mut QueryHeap, h: u32| -> Vec<String> {
         let meta_subs = ctx
             .pdt
-            .test_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
+            .check_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
         meta_subs
             .as_slice()
             .clause_strings(heap, ctx.state.program, ctx.state.symbols)
@@ -1126,11 +1126,10 @@ pub(super) fn report_positive<B: ExampleSet>(
         report.sub_section();
         let sub_hypotheses = group.iter().map(|&h| ctx.hypotheses.get(h as usize));
         let meta_subs = ctx.pdt.union_meta_subs(sub_hypotheses, ctx.heap);
-        let clauses = meta_subs.as_slice().clause_strings(
-            &mut heap,
-            ctx.state.program,
-            ctx.state.symbols,
-        );
+        let clauses =
+            meta_subs
+                .as_slice()
+                .clause_strings(&mut heap, ctx.state.program, ctx.state.symbols);
         report.list(
             format!(
                 "{heading} ({} sub {})",

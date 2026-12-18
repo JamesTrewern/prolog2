@@ -1,4 +1,4 @@
-use super::{build, re_build_bound_arg_terms};
+use super::{build, rebuild_bound_arg_terms};
 use crate::app::SymbolDB;
 use crate::bindings::{Substitution, VarBind::*, VarReg};
 use crate::term_utils::*;
@@ -55,14 +55,14 @@ fn check_prog(symbols: &SymbolDB, cells: Vec<Cell>) -> Vec<Cell> {
 }
 
 //---------------------------------------------------------------------
-// re_build_bound_arg_terms: program space -> query space
+// rebuild_bound_arg_terms: program space -> query space
 //---------------------------------------------------------------------
 //
 // `unify`'s `(Lis | Comp | Set | Tup, Ref)` arm binds the goal's `Ref` to
 // the *head* address. The head is a clause template, so that address is in
 // the program heap and the term behind it may contain `Arg` cells. `Arg`
 // ids are clause-local and the program heap is shared, so leaving a query
-// variable pointing there is not sound — `re_build_bound_arg_terms` copies
+// variable pointing there is not sound — `rebuild_bound_arg_terms` copies
 // the term into query space with its args resolved.
 //
 // Rebuilding is therefore always a program-to-query copy, and every test
@@ -71,7 +71,7 @@ fn check_prog(symbols: &SymbolDB, cells: Vec<Cell>) -> Vec<Cell> {
 /// The minimal rebuild: one flagged binding onto a program term holding a
 /// single unbound `Arg`.
 #[test]
-fn rebuild_replaces_arg_with_fresh_ref() {
+fn rebuild_replaces_arg_with_fresh_var() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let cells = check_prog(
@@ -92,7 +92,7 @@ fn rebuild_replaces_arg_with_fresh_ref() {
     let mut sub = Substitution::default();
     sub.push_bound_var(0, true, Addr(1));
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     assert_eq!(heap[q..], [LIS, (Var, 1), EMPTY_LIS]);
     assert_eq!(
@@ -140,7 +140,7 @@ fn unflagged_binding_is_untouched() {
     sub.push_bound_var(0, false, Addr(1));
 
     let before = heap.heap_len();
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     assert_eq!(
         heap.heap_len(),
@@ -193,7 +193,7 @@ fn rebuild_resolves_nested_args_and_preserves_sharing() {
     let mut sub = Substitution::default();
     sub.push_bound_var(0, true, Addr(1));
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     assert_eq!(
         heap[q..],
@@ -249,7 +249,7 @@ fn rebuild_shares_fresh_var_with_later_goal_build() {
     let mut sub = Substitution::default();
     sub.push_bound_var(0, true, Addr(1));
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
     let goal = build(&mut heap, &mut sub, None, 4);
 
     assert_eq!(
@@ -303,7 +303,7 @@ fn rebuild_expands_arg_bound_to_query_term() {
     sub.set_arg(0, Addr(q));
     sub.push_bound_var(0, true, Addr(1));
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     assert_eq!(
         heap[q + 3..],
@@ -342,7 +342,7 @@ fn two_vars_bound_to_same_term_get_separate_copies() {
     sub.push_bound_var(0, true, Addr(1));
     sub.push_bound_var(1, true, Addr(1));
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     assert_eq!(
         heap[q..],
@@ -413,7 +413,7 @@ fn distinct_args_get_distinct_vars() {
 /// An arg already bound to a variable emits that variable and must not
 /// allocate a new register.
 #[test]
-fn arg_bound_to_var_emits_ref_without_allocating() {
+fn arg_bound_to_var_emits_var_without_allocating() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let q_sym = symbols.set_const("q");
@@ -916,7 +916,7 @@ fn unbound_meta_var_creates_fresh_var() {
 /// A meta var bound to a variable rather than an address emits that
 /// variable — the middle branch of `build_arg` under meta mode.
 #[test]
-fn meta_var_bound_to_var_emits_ref() {
+fn meta_var_bound_to_var_emits_var() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let cells = check_prog(
@@ -1135,7 +1135,7 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
 /// A bound ref materialises its value. This is the constant-introduction
 /// mechanism.
 #[test]
-fn hypothesis_ref_bound_to_const_materialises_it() {
+fn hypothesis_var_bound_to_const_materialises_it() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1168,7 +1168,7 @@ fn hypothesis_ref_bound_to_const_materialises_it() {
 
 /// An unbound ref survives as a ref, so the clause keeps a variable there.
 #[test]
-fn hypothesis_ref_unbound_stays_a_ref() {
+fn hypothesis_var_unbound_stays_a_var() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1195,7 +1195,7 @@ fn hypothesis_ref_unbound_stays_a_ref() {
 /// A ref bound to another variable emits the representative it derefs to,
 /// not the variable written in the template.
 #[test]
-fn hypothesis_ref_bound_to_var_collapses_to_representative() {
+fn hypothesis_var_bound_to_var_collapses_to_representative() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1227,7 +1227,7 @@ fn hypothesis_ref_bound_to_var_collapses_to_representative() {
 /// immutable and outlive every query — so this pins the current copying
 /// behaviour in case that ever looks like an optimisation worth taking.
 #[test]
-fn hypothesis_ref_bound_to_program_constant() {
+fn hypothesis_var_bound_to_program_constant() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1264,7 +1264,7 @@ fn hypothesis_ref_bound_to_program_constant() {
 /// Sound, since nothing is destructively updated, but a learned clause that
 /// mentions a large term twice pays for it twice.
 #[test]
-fn hypothesis_ref_to_structure_is_copied_per_occurrence() {
+fn hypothesis_var_to_structure_is_copied_per_occurrence() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1312,7 +1312,7 @@ fn hypothesis_ref_to_structure_is_copied_per_occurrence() {
 /// materialises identically in both builds, while the arg is resolved by
 /// the goal build and preserved by the template build.
 #[test]
-fn hypothesis_refs_and_args_built_as_goal_and_as_template() {
+fn hypothesis_vars_and_args_built_as_goal_and_as_template() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1362,7 +1362,7 @@ fn hypothesis_refs_and_args_built_as_goal_and_as_template() {
 /// variable registers. Backtracking, which unbinds and truncates, therefore
 /// changes what an already-stored clause means.
 #[test]
-fn hypothesis_ref_binding_is_time_dependent() {
+fn hypothesis_var_binding_is_time_dependent() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.set_const("p");
@@ -1401,7 +1401,7 @@ fn hypothesis_ref_binding_is_time_dependent() {
 // Groups A-C hand-construct substitutions, which proves `build` does what
 // it is told but not that it is ever told the right thing. These tests run
 // the sequence `env.rs` actually runs -- unify, then
-// `re_build_bound_arg_terms`, then `build` for each body literal -- so the
+// `rebuild_bound_arg_terms`, then `build` for each body literal -- so the
 // contract between `unify` and `build` is exercised rather than assumed.
 // ---------------------------------------------------------------------
 
@@ -1444,7 +1444,7 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
     assert_eq!(sub.get_arg(0), Some(VarId(0)));
     assert!(sub.is_empty(), "no heap variable was bound");
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
     let goal = build(&mut heap, &mut sub, None, 4);
 
     assert_eq!(goal, q + 3);
@@ -1456,7 +1456,7 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
 ///
 /// The flagship path. Unifying a structure against an unbound goal variable
 /// binds that variable to the *head* address -- which lives in the immutable
-/// program heap and still contains `Arg` cells. `re_build_bound_arg_terms`
+/// program heap and still contains `Arg` cells. `rebuild_bound_arg_terms`
 /// must copy it into query space, and the fresh variable it allocates for
 /// `A0` must be the same one both body literals see.
 #[test]
@@ -1503,7 +1503,7 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
         "before the rebuild X points into program space"
     );
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     let rebuilt = q + 3;
     assert_eq!(heap.var_regs[0].get_bind(), Some(Addr(rebuilt)));
@@ -1577,7 +1577,7 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
     assert_eq!(&sub[..], &[0, 1]);
     assert_eq!(&sub.needs_rebuild[..], &[true, false]);
 
-    // The invariant `re_build_bound_arg_terms` relies on when it reaches
+    // The invariant `rebuild_bound_arg_terms` relies on when it reaches
     // past `bound()` straight into `var_regs[..].value()`.
     for i in 0..sub.len() {
         if sub.needs_rebuild[i] {
@@ -1588,7 +1588,7 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
         }
     }
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
 
     let rebuilt = q + 4; // the four-cell goal sits between q and here
     assert_eq!(heap.var_regs[0].get_bind(), Some(Addr(rebuilt)));
@@ -1642,7 +1642,7 @@ fn head_arg_binds_to_goal_structure_and_flows_into_body() {
     );
     assert!(sub.is_empty(), "no heap variable was bound");
 
-    re_build_bound_arg_terms(&mut heap, &mut sub);
+    rebuild_bound_arg_terms(&mut heap, &mut sub);
     let goal = build(&mut heap, &mut sub, None, 4);
 
     assert_eq!(goal, q + 5);

@@ -148,8 +148,7 @@ mod fixture {
         let meta = meta_clause(app);
         let mut substitution =
             try_clause(heap, goal, meta, &*hypothesis).expect("the meta clause should match");
-        let (new_goals, learned) =
-            expand(heap, goal, meta, &mut substitution, &app.program);
+        let (new_goals, learned) = expand(heap, goal, meta, &mut substitution, &app.program);
         let Learned {
             meta_sub,
             constrained,
@@ -407,9 +406,7 @@ mod try_tests {
         learn(&app, &mut heap, &mut hypothesis, target);
 
         let goal = goal(&app, &mut heap, "s(a,a).");
-        assert!(
-            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, true).is_none()
-        );
+        assert!(try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, true).is_none());
     }
 
     #[test]
@@ -421,9 +418,7 @@ mod try_tests {
         learn(&app, &mut heap, &mut hypothesis, invented);
 
         let goal = goal(&app, &mut heap, "q(a).");
-        assert!(
-            try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, true).is_none()
-        );
+        assert!(try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, true).is_none());
         assert!(
             try_hypothesis(&mut heap, goal, 0, &hypothesis, &app.program, false).is_some(),
             "unprotected, q(a) binds the invented predicate to q"
@@ -451,13 +446,7 @@ mod expand_tests {
 
         let mut substitution =
             try_clause(&mut heap, goal, rule, &hypothesis).expect("g(a) unifies with g(X)");
-        let (new_goals, learned) = expand(
-            &mut heap,
-            goal,
-            rule,
-            &mut substitution,
-            &app.program,
-        );
+        let (new_goals, learned) = expand(&mut heap, goal, rule, &mut substitution, &app.program);
 
         assert_eq!(strings(&app, &heap, &new_goals), ["q(a)", "r(a)"]);
         assert!(learned.is_none());
@@ -476,13 +465,7 @@ mod expand_tests {
 
         let mut substitution =
             try_clause(&mut heap, goal, fact, &hypothesis).expect("q(a) unifies with q(a)");
-        let (new_goals, learned) = expand(
-            &mut heap,
-            goal,
-            fact,
-            &mut substitution,
-            &app.program,
-        );
+        let (new_goals, learned) = expand(&mut heap, goal, fact, &mut substitution, &app.program);
 
         assert!(new_goals.is_empty());
         assert!(learned.is_none());
@@ -498,13 +481,7 @@ mod expand_tests {
 
         let mut substitution =
             try_clause(&mut heap, goal, meta, &hypothesis).expect("t(a) unifies with P(X)");
-        let (new_goals, learned) = expand(
-            &mut heap,
-            goal,
-            meta,
-            &mut substitution,
-            &app.program,
-        );
+        let (new_goals, learned) = expand(&mut heap, goal, meta, &mut substitution, &app.program);
         let learned = learned.expect("a meta clause learns a clause");
 
         assert_eq!(new_goals.len(), 1);
@@ -552,13 +529,7 @@ mod expand_tests {
 
         let mut substitution =
             try_clause(&mut heap, goal, meta, &hypothesis).expect("P(a) unifies with P(X)");
-        let (_, learned) = expand(
-            &mut heap,
-            goal,
-            meta,
-            &mut substitution,
-            &app.program,
-        );
+        let (_, learned) = expand(&mut heap, goal, meta, &mut substitution, &app.program);
 
         assert_eq!(learned.expect("a meta clause learns").invented, Some(p_var));
     }

@@ -51,7 +51,7 @@ pub(crate) type HypothesisMsg = (SmallH, Vec<PredDef>, (Vec<Cell>, Vec<VarReg>))
 ///     (see [`TermIndex`]), so the message's own cells are never appended;
 ///   - its `pred_defs` go through `PredDefTable::insert`, grounding their
 ///     predicate variables;
-///   - a `Ref` cell still unbound after that is a bug -- panic;
+///   - a `Var` cell still unbound after that is a bug -- panic;
 ///   - the hypothesis's references to those predicates are rewritten from
 ///     variables to the grounded addresses, since `acc_heap.var_regs` is a
 ///     scratch window reset after every message;

@@ -16,7 +16,7 @@ pub trait TermInspect: Heap {
         false
     }
 
-    /// Collect all Ref or Arg ids in term
+    /// Collect all Var or Arg ids in term
     /// @ args: true -> collect args, false -> collect refss
     fn term_vars(&self, addr: usize, args: bool) -> Vec<usize> {
         let mut walk = TermWalk::new(addr);
@@ -53,13 +53,13 @@ pub trait TermInspect: Heap {
             match functor {
                 (Arg, _) => (0, arity - 1),
                 (Con, id) => (id, arity - 1),
-                _ => unreachable!("str_symbol_arity: functor cell is not a constant or variable"),
+                _ => unreachable!("symbol_arity: functor cell is not a constant or variable"),
             }
         } else if let (Con, symbol) = self[addr] {
             (symbol, 0)
         } else {
             unreachable!(
-                "str_symbol_arity: expected structure or constant at {addr}, got {:?}",
+                "symbol_arity: expected structure or constant at {addr}, got {:?}",
                 self[addr]
             )
         }

@@ -132,7 +132,7 @@ impl PredReturn {
 /// - `&mut QueryHeap` — the current proof's working heap
 /// - `&Hypothesis` — the current learned hypothesis
 /// - `usize` — heap address of the goal term being resolved
-/// - `&PredicateTable` — the program's predicate table
+/// - `&Program` — the program's predicate table
 /// - `ResolutionConfig` — engine configuration
 pub type PredicateFunction =
     for<'a> fn(&mut QueryHeap<'a>, &ActiveHypothesis, usize, AppState) -> PredReturn;

@@ -139,7 +139,7 @@ fn term_string_rec(
             None => buf.write_str(&arg_name(heap[*addr].1)),
         },
         Var => match heap.var_deref(heap[*addr].1) {
-            Addr(mut ref_addr) => term_string_rec(heap, &mut ref_addr, buf, symbols),
+            Addr(mut bound_addr) => term_string_rec(heap, &mut bound_addr, buf, symbols),
             VarId(var_id) => buf.write_str(&heap.var_string(var_id, symbols)),
         },
         Int => {

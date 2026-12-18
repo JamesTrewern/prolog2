@@ -99,9 +99,9 @@ fn infix_order(operator: &str) -> usize {
         .unwrap()
 }
 
-fn resolve_infix(term_stack: &mut Vec<Term>, op_stack: &mut Vec<String>, max_prescendence: usize) {
+fn resolve_infix(term_stack: &mut Vec<Term>, op_stack: &mut Vec<String>, max_precedence: usize) {
     while let Some(p) = op_stack.last().map(|operator| infix_order(operator)) {
-        if p > max_prescendence {
+        if p > max_precedence {
             break;
         }
         let op = Constant(op_stack.pop().unwrap());

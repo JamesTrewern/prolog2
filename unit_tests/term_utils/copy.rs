@@ -123,7 +123,7 @@ mod clone_term_tests {
 
     /// The same source variable must map to one fresh variable.
     ///
-    /// This is the property the `ref_map` exists for, and the one a key
+    /// This is the property the `var_map` exists for, and the one a key
     /// mismatch between its insert and its lookup silently broke: every
     /// occurrence then minted a new variable, so `f(X,X)` duplicated as
     /// `f(A,B)` and two positions that had to agree no longer did.
@@ -162,10 +162,10 @@ mod clone_term_tests {
         assert_ne!(cells[2], (Var, x), "and it must be fresh, not the original");
     }
 
-    /// A shared `ref_map` keeps variables shared across separate calls, which
+    /// A shared `var_map` keeps variables shared across separate calls, which
     /// is how the literals of one clause stay connected.
     #[test]
-    fn a_shared_ref_map_links_separate_terms() {
+    fn a_shared_var_map_links_separate_terms() {
         let symbols = test_symbols();
         let mut heap = QueryHeap::new(&[]);
         let p = symbols.set_const("p");
@@ -175,11 +175,11 @@ mod clone_term_tests {
         heap.cells.extend([(Comp, 2), (Con, p), (Var, x)]); // p(X) at 0
         heap.cells.extend([(Comp, 2), (Con, q), (Var, x)]); // q(X) at 3
 
-        let mut ref_map = HashMap::new();
+        let mut var_map = HashMap::new();
         let first = heap.heap_len();
-        heap.clone_term(0, &mut ref_map);
+        heap.clone_term(0, &mut var_map);
         let second = heap.heap_len();
-        heap.clone_term(3, &mut ref_map);
+        heap.clone_term(3, &mut var_map);
 
         assert_eq!(
             heap[first + 2],

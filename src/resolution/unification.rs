@@ -53,12 +53,12 @@ pub(super) fn unify_from(
                 }
             }
             (Var, Lis | Comp | Set | Tup) => {
-                if !bind_ref_to_complex(heap, &mut substitution, value1, addr2, &mut walk.walk2) {
+                if !bind_var_to_complex(heap, &mut substitution, value1, addr2, &mut walk.walk2) {
                     return undo_substitution(heap, substitution);
                 }
             }
             (Lis | Comp | Set | Tup, Var) => {
-                if !bind_ref_to_complex(heap, &mut substitution, value2, addr1, &mut walk.walk1) {
+                if !bind_var_to_complex(heap, &mut substitution, value2, addr1, &mut walk.walk1) {
                     return undo_substitution(heap, substitution);
                 }
             }
@@ -71,7 +71,7 @@ pub(super) fn unify_from(
                 substitution.push_bound_var(value2, false, Addr(addr1));
             }
             (Set, Set) => {
-                if !set_equal(heap, addr1, addr2, &mut walk) {
+                if !unify_sets(heap, addr1, addr2, &mut walk) {
                     return undo_substitution(heap, substitution);
                 }
             }
@@ -105,13 +105,13 @@ fn undo_substitution(heap: &mut QueryHeap, substitution: Substitution) -> Option
 ///
 /// Both walks have just returned their set's header, and are stepped past
 /// its elements.
-fn set_equal(heap: &mut QueryHeap, addr1: usize, addr2: usize, walk: &mut DualWalk) -> bool {
+fn unify_sets(heap: &mut QueryHeap, addr1: usize, addr2: usize, walk: &mut DualWalk) -> bool {
     walk.walk1.skip_elements(heap, addr1);
     walk.walk2.skip_elements(heap, addr2);
     heap[addr1].1 == heap[addr2].1 && heap.term_equal(addr1, addr2)
 }
 
-fn bind_ref_to_complex(
+fn bind_var_to_complex(
     heap: &mut QueryHeap,
     substitution: &mut Substitution,
     var_id: usize,

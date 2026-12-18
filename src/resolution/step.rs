@@ -5,7 +5,7 @@
 //! Nothing here changes the hypothesis or knows how a search backtracks.
 
 use super::{
-    build::{build, re_build_bound_arg_terms},
+    build::{build, rebuild_bound_arg_terms},
     choices::Choices,
     unification::{unify, unify_from},
 };
@@ -226,7 +226,7 @@ fn body_goals(
     clause: &Clause,
     substitution: &mut Substitution,
 ) -> Vec<usize> {
-    re_build_bound_arg_terms(heap, substitution);
+    rebuild_bound_arg_terms(heap, substitution);
     clause
         .body()
         .iter()

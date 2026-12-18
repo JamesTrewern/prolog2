@@ -16,11 +16,7 @@ pub struct AppState<'a> {
 }
 
 impl<'a> AppState<'a> {
-    pub fn new(
-        program: &'a Program,
-        symbols: &'a SymbolDB,
-        config: ResolutionConfig,
-    ) -> Self {
+    pub fn new(program: &'a Program, symbols: &'a SymbolDB, config: ResolutionConfig) -> Self {
         Self {
             program,
             symbols,

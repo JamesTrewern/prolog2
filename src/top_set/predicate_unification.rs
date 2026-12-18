@@ -479,12 +479,7 @@ impl<G: BitTable> Pairings<G> {
 
 /// Find the head bindings under which `incoming` is `stored`, as a `G`, and
 /// make them. See [`PredDefLike::unify`].
-fn bind_heads<G, S, I>(
-    stored: &S,
-    incoming: &I,
-    program: &Program,
-    heap: &mut QueryHeap,
-) -> bool
+fn bind_heads<G, S, I>(stored: &S, incoming: &I, program: &Program, heap: &mut QueryHeap) -> bool
 where
     G: BitTable,
     S: PredDefLike + ?Sized,
@@ -534,12 +529,7 @@ pub(super) trait PredDefLike {
     /// Two clauses are also the same clause when one is the other with its
     /// body reordered by a symmetry of their meta clause, read from
     /// `program`.
-    fn unify<O: PredDefLike>(
-        &self,
-        other: &O,
-        program: &Program,
-        heap: &mut QueryHeap,
-    ) -> bool {
+    fn unify<O: PredDefLike>(&self, other: &O, program: &Program, heap: &mut QueryHeap) -> bool {
         // TODO consider if different meta_rules might result in the same clause
         if self.signature_cmp(other) != Equal {
             return false;
@@ -705,11 +695,7 @@ pub(super) type KeyProfile = SmallVec<[(usize, SmallVec<[usize; 4]>); PRED_DEF_D
 /// A clause and its reordering by a symmetry of its meta clause are one
 /// clause, so each clause is keyed by the least of its reorderings. That too
 /// is decided after the flips.
-pub(super) fn key_from_profile(
-    profile: &KeyProfile,
-    flips: &[usize],
-    program: &Program,
-) -> u64 {
+pub(super) fn key_from_profile(profile: &KeyProfile, flips: &[usize], program: &Program) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
 
     let mut clauses: KeyProfile = profile
@@ -815,8 +801,7 @@ impl PredDefTable {
                     .map(|(_, &addr)| addr)
                     .collect();
                 let key = key_from_profile(&profile, &flips, program);
-                if key != primary && self.unify_against(Some(key), &pred_def, program, heap)
-                {
+                if key != primary && self.unify_against(Some(key), &pred_def, program, heap) {
                     return;
                 }
             }
@@ -915,7 +900,7 @@ impl PredDefTable {
 
     /// Everything needed to prove with `hypothesis`: its own clauses, then
     /// those of every definition it depends on.
-    pub(super) fn test_meta_subs<'a>(
+    pub(super) fn check_meta_subs<'a>(
         &'a self,
         hypothesis: MetaSubGroup<'a>,
         heap: &impl Heap,
@@ -923,7 +908,7 @@ impl PredDefTable {
         self.union_meta_subs([hypothesis], heap)
     }
 
-    /// As [`Self::test_meta_subs`], for several hypotheses taken together:
+    /// As [`Self::check_meta_subs`], for several hypotheses taken together:
     /// a clause or definition that more than one of them has appears once.
     pub(super) fn union_meta_subs<'a>(
         &'a self,

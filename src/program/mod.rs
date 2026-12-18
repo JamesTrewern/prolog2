@@ -1,8 +1,7 @@
 //! Program representation.
 //!
-//! A program is a [`PredicateTable`](crate::program::PredicateTable) mapping
-//! symbol/arity pairs to either sets
-//! of clauses or built-in predicate functions.
+//! A [`Program`](crate::program::Program) maps symbol/arity pairs to either
+//! sets of clauses or built-in predicate functions.
 //!
 //! The table appears in the signature of a predicate function (see
 //! [`PredicateFunction`](crate::predicate_modules::PredicateFunction)), so

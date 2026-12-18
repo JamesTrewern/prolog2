@@ -126,14 +126,8 @@ pub trait Hypothesis {
     }
 
     /// [`Self::clause_strings`], one per line.
-    fn to_string(
-        &self,
-        heap: &mut impl Heap,
-        program: &Program,
-        symbols: &SymbolDB,
-    ) -> String {
-        self.clause_strings(heap, program, symbols)
-            .join("\n")
+    fn to_string(&self, heap: &mut impl Heap, program: &Program, symbols: &SymbolDB) -> String {
+        self.clause_strings(heap, program, symbols).join("\n")
     }
 
     // ── learning only ───────────────────────────────────────────────────

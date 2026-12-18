@@ -85,7 +85,7 @@ impl<B: BitFlag> HProfile<B> {
     fn new(h: u32, pos_goals: &[usize], neg_goals: &[usize], ctx: SearchCtx) -> Self {
         let meta_subs = ctx
             .pdt
-            .test_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
+            .check_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
 
         let coverage = proved(pos_goals, &meta_subs, ctx);
         let neg_coverage = proved(neg_goals, &meta_subs, ctx);
@@ -106,7 +106,7 @@ impl<B: BitFlag> HProfile<B> {
 
 /// ResolutionConfig for a test proof: only the debug trace is silenced. `max_depth`
 /// is kept to bound recursive candidates.
-fn test_config(config: ResolutionConfig) -> ResolutionConfig {
+fn coverage_config(config: ResolutionConfig) -> ResolutionConfig {
     ResolutionConfig {
         debug: false,
         ..config
@@ -119,7 +119,7 @@ fn test_config(config: ResolutionConfig) -> ResolutionConfig {
 /// [`compile_examples`](super::pipeline::compile_examples).
 fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) -> B {
     let state = AppState {
-        config: test_config(ctx.state.config),
+        config: coverage_config(ctx.state.config),
         ..ctx.state
     };
     let mut coverage = B::empty();

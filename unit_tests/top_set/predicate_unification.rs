@@ -849,7 +849,7 @@ fn a_hypothesis_is_proved_from_its_meta_subs_and_its_definitions() {
     // Which of `p(a,b)` and `p(b,a)` each hypothesis proves, given
     // `q(a)` and `r(b)`.
     for (index, clauses, proves) in [(0, 3, [true, false]), (1, 2, [false, true])] {
-        let meta_subs = pdt.test_meta_subs(hypotheses.get(index), &heap);
+        let meta_subs = pdt.check_meta_subs(hypotheses.get(index), &heap);
         assert_eq!(meta_subs.len(), clauses);
         for (goal, expected) in [p_a_b, p_b_a].into_iter().zip(proves) {
             let mut proof = Proof::with_hypothesis(&heap, &[goal], meta_subs.as_slice());

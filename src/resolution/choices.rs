@@ -9,7 +9,7 @@
 //!
 //! [`Choices`] holds four slices and an index instead. Everything it offers is
 //! already allocated -- the clause arena in
-//! [`PredicateTable`](crate::program::PredicateTable), the caller's test
+//! [`Program`](crate::program::Program), the caller's test
 //! clauses, the [`ActiveHypothesis`] -- so the whole structure is a handful of fat
 //! pointers that live inline in the goal's `Env` and copy
 //! nothing.

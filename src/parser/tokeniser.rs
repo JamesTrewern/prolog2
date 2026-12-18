@@ -2,11 +2,11 @@
 
 use super::ParserError;
 
-const DELIMINATORS: &[char] = &[
+const DELIMITERS: &[char] = &[
     '(', ')', ',', '.', ' ', '\r', '\n', '\t', '\\', ':', '-', '+', '/', '*', '=', '[', ']', '|',
     '>', '<', '{', '}',
 ];
-const KNOWN_SYMBOLS: &[&str] = &[
+const MULTI_CHAR_SYMBOLS: &[&str] = &[
     ":-", "==", "=\\=", "\\=", "=:=", "=~=", "**", "=<", ">=", "/*", "*/", "=..",
 ];
 
@@ -145,11 +145,11 @@ fn form_negative_nums(tokens: &mut Vec<String>) {
     }
 }
 
-fn form_known_symbols(tokens: &mut Vec<String>) {
+fn form_multi_char_symbols(tokens: &mut Vec<String>) {
     let mut i = 0;
     while i + 1 < tokens.len() {
-        if DELIMINATORS.contains(&tokens[i].chars().next().unwrap()) {
-            for &symbol in KNOWN_SYMBOLS {
+        if DELIMITERS.contains(&tokens[i].chars().next().unwrap()) {
+            for &symbol in MULTI_CHAR_SYMBOLS {
                 if symbol.len() <= tokens.len() - i
                     && symbol == tokens[i..i + symbol.len()].concat()
                 {
@@ -205,7 +205,7 @@ pub(crate) fn tokenise(text: impl AsRef<str>) -> Result<Vec<String>, ParserError
                     last_i = i;
                 }
             }
-            c if DELIMINATORS.contains(&c) => {
+            c if DELIMITERS.contains(&c) => {
                 tokens.push(characters[last_i..i].iter().collect());
                 tokens.push(c.into());
                 i += 1;
@@ -216,7 +216,7 @@ pub(crate) fn tokenise(text: impl AsRef<str>) -> Result<Vec<String>, ParserError
     }
     tokens.push(characters[last_i..].iter().collect());
     tokens.retain(|token| !token.is_empty());
-    form_known_symbols(&mut tokens);
+    form_multi_char_symbols(&mut tokens);
     join_decimal_nums(&mut tokens);
     form_negative_nums(&mut tokens);
     form_empty_token(&mut tokens, "[", "]");
