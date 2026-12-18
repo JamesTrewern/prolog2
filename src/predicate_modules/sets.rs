@@ -109,7 +109,7 @@ fn combo_rec(elems: &[usize], k: usize, sub_set: &mut Vec<usize>, result: &mut V
 /// If `Elem` is bound this is a membership check. If it is unbound, every
 /// element is offered as a [`PredReturn::Choices`] alternative, so
 /// backtracking enumerates the set.
-pub fn set_member_pred(
+pub fn set_member(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -203,7 +203,7 @@ pub fn subset_sized(
 }
 
 /// `set_union(+Set1, +Set2, ?Result)` — Result is the union of Set1 and Set2.
-pub fn set_union_pred(
+pub fn set_union(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -220,7 +220,7 @@ pub fn set_union_pred(
 }
 
 /// `set_intersection(+Set1, +Set2, ?Result)` — Result is the intersection.
-pub fn set_intersection_pred(
+pub fn set_intersection(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -239,7 +239,7 @@ pub fn set_intersection_pred(
 
 /// `set_difference(+Set1, +Set2, ?Result)` — Result is Set1 without the
 /// elements of Set2.
-pub fn set_difference_pred(
+pub fn set_difference(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -258,7 +258,7 @@ pub fn set_difference_pred(
 
 /// `set_symmetric_difference(+Set1, +Set2, ?Result)` — the elements in one
 /// set but not both.
-pub fn set_symdiff_pred(
+pub fn set_symdiff(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -283,7 +283,7 @@ pub fn set_symdiff_pred(
 }
 
 /// `set_size(+Set, ?N)` — N is the number of elements in Set.
-pub fn set_size_pred(
+pub fn set_size(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -297,7 +297,7 @@ pub fn set_size_pred(
 
 /// `set_add(+Set, +Elem, ?Result)` — Result is Set with Elem added, which is
 /// Set itself if Elem is already a member.
-pub fn set_add_pred(
+pub fn set_add(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -318,7 +318,7 @@ pub fn set_add_pred(
 }
 
 /// `set_del(+Set, +Elem, ?Result)` — Result is Set without Elem.
-pub fn set_del_pred(
+pub fn set_del(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -337,7 +337,7 @@ pub fn set_del_pred(
 }
 
 /// `set_to_list(+Set, ?List)` — List holds the elements of Set.
-pub fn set_to_list_pred(
+pub fn set_to_list(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -354,7 +354,7 @@ pub fn set_to_list_pred(
 
 /// `list_to_set(+List, ?Set)` — Set holds the elements of List with
 /// duplicates removed.
-pub fn list_to_set_pred(
+pub fn list_to_set(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -373,16 +373,16 @@ pub fn list_to_set_pred(
 
 pub static SETS: PredicateModule = (
     &[
-        ("set_member", 2, set_member_pred),
-        ("set_union", 3, set_union_pred),
-        ("set_intersection", 3, set_intersection_pred),
-        ("set_difference", 3, set_difference_pred),
-        ("set_symmetric_difference", 3, set_symdiff_pred),
-        ("set_size", 2, set_size_pred),
-        ("set_add", 3, set_add_pred),
-        ("set_del", 3, set_del_pred),
-        ("set_to_list", 2, set_to_list_pred),
-        ("list_to_set", 2, list_to_set_pred),
+        ("set_member", 2, set_member),
+        ("set_union", 3, set_union),
+        ("set_intersection", 3, set_intersection),
+        ("set_difference", 3, set_difference),
+        ("set_symmetric_difference", 3, set_symdiff),
+        ("set_size", 2, set_size),
+        ("set_add", 3, set_add),
+        ("set_del", 3, set_del),
+        ("set_to_list", 2, set_to_list),
+        ("list_to_set", 2, list_to_set),
         ("subset", 3, subset_sized),
     ],
     &[include_str!("../../builtins/sets.pl")],

@@ -89,7 +89,7 @@ type MakeResult = fn(&mut QueryHeap, &str, &SymbolDB) -> usize;
 /// - `atom_string(+Const, -String)` — produce the string form.
 /// - `atom_string(-Const, +String)` — produce the constant form.
 /// - `atom_string(+Const, +String)` — check that their texts are identical.
-pub fn atom_string_pred(
+pub fn atom_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -153,7 +153,7 @@ fn number_text_impl(
 /// - `atom_number(+Const, -Number)` — parse the constant's text as a number.
 /// - `atom_number(-Const, +Number)` — format the number as a constant.
 /// - `atom_number(+Const, +Number)` — check consistency.
-pub fn atom_number_pred(
+pub fn atom_number(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -168,7 +168,7 @@ pub fn atom_number_pred(
 /// - `number_string(+Number, -String)` — format the number as a string.
 /// - `number_string(-Number, +String)` — parse the string as a number.
 /// - `number_string(+Number, +String)` — check consistency.
-pub fn number_string_pred(
+pub fn number_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -180,7 +180,7 @@ pub fn number_string_pred(
 /// `term_string/2`: convert any ground term to its Prolog text representation.
 ///
 /// Only `term_string(+Term, -String)` is supported.
-pub fn term_string_pred(
+pub fn term_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -204,7 +204,7 @@ pub fn term_string_pred(
 /// - `char_code(+Char, -Code)`
 /// - `char_code(-Char, +Code)`
 /// - `char_code(+Char, +Code)` — check
-pub fn char_code_pred(
+pub fn char_code(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -242,7 +242,7 @@ pub fn char_code_pred(
 // ── Length predicates ─────────────────────────────────────────────────────────
 
 /// `atom_length/2`: length (in characters) of a constant's name.
-pub fn atom_length_pred(
+pub fn atom_length(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -253,7 +253,7 @@ pub fn atom_length_pred(
 }
 
 /// `string_length/2`: length (in characters) of a string.
-pub fn string_length_pred(
+pub fn string_length(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -340,7 +340,7 @@ fn concat_impl(
 }
 
 /// `atom_concat/3`: concatenate or split constants.
-pub fn atom_concat_pred(
+pub fn atom_concat(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -351,7 +351,7 @@ pub fn atom_concat_pred(
 }
 
 /// `string_concat/3`: concatenate or split strings.
-pub fn string_concat_pred(
+pub fn string_concat(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -389,7 +389,7 @@ fn case_impl(
 }
 
 /// `upcase_atom/2`: convert a constant to upper case.
-pub fn upcase_atom_pred(
+pub fn upcase_atom(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -399,7 +399,7 @@ pub fn upcase_atom_pred(
 }
 
 /// `downcase_atom/2`: convert a constant to lower case.
-pub fn downcase_atom_pred(
+pub fn downcase_atom(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -409,7 +409,7 @@ pub fn downcase_atom_pred(
 }
 
 /// `upcase_string/2`: convert a string to upper case.
-pub fn upcase_string_pred(
+pub fn upcase_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -419,7 +419,7 @@ pub fn upcase_string_pred(
 }
 
 /// `downcase_string/2`: convert a string to lower case.
-pub fn downcase_string_pred(
+pub fn downcase_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -475,7 +475,7 @@ fn char_list_impl(
 }
 
 /// `atom_chars/2`: convert between a constant and a list of single-character constants.
-pub fn atom_chars_pred(
+pub fn atom_chars(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -492,7 +492,7 @@ pub fn atom_chars_pred(
 }
 
 /// `string_chars/2`: convert between a string and a list of single-character constants.
-pub fn string_chars_pred(
+pub fn string_chars(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -509,7 +509,7 @@ pub fn string_chars_pred(
 }
 
 /// `atom_codes/2`: convert between a constant and a list of Unicode code points.
-pub fn atom_codes_pred(
+pub fn atom_codes(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -519,7 +519,7 @@ pub fn atom_codes_pred(
 }
 
 /// `string_codes/2`: convert between a string and a list of Unicode code points.
-pub fn string_codes_pred(
+pub fn string_codes(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -686,7 +686,7 @@ fn sub_impl(
 /// `sub_atom(+Whole, ?Before, ?Length, ?After, ?Sub)`: `Sub` is a part of
 /// `Whole`, given as a constant. `Whole` has to be bound; every way of
 /// filling in the rest is an alternative on backtracking.
-pub fn sub_atom_pred(
+pub fn sub_atom(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -698,7 +698,7 @@ pub fn sub_atom_pred(
 /// `sub_string(+Whole, ?Before, ?Length, ?After, ?Sub)`: `Sub` is a part of
 /// `Whole`, given as a string. `Whole` has to be bound; every way of
 /// filling in the rest is an alternative on backtracking.
-pub fn sub_string_pred(
+pub fn sub_string(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -712,30 +712,30 @@ pub fn sub_string_pred(
 pub static STRINGS: PredicateModule = (
     &[
         // Conversion
-        ("atom_string", 2, atom_string_pred),
-        ("atom_number", 2, atom_number_pred),
-        ("number_string", 2, number_string_pred),
-        ("term_string", 2, term_string_pred),
-        ("char_code", 2, char_code_pred),
+        ("atom_string", 2, atom_string),
+        ("atom_number", 2, atom_number),
+        ("number_string", 2, number_string),
+        ("term_string", 2, term_string),
+        ("char_code", 2, char_code),
         // Length
-        ("atom_length", 2, atom_length_pred),
-        ("string_length", 2, string_length_pred),
+        ("atom_length", 2, atom_length),
+        ("string_length", 2, string_length),
         // Concatenation
-        ("atom_concat", 3, atom_concat_pred),
-        ("string_concat", 3, string_concat_pred),
+        ("atom_concat", 3, atom_concat),
+        ("string_concat", 3, string_concat),
         // Case
-        ("upcase_atom", 2, upcase_atom_pred),
-        ("downcase_atom", 2, downcase_atom_pred),
-        ("upcase_string", 2, upcase_string_pred),
-        ("downcase_string", 2, downcase_string_pred),
+        ("upcase_atom", 2, upcase_atom),
+        ("downcase_atom", 2, downcase_atom),
+        ("upcase_string", 2, upcase_string),
+        ("downcase_string", 2, downcase_string),
         // Character lists
-        ("atom_chars", 2, atom_chars_pred),
-        ("atom_codes", 2, atom_codes_pred),
-        ("string_chars", 2, string_chars_pred),
-        ("string_codes", 2, string_codes_pred),
+        ("atom_chars", 2, atom_chars),
+        ("atom_codes", 2, atom_codes),
+        ("string_chars", 2, string_chars),
+        ("string_codes", 2, string_codes),
         // Substring
-        ("sub_atom", 5, sub_atom_pred),
-        ("sub_string", 5, sub_string_pred),
+        ("sub_atom", 5, sub_atom),
+        ("sub_string", 5, sub_string),
     ],
     &[include_str!("../../builtins/strings.pl")],
 );

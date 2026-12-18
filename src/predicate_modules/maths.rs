@@ -307,7 +307,7 @@ fn compare(heap: &QueryHeap, goal: usize, test: fn(&Number, &Number) -> bool) ->
 /// - If LHS is an unbound variable, it is bound to the result.
 /// - If LHS is already bound, the predicate succeeds only if LHS equals the result.
 /// - Fails (rather than panicking) if either side is not a valid arithmetic expression.
-pub fn is_pred(
+pub fn evaluate_is(
     heap: &mut QueryHeap,
     _hypothesis: &ActiveHypothesis,
     goal: usize,
@@ -344,22 +344,42 @@ pub fn is_pred(
 }
 
 /// `</2`: succeeds if LHS evaluates to a number strictly less than RHS.
-pub fn lt_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
+pub fn less_than(
+    heap: &mut QueryHeap,
+    _: &ActiveHypothesis,
+    goal: usize,
+    _: AppState,
+) -> PredReturn {
     compare(heap, goal, Number::lt)
 }
 
 /// `>/2`: succeeds if LHS evaluates to a number strictly greater than RHS.
-pub fn gt_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
+pub fn greater_than(
+    heap: &mut QueryHeap,
+    _: &ActiveHypothesis,
+    goal: usize,
+    _: AppState,
+) -> PredReturn {
     compare(heap, goal, Number::gt)
 }
 
 /// `=</2`: succeeds if LHS evaluates to a number less than or equal to RHS.
-pub fn le_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
+pub fn less_or_equal(
+    heap: &mut QueryHeap,
+    _: &ActiveHypothesis,
+    goal: usize,
+    _: AppState,
+) -> PredReturn {
     compare(heap, goal, Number::le)
 }
 
 /// `>=/2`: succeeds if LHS evaluates to a number greater than or equal to RHS.
-pub fn ge_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
+pub fn greater_or_equal(
+    heap: &mut QueryHeap,
+    _: &ActiveHypothesis,
+    goal: usize,
+    _: AppState,
+) -> PredReturn {
     compare(heap, goal, Number::ge)
 }
 
@@ -367,7 +387,7 @@ pub fn ge_pred(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppSt
 ///
 /// Unlike `is/2`, this never binds variables — both sides must already be
 /// ground arithmetic expressions.
-pub fn arith_eq_pred(
+pub fn arith_equal(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -384,7 +404,7 @@ pub fn arith_eq_pred(
 ///
 /// The tolerance percentage is set globally via `set_approx_tolerance`
 /// (default 10 %) or via the `approx_tolerance_pct` field in `config.json`.
-pub fn approx_eq_pred(
+pub fn approx_equal(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
@@ -407,13 +427,13 @@ pub fn approx_eq_pred(
 /// Built-in maths predicates.
 pub static MATHS: PredicateModule = (
     &[
-        ("is", 2, is_pred),
-        ("<", 2, lt_pred),
-        (">", 2, gt_pred),
-        ("=<", 2, le_pred),
-        (">=", 2, ge_pred),
-        ("=:=", 2, arith_eq_pred),
-        ("=~=", 2, approx_eq_pred),
+        ("is", 2, evaluate_is),
+        ("<", 2, less_than),
+        (">", 2, greater_than),
+        ("=<", 2, less_or_equal),
+        (">=", 2, greater_or_equal),
+        ("=:=", 2, arith_equal),
+        ("=~=", 2, approx_equal),
     ],
     &[include_str!("../../builtins/maths.pl")],
 );
