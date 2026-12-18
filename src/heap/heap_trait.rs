@@ -6,7 +6,10 @@
 //! dereferencing variables, and truncating back to a `HeapPoint`.
 
 use super::{Cell, HeapPoint, Tag::*};
-use crate::bindings::VarBind::{self, *};
+use crate::bindings::{
+    VarBind::{self, *},
+    VarReg,
+};
 use std::ops::{Index, IndexMut, Range, RangeFrom};
 
 /// Core trait for heap storage.
@@ -52,6 +55,15 @@ pub trait Heap:
     /// Return either last unbound var as Var(var_id)
     /// Or return Addr(addr)
     fn var_deref(&self, var_id: usize) -> VarBind;
+
+    /// What register `reg` stands for: its address, or whatever its
+    /// variable dereferences to. `None` if the register is unbound.
+    fn reg_deref(&self, reg: VarReg) -> Option<VarBind> {
+        match reg.binding()? {
+            VarId(var_id) => Some(self.var_deref(var_id)),
+            bound @ Addr(_) => Some(bound),
+        }
+    }
 
     fn deref_cell(&self, addr: usize) -> Cell {
         if let (Var, var_id) = self[addr] {

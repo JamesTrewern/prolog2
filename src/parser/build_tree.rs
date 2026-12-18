@@ -96,6 +96,20 @@ fn is_meta_var(term: &Term) -> bool {
     }
 }
 
+/// An error unless every term of a `{...}` declaration of existentially
+/// quantified variables is a meta variable.
+fn check_quantified(eq_vars: &[Term]) -> Result<(), ParserError> {
+    if eq_vars.iter().any(|eq_var| !is_meta_var(eq_var)) {
+        return Err(ParserError::MalformedMetaRule {
+            detail: format!(
+                "incorrectly formatted existentially quantified variables: {:?}",
+                eq_vars
+            ),
+        });
+    }
+    Ok(())
+}
+
 fn is_operator(token: &str) -> bool {
     INFIX_ORDER.iter().any(|group| group.contains(&token))
 }
@@ -235,20 +249,7 @@ impl TokenStream {
         let mut op_stack = Vec::<String>::new();
         let mut term_stack = Vec::<Term>::new();
         loop {
-            //Consume a term
-            if self.peek() == Some("(") {
-                //Grouped Expression with brackets or tuple
-                self.next();
-                let mut args = self.consume_args()?;
-                self.expect(")")?;
-                if args.len() == 1 {
-                    term_stack.push(args.pop().unwrap());
-                } else {
-                    term_stack.push(Compound(Tup, args));
-                }
-            } else {
-                term_stack.push(self.parse_term()?);
-            }
+            term_stack.push(self.parse_term()?);
 
             //Is next token an operator
             match self.peek() {
@@ -296,9 +297,7 @@ impl TokenStream {
                         let meta_rule = match literals.last() {
                             // Case 1: ...{P,Q,R}. — all constrained
                             Some(Compound(Set, eq_vars)) => {
-                                if eq_vars.iter().any(|eq_var| !is_meta_var(eq_var)) {
-                                    return Err(ParserError::MalformedMetaRule { detail: format!("incorrectly formatted existentially quantified variables: {:?}", eq_vars) });
-                                }
+                                check_quantified(eq_vars)?;
                                 true
                             }
                             // Case 2 or 3: last is [Q1,Q2] — unconstrained vars list
@@ -309,9 +308,7 @@ impl TokenStream {
                                 // Case 2: ...{P},[Q1,Q2]. — check if second-to-last is a constrained set
                                 if len >= 2 {
                                     if let Compound(Set, eq_vars) = &literals[len - 2] {
-                                        if eq_vars.iter().any(|eq_var| !is_meta_var(eq_var)) {
-                                            return Err(ParserError::MalformedMetaRule { detail: format!("incorrectly formatted existentially quantified variables: {:?}", eq_vars) });
-                                        }
+                                        check_quantified(eq_vars)?;
                                     }
                                 }
                                 // Case 3: ...[Q1,Q2]. — no constrained set, just unconstrained list
@@ -329,9 +326,7 @@ impl TokenStream {
                         // Could be a MetaFact: Head, {EQVars}.
                         let meta_data = self.parse_expression()?;
                         if let Compound(Set, eq_vars) = &meta_data {
-                            if eq_vars.iter().any(|eq_var| !is_meta_var(eq_var)) {
-                                return Err(ParserError::MalformedMetaRule { detail: format!("incorrectly formatted existentially quantified variables: {:?}", eq_vars) });
-                            }
+                            check_quantified(eq_vars)?;
                             self.expect(".")?;
                             Ok(Some(TreeClause::MetaFact(
                                 literals.pop().unwrap(),

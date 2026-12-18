@@ -63,6 +63,26 @@ pub(crate) trait Hypothesis {
     /// of its template's meta variables.
     fn load_sub(&self, idx: usize, meta_regs: &mut [VarReg]);
 
+    /// Clause `idx` ready to build: its template, the template's meta
+    /// variable threshold, and a substitution with the clause's bindings
+    /// loaded into the registers of the meta variables.
+    fn instantiate<'t>(
+        &'t self,
+        idx: usize,
+        program: &'t Program,
+    ) -> (&'t Clause, usize, Substitution) {
+        let template = self.template(idx, program);
+        let threshold = template
+            .meta_threshold()
+            .expect("a hypothesis clause instantiates a meta clause");
+        let mut substitution = Substitution::new(template.arg_count);
+        self.load_sub(
+            idx,
+            &mut substitution.arg_regs[threshold..template.arg_count],
+        );
+        (template, threshold, substitution)
+    }
+
     /// Whether a learned clause has a meta variable that stands for a
     /// constant and is still unbound. A meta variable standing for a
     /// predicate may be: it names an invented predicate.
@@ -109,13 +129,7 @@ pub(crate) trait Hypothesis {
     fn clauses(&self, heap: &mut impl Heap, program: &Program) -> ClauseH {
         (0..self.len())
             .map(|i| {
-                let template = self.template(i, program);
-                let threshold = template
-                    .meta_threshold()
-                    .expect("a hypothesis clause instantiates a meta clause");
-                let mut substitution = Substitution::new(template.arg_count);
-                let meta_regs = &mut substitution.arg_regs[threshold..template.arg_count];
-                self.load_sub(i, meta_regs);
+                let (template, threshold, mut substitution) = self.instantiate(i, program);
                 let literals = template
                     .iter()
                     .map(|&literal| build(heap, &mut substitution, Some(threshold), literal))
@@ -150,18 +164,24 @@ pub(crate) trait Hypothesis {
 
     // ── learning only ───────────────────────────────────────────────────
 
+    /// Record `var_id` as an invented predicate. `false` if it already
+    /// names one; the caller then has nothing to undo.
     fn add_invented_pred(&mut self, _heap: &impl Heap, _var_id: usize) -> bool {
         unreachable!("only a learning hypothesis invents predicates")
     }
 
+    /// Undo the last [`Self::add_invented_pred`].
     fn remove_invented_pred(&mut self, _var_id: usize) {
         unreachable!("only a learning hypothesis invents predicates")
     }
 
+    /// Add a clause, with the flags of its bindings that may not take the
+    /// same value.
     fn push_clause(&mut self, _meta_sub: MetaSub, _constrained: BitFlag64) {
         unreachable!("only a learning hypothesis is added to")
     }
 
+    /// Remove the last clause added.
     fn pop_clause(&mut self) {
         unreachable!("only a learning hypothesis is added to")
     }

@@ -38,7 +38,6 @@ use rayon::prelude::*;
 use smallvec::SmallVec;
 
 use super::tolerance::{covered_by, NoisyPositive, Profiled};
-use crate::bindings::Substitution;
 use crate::{
     heap::{Heap, QueryHeap, Tag::Arg},
     hypothesis::{Hypothesis, OwnedPackedH},
@@ -713,12 +712,7 @@ fn literals(h: u32, targets: &[usize], ctx: SearchCtx) -> Vec<String> {
 
     let mut literals = Vec::new();
     for i in 0..hypothesis.len() {
-        let template = hypothesis.template(i, ctx.state.program);
-        let threshold = template
-            .meta_threshold()
-            .expect("a hypothesis clause instantiates a meta clause");
-        let mut substitution = Substitution::new(template.arg_count);
-        hypothesis.load_sub(i, &mut substitution.arg_regs[threshold..template.arg_count]);
+        let (template, threshold, mut substitution) = hypothesis.instantiate(i, ctx.state.program);
         for &literal in template.iter() {
             let addr = build(&mut heap, &mut substitution, Some(threshold), literal);
             let symbol = heap.symbol_arity(addr).0;

@@ -115,11 +115,10 @@ pub(super) fn merge_messages(
         // A binding to a variable names a predicate grounded above.
         for meta_sub in &mut hypothesis {
             for binding in &mut meta_sub.bindings {
-                if let Some(VarId(var_id)) = binding.binding() {
-                    match acc_heap.var_deref(var_id) {
-                        bound @ Addr(_) => *binding = bound.into(),
-                        VarId(_) => panic!("Not all variable predicates given constant terms"),
-                    }
+                match acc_heap.reg_deref(*binding) {
+                    Some(bound @ Addr(_)) => *binding = bound.into(),
+                    Some(VarId(_)) => panic!("Not all variable predicates given constant terms"),
+                    None => {}
                 }
             }
         }

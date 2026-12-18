@@ -68,11 +68,10 @@ pub(crate) fn constraints_hold(heap: &impl Heap, regs: &[VarReg], constrained: B
         .enumerate()
         .filter_map(|(i, reg)| {
             if constrained.get(i) {
-                match reg.binding() {
-                    Some(VarId(var_id)) => Some(heap.var_deref(var_id)),
-                    Some(addr) => Some(addr),
-                    None => unreachable!("a constrained register is bound"),
-                }
+                Some(
+                    heap.reg_deref(*reg)
+                        .expect("a constrained register is bound"),
+                )
             } else {
                 None
             }

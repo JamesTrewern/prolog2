@@ -8,12 +8,12 @@ use crate::bindings::{
 use crate::term_utils::*;
 use crate::{
     heap::{Heap, ProgramHeap, QueryHeap, Tag::*},
-    hypothesis::{ActiveHypothesis, MetaSub, MetaSubTrait, PackedMetaSubGroups},
+    hypothesis::{ActiveHypothesis, Hypothesis, MetaSub, MetaSubTrait, PackedMetaSubGroups},
     program::{Clause, Program},
     resolution::build,
     sld::Proof,
     test_helpers::{add_clauses, clause_idx, parse_clause},
-    top_set::predicate_unification::{resolve, PredDef, PredDefLike, PredDefTable},
+    top_set::predicate_unification::{PredDef, PredDefLike, PredDefTable},
     ResolutionConfig,
 };
 use smallvec::SmallVec;
@@ -48,8 +48,8 @@ trait SameClauses: PredDefLike {
                     continue;
                 }
                 let equal = stored.bindings().zip(clause.bindings()).all(|(x, y)| {
-                    match (resolve(x, heap), resolve(y, heap)) {
-                        (Addr(x), Addr(y)) => heap.term_equal(x, y),
+                    match (heap.reg_deref(x), heap.reg_deref(y)) {
+                        (Some(Addr(x)), Some(Addr(y))) => heap.term_equal(x, y),
                         _ => false,
                     }
                 });

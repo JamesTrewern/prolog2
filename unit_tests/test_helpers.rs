@@ -3,10 +3,7 @@
 use crate::{
     app::{App, Solution, SymbolDB},
     heap::{flt_value, int_value, Heap, QueryHeap, Tag::*},
-    parser::{
-        build_clause, extract_meta_rule_vars, extract_var_names_from_set, tokenise, TokenStream,
-        TreeClause,
-    },
+    parser::{build_clause, clause_variants, tokenise, Namespaces, TokenStream},
     predicate_modules::PredicateModule,
     program::{Clause, Program},
     term_utils::{const_string, TermPrint},
@@ -138,24 +135,11 @@ pub(crate) fn parse_clause(heap: &mut impl Heap, source: &str, symbols: &SymbolD
         .parse_clause()
         .expect("clause should parse")
         .expect("source should hold a clause");
-    match clause {
-        TreeClause::Fact(term) => build_clause(vec![term], None, heap, false, symbols),
-        TreeClause::Rule(terms) => build_clause(terms, None, heap, false, symbols),
-        TreeClause::MetaRule(mut terms) => {
-            let vars = extract_meta_rule_vars(&mut terms).unwrap();
-            build_clause(terms, Some(vars), heap, false, symbols)
-        }
-        TreeClause::MetaFact(head, meta_data) => {
-            let meta_vars = extract_var_names_from_set(meta_data).unwrap();
-            build_clause(
-                vec![head],
-                Some((meta_vars.clone(), meta_vars)),
-                heap,
-                false,
-                symbols,
-            )
-        }
-    }
+    let mut variants = clause_variants(clause, &Namespaces::default())
+        .expect("clause should pass the loader's checks");
+    assert_eq!(variants.len(), 1, "source should stand for one clause");
+    let (literals, meta_vars) = variants.remove(0);
+    build_clause(literals, meta_vars, heap, false, symbols)
 }
 
 /// Build the terms of `query`, written as `p(X), q(X).`, onto `heap` and

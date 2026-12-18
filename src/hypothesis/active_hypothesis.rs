@@ -47,57 +47,12 @@ impl ActiveHypothesis {
             .any(|&v| matches!(heap.var_deref(v), VarId(rep) if rep == var_id))
     }
 
-    /// Record `var_id` as an invented predicate.
-    ///
-    /// Returns `false` if it already names one; the caller then has nothing
-    /// to undo.
-    pub(crate) fn add_invented_pred(&mut self, heap: &impl Heap, var_id: usize) -> bool {
-        if self.is_invented_pred(heap, var_id) {
-            return false;
-        }
-        self.invented_preds.push(var_id);
-        true
-    }
-
-    /// Undo a previous [`Self::add_invented_pred`].
-    fn remove_invented_pred(&mut self, var_id: usize) {
-        debug_assert_eq!(
-            self.invented_preds.last(),
-            Some(&var_id),
-            "invented predicates must be removed in reverse order of addition"
-        );
-        if let Some(i) = self.invented_preds.iter().rposition(|&v| v == var_id) {
-            self.invented_preds.remove(i);
-        }
-    }
-
     pub fn len(&self) -> usize {
         self.meta_subs.len()
     }
 
     pub fn is_empty(&self) -> bool {
         self.meta_subs.len() == 0
-    }
-
-    /// Add a clause, with the flags of its bindings that may not take the
-    /// same value.
-    pub(crate) fn push_clause(&mut self, meta_sub: MetaSub, constrained: BitFlag64) {
-        self.constraints.push(constrained);
-        self.meta_subs.push(meta_sub);
-    }
-
-    /// Whether the constrained bindings of every clause still hold
-    /// different values.
-    fn constraints_hold(&self, heap: &QueryHeap) -> bool {
-        self.meta_subs
-            .iter()
-            .zip(&self.constraints)
-            .all(|(meta_sub, &constrained)| constraints_hold(heap, &meta_sub.bindings, constrained))
-    }
-
-    fn pop_clause(&mut self) {
-        self.constraints.pop();
-        self.meta_subs.pop();
     }
 
     /// The clauses as text, one string each. Each is built onto `heap` to be
@@ -138,11 +93,7 @@ impl Hypothesis for ActiveHypothesis {
                 return false;
             };
             meta_sub.bindings.iter().enumerate().any(|(slot, binding)| {
-                let unbound = match binding.binding() {
-                    Some(VarId(var_id)) => matches!(heap.var_deref(var_id), VarId(_)),
-                    Some(Addr(_)) => false,
-                    None => true,
-                };
+                let unbound = !matches!(heap.reg_deref(*binding), Some(Addr(_)));
                 unbound && !meta_data.pred_vars.get(meta_data.meta_var_threshold + slot)
             })
         })
@@ -153,7 +104,10 @@ impl Hypothesis for ActiveHypothesis {
     }
 
     fn constraints_hold(&self, heap: &QueryHeap) -> bool {
-        ActiveHypothesis::constraints_hold(self, heap)
+        self.meta_subs
+            .iter()
+            .zip(&self.constraints)
+            .all(|(meta_sub, &constrained)| constraints_hold(heap, &meta_sub.bindings, constrained))
     }
 
     fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {
@@ -165,19 +119,32 @@ impl Hypothesis for ActiveHypothesis {
     }
 
     fn add_invented_pred(&mut self, heap: &impl Heap, var_id: usize) -> bool {
-        ActiveHypothesis::add_invented_pred(self, heap, var_id)
+        if self.is_invented_pred(heap, var_id) {
+            return false;
+        }
+        self.invented_preds.push(var_id);
+        true
     }
 
     fn remove_invented_pred(&mut self, var_id: usize) {
-        ActiveHypothesis::remove_invented_pred(self, var_id)
+        debug_assert_eq!(
+            self.invented_preds.last(),
+            Some(&var_id),
+            "invented predicates must be removed in reverse order of addition"
+        );
+        if let Some(i) = self.invented_preds.iter().rposition(|&v| v == var_id) {
+            self.invented_preds.remove(i);
+        }
     }
 
     fn push_clause(&mut self, meta_sub: MetaSub, constrained: BitFlag64) {
-        ActiveHypothesis::push_clause(self, meta_sub, constrained)
+        self.constraints.push(constrained);
+        self.meta_subs.push(meta_sub);
     }
 
     fn pop_clause(&mut self) {
-        ActiveHypothesis::pop_clause(self);
+        self.constraints.pop();
+        self.meta_subs.pop();
     }
 }
 
@@ -197,7 +164,7 @@ impl Hypothesis for &ActiveHypothesis {
     }
 
     fn constraints_hold(&self, heap: &QueryHeap) -> bool {
-        ActiveHypothesis::constraints_hold(self, heap)
+        Hypothesis::constraints_hold(*self, heap)
     }
 
     fn is_invented_pred(&self, heap: &impl Heap, var_id: usize) -> bool {

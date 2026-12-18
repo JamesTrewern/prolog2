@@ -10,7 +10,7 @@ use crate::{
         Heap, QueryHeap,
         Tag::{Arg, Con, Func},
     },
-    hypothesis::ActiveHypothesis,
+    hypothesis::{ActiveHypothesis, Hypothesis},
 };
 
 /// A template head `P(X)` with `P` at arg 1, and two query variables.
@@ -91,7 +91,7 @@ mod fixture {
     pub(super) use crate::{
         app::App,
         heap::{Heap, QueryHeap},
-        hypothesis::ActiveHypothesis,
+        hypothesis::{ActiveHypothesis, Hypothesis},
         program::Clause,
         resolution::step::{
             call, expand, expand_hypothesis, try_clause, try_hypothesis, Call, Learned,

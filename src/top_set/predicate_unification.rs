@@ -84,28 +84,26 @@ impl PredDef {
             let Some(head) = meta_sub.bindings.first_mut() else {
                 continue;
             };
-            if let Some(VarId(var_id)) = head.binding() {
-                match heap.var_deref(var_id) {
-                    // Already coined -- by an earlier clause of this same
-                    // definition, or by unification against the table.
-                    bound @ Addr(_) => *head = bound.into(),
-                    VarId(var_id) => {
-                        let pred_symbol = symbols.next_inv();
-                        let addr = heap.heap_push((Con, pred_symbol));
-                        heap.bind(var_id, Addr(addr));
-                        *head = Addr(addr).into();
-                    }
+            match heap.reg_deref(*head) {
+                // Already coined -- by an earlier clause of this same
+                // definition, or by unification against the table.
+                Some(bound @ Addr(_)) => *head = bound.into(),
+                Some(VarId(var_id)) => {
+                    let pred_symbol = symbols.next_inv();
+                    let addr = heap.heap_push((Con, pred_symbol));
+                    heap.bind(var_id, Addr(addr));
+                    *head = Addr(addr).into();
                 }
+                None => {}
             }
         }
 
         for meta_sub in self.iter_mut() {
             for var_reg in meta_sub.bindings.iter_mut().skip(1) {
-                if let Some(VarId(var_id)) = var_reg.binding() {
-                    let bound = heap.var_deref(var_id);
+                if let Some(bound) = heap.reg_deref(*var_reg) {
                     debug_assert!(
                         matches!(bound, Addr(_)),
-                        "body predicate variable {var_id} is still unbound while grounding the \
+                        "body predicate variable {bound:?} is still unbound while grounding the \
                          definition that uses it: it is neither defined by this definition nor \
                          already in the table, so the two were inserted in the wrong order"
                     );
@@ -131,11 +129,8 @@ impl PredDef {
     ) -> Vec<Self> {
         /// The predicate variable a substitution names, if it still names one.
         fn pred_var(meta_sub: &MetaSub, sub_idx: usize, heap: &impl Heap) -> Option<usize> {
-            match meta_sub.bindings.get(sub_idx)?.binding()? {
-                VarId(var_id) => match heap.var_deref(var_id) {
-                    VarId(var_id) => Some(var_id),
-                    Addr(_) => None,
-                },
+            match heap.reg_deref(*meta_sub.bindings.get(sub_idx)?)? {
+                VarId(var_id) => Some(var_id),
                 Addr(_) => None,
             }
         }
@@ -234,16 +229,6 @@ fn definition_groups<T: BitTable>(
     }
 }
 
-/// What a substitution currently stands for: an address, or a variable that
-/// is still unbound.
-fn resolve(var_reg: VarReg, heap: &QueryHeap) -> VarBind {
-    if var_reg.is_var() {
-        heap.var_deref(var_reg.value())
-    } else {
-        Addr(var_reg.value())
-    }
-}
-
 /// The symmetries of the meta clause at `clause_idx` of the clause arena:
 /// see [`Clause::symmetries`](crate::program::Clause::symmetries).
 fn symmetries(program: &Program, clause_idx: usize) -> impl Iterator<Item = &[u8]> {
@@ -333,7 +318,10 @@ impl<G: BitTable> Pairings<G> {
         for clause in incoming.clauses() {
             // A head already bound is not a predicate this definition
             // introduces, which insertion order rules out.
-            let Some(VarId(var_id)) = clause.bindings().next().map(|head| resolve(head, heap))
+            let Some(VarId(var_id)) = clause
+                .bindings()
+                .next()
+                .and_then(|head| heap.reg_deref(head))
             else {
                 debug_assert!(
                     false,
@@ -346,7 +334,11 @@ impl<G: BitTable> Pairings<G> {
             }
         }
         for clause in stored.clauses() {
-            let Some(Addr(addr)) = clause.bindings().next().map(|head| resolve(head, heap)) else {
+            let Some(Addr(addr)) = clause
+                .bindings()
+                .next()
+                .and_then(|head| heap.reg_deref(head))
+            else {
                 return None;
             };
             if pairings.stored_group(addr, heap).is_none() {
@@ -421,11 +413,11 @@ impl<G: BitTable> Pairings<G> {
                 Some(symmetry) => incoming[symmetry[slot] as usize],
                 None => incoming[slot],
             };
-            match (resolve(held, heap), resolve(binding, heap)) {
-                (Addr(held), Addr(addr)) if heap.term_equal(held, addr) => {}
+            match (heap.reg_deref(held), heap.reg_deref(binding)) {
+                (Some(Addr(held)), Some(Addr(addr))) if heap.term_equal(held, addr) => {}
                 // A variable is one of the incoming definition's heads, so
                 // it can only be one of the stored definition's.
-                (Addr(held), VarId(var_id)) => {
+                (Some(Addr(held)), Some(VarId(var_id))) => {
                     let row = self
                         .incoming_heads
                         .iter()
@@ -565,12 +557,6 @@ trait PredDefLike {
     /// Equal keys do not prove a match; the caller confirms with
     /// [`Self::unify`].
     fn key_profile(&self, heap: &impl Heap) -> Option<KeyProfile> {
-        let resolve = |var_reg: VarReg| match var_reg.binding() {
-            Some(VarId(var_id)) => Some(heap.var_deref(var_id)),
-            Some(bound @ Addr(_)) => Some(bound),
-            None => None,
-        };
-
         // The heads this definition defines, by resolved binding. In-group
         // references resolve to the *same* binding as the head they name --
         // the same unbound variable before grounding, the same address after
@@ -579,7 +565,7 @@ trait PredDefLike {
         let mut own: SmallVec<[VarBind; PRED_DEF_DEFAULT_SIZE]> = SmallVec::new();
         for meta_sub in self.clauses() {
             if let Some(head) = meta_sub.bindings().next() {
-                own.push(resolve(head)?);
+                own.push(heap.reg_deref(head)?);
             }
         }
 
@@ -587,7 +573,7 @@ trait PredDefLike {
         for meta_sub in self.clauses() {
             let mut positions: SmallVec<[usize; 4]> = SmallVec::new();
             for var_reg in meta_sub.bindings() {
-                let resolved = resolve(var_reg)?;
+                let resolved = heap.reg_deref(var_reg)?;
                 positions.push(match resolved {
                     _ if own.contains(&resolved) => OWN,
                     Addr(addr) => addr,

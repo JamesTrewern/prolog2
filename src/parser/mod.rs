@@ -20,6 +20,4 @@ pub(crate) use tokeniser::tokenise;
 
 // What the test helpers build a clause from source with.
 #[cfg(test)]
-pub(crate) use build_tree::TreeClause;
-#[cfg(test)]
-pub(crate) use load_tree::{extract_meta_rule_vars, extract_var_names_from_set};
+pub(crate) use load_tree::clause_variants;

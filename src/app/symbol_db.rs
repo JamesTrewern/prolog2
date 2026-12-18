@@ -84,6 +84,21 @@ struct Interned {
     indexes: HashMap<Box<str>, usize>,
 }
 
+/// The id of `symbol` in `table`, added if it is new. `on_new` is called
+/// before a new symbol is added.
+fn intern(table: &RwLock<Interned>, symbol: Box<str>, on_new: impl FnOnce(&str)) -> usize {
+    if let Some(&id) = table.read().unwrap().indexes.get(&symbol) {
+        return id;
+    }
+    let Interned { symbols, indexes } = &mut *table.write().unwrap();
+    // Re-check: another thread may have interned it between the two locks.
+    *indexes.entry(symbol.clone()).or_insert_with(|| {
+        on_new(&symbol);
+        symbols.push(symbol);
+        symbols.len() - 1
+    })
+}
+
 /// Symbol table for one program.
 ///
 /// Maps between string representations and numeric IDs so the heap can work
@@ -144,20 +159,12 @@ impl SymbolDB {
 
     /// Intern a constant, returning its ID. Idempotent.
     pub fn insert_const(&self, symbol: impl Into<Box<str>>) -> usize {
-        let symbol: Box<str> = symbol.into();
-        if let Some(&id) = self.consts.read().unwrap().indexes.get(&symbol) {
-            return id;
-        }
-        let Interned { symbols, indexes } = &mut *self.consts.write().unwrap();
-        // Re-check: another thread may have interned it between the two locks.
-        *indexes.entry(symbol.clone()).or_insert_with(|| {
+        intern(&self.consts, symbol.into(), |symbol| {
             debug_assert_eq!(
                 self.next_inv.load(Ordering::Relaxed),
                 0,
                 "interning {symbol:?} after a symbol was invented would reuse an invented id"
             );
-            symbols.push(symbol);
-            symbols.len() - 1
         })
     }
 
@@ -240,15 +247,7 @@ impl SymbolDB {
 
     /// Intern a string literal, returning its index. Idempotent.
     pub fn insert_string(&self, value: impl Into<Box<str>>) -> usize {
-        let value: Box<str> = value.into();
-        if let Some(&idx) = self.strings.read().unwrap().indexes.get(&value) {
-            return idx;
-        }
-        let Interned { symbols, indexes } = &mut *self.strings.write().unwrap();
-        *indexes.entry(value.clone()).or_insert_with(|| {
-            symbols.push(value);
-            symbols.len() - 1
-        })
+        intern(&self.strings, value.into(), |_| ())
     }
 }
 

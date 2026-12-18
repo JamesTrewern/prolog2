@@ -410,6 +410,47 @@ fn expand_namespaces(
     }
 }
 
+/// The clauses a parsed clause stands for, each as its literals and its
+/// meta variables: one, or one for each combination of the members of the
+/// namespaces a meta rule names.
+///
+/// # Errors
+///
+/// As [`load_tree`].
+pub(crate) fn clause_variants(
+    clause: TreeClause,
+    namespaces: &Namespaces,
+) -> crate::Result<Vec<(Vec<Term>, Option<MetaVars>)>> {
+    Ok(match clause {
+        TreeClause::Fact(term) => {
+            check_variable_count(std::slice::from_ref(&term))?;
+            vec![(vec![term], None)]
+        }
+        TreeClause::Rule(terms) => {
+            check_variable_count(&terms)?;
+            vec![(terms, None)]
+        }
+        TreeClause::MetaRule(mut terms) => {
+            let mut namespaced = Vec::new();
+            // The declaration is the last term, or the last two: `{P},[Q]`.
+            for declaration in terms.iter_mut().rev().take(2) {
+                namespaced.append(&mut strip_namespaces(declaration));
+            }
+            let vars = extract_meta_rule_vars(&mut terms)?;
+            check_meta_rule_vars(&terms, &vars.0)?;
+            expand_namespaces(terms, vars, namespaced, namespaces)?
+        }
+        TreeClause::MetaFact(head, mut meta_data) => {
+            let namespaced = strip_namespaces(&mut meta_data);
+            let meta_vars = extract_var_names_from_set(meta_data)?;
+            let literals = vec![head];
+            check_meta_rule_vars(&literals, &meta_vars)?;
+            let vars = (meta_vars.clone(), meta_vars);
+            expand_namespaces(literals, vars, namespaced, namespaces)?
+        }
+    })
+}
+
 /// Encode every parsed clause onto the heap and register it.
 ///
 /// A meta rule with namespaced meta variables (`{P,Q:name}`) is compiled
@@ -432,34 +473,7 @@ pub(crate) fn load_tree(
     symbols: &SymbolDB,
 ) -> crate::Result<()> {
     for clause in syntax_tree {
-        let variants = match clause {
-            TreeClause::Fact(term) => {
-                check_variable_count(std::slice::from_ref(&term))?;
-                vec![(vec![term], None)]
-            }
-            TreeClause::Rule(terms) => {
-                check_variable_count(&terms)?;
-                vec![(terms, None)]
-            }
-            TreeClause::MetaRule(mut terms) => {
-                let mut namespaced = Vec::new();
-                // The declaration is the last term, or the last two: `{P},[Q]`.
-                for declaration in terms.iter_mut().rev().take(2) {
-                    namespaced.append(&mut strip_namespaces(declaration));
-                }
-                let vars = extract_meta_rule_vars(&mut terms)?;
-                check_meta_rule_vars(&terms, &vars.0)?;
-                expand_namespaces(terms, vars, namespaced, namespaces)?
-            }
-            TreeClause::MetaFact(head, mut meta_data) => {
-                let namespaced = strip_namespaces(&mut meta_data);
-                let meta_vars = extract_var_names_from_set(meta_data)?;
-                let literals = vec![head];
-                check_meta_rule_vars(&literals, &meta_vars)?;
-                let vars = (meta_vars.clone(), meta_vars);
-                expand_namespaces(literals, vars, namespaced, namespaces)?
-            }
-        };
+        let variants = clause_variants(clause, namespaces)?;
 
         for (literals, meta_vars) in variants {
             let clause = build_clause(literals, meta_vars, heap, false, symbols);

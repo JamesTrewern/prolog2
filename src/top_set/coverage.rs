@@ -26,7 +26,6 @@ use crate::{
     hypothesis::{MetaSubTrait, PackedH},
     sld::Proof,
     utils::BitFlag,
-    ResolutionConfig,
 };
 
 /// A set of examples, a bit each: those a hypothesis proves.
@@ -104,22 +103,15 @@ impl<B: BitFlag> HProfile<B> {
     }
 }
 
-/// ResolutionConfig for a test proof: only the debug trace is silenced. `max_depth`
-/// is kept to bound recursive candidates.
-fn coverage_config(config: ResolutionConfig) -> ResolutionConfig {
-    ResolutionConfig {
-        debug: false,
-        ..config
-    }
-}
-
 /// Which of `goals` the ground clauses `meta_subs` prove.
 ///
 /// `goals` are addresses of goals compiled onto the program heap by
 /// [`compile_examples`](super::pipeline::compile_examples).
 fn proved<B: BitFlag>(goals: &[usize], meta_subs: &PackedH<'_>, ctx: SearchCtx) -> B {
     let state = AppState {
-        resolution_config: coverage_config(ctx.state.resolution_config),
+        // Only the debug trace is silenced: `max_depth` still bounds
+        // recursive candidates.
+        resolution_config: ctx.state.resolution_config.debug(false),
         ..ctx.state
     };
     let mut coverage = B::empty();

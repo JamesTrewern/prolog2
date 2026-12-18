@@ -142,17 +142,9 @@ pub(crate) fn try_hypothesis<'t>(
     program: &'t Program,
     protect_inv_preds: bool,
 ) -> Option<(&'t Clause, Substitution)> {
-    let template = hypothesis.template(idx, program);
-    let threshold = template
-        .meta_threshold()
-        .expect("a hypothesis clause instantiates a meta clause");
-    let mut substitution = Substitution::new(template.arg_count);
     // A variable in a register may have been bound since it was recorded,
     // so readers of these registers dereference.
-    hypothesis.load_sub(
-        idx,
-        &mut substitution.arg_regs[threshold..template.arg_count],
-    );
+    let (template, _, substitution) = hypothesis.instantiate(idx, program);
 
     let head = template.head();
     if protect_inv_preds && head_is_invented(heap, hypothesis, &substitution, head) {

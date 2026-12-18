@@ -27,7 +27,6 @@ use crate::{
     sld::Proof,
     top_set::{pipeline::SearchCtx, predicate_unification::PredDefTable},
     utils::BitFlag,
-    ResolutionConfig,
 };
 
 /// The hypotheses chosen from a pool of groups.
@@ -137,10 +136,7 @@ fn reduce<'m>(
 ) -> OwnedPackedH<'m> {
     // Learning is off on the proofs below, not here.
     let state = AppState {
-        resolution_config: ResolutionConfig {
-            debug: false,
-            ..state.resolution_config
-        },
+        resolution_config: state.resolution_config.debug(false),
         ..state
     };
 
