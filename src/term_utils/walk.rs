@@ -86,12 +86,15 @@ pub trait WalkSteps: Sized + DerefMut<Target = JumpStack> {
     /// `None` once the stack is empty.
     fn next_addr(&mut self) -> Option<usize> {
         let mut frame = self.last_mut()?;
-        loop {
-            if frame.1 == 0 {
-                self.pop();
-                frame = self.last_mut()?;
-            } else {
-                break;
+        while frame.1 == 0 {
+            let end_addr = frame.0;
+            self.pop();
+            match self.last_mut() {
+                Some(next_frame) => frame = next_frame,
+                None => {
+                    self.finished(end_addr);
+                    return None;
+                }
             }
         }
         let addr = frame.0;
@@ -99,6 +102,9 @@ pub trait WalkSteps: Sized + DerefMut<Target = JumpStack> {
         frame.0 += 1;
         Some(addr)
     }
+
+    /// Called when the walk ends, with the address just past the term.
+    fn finished(&mut self, _end_addr: usize) {}
 
     fn handle_var_bind(
         &mut self,
@@ -117,14 +123,8 @@ pub trait WalkSteps: Sized + DerefMut<Target = JumpStack> {
     }
 
     fn handle_var(&mut self, heap: &impl Heap, addr: &mut usize, cell: &mut Cell) {
-        if let (Var, var_id) = cell {
-            match heap.var_deref(*var_id) {
-                VarId(var_id) => cell.1 = var_id,
-                Addr(jump_addr) => {
-                    self.add_jump_frame(jump_addr);
-                    (*addr, *cell) = (jump_addr, heap[jump_addr])
-                }
-            }
+        if let (Var, var_id) = *cell {
+            self.handle_var_bind(heap.var_deref(var_id), heap, addr, cell);
         }
     }
 
@@ -145,16 +145,13 @@ fn next_cell_with_addr_arg_deref(
     let mut cell = heap[addr];
     match cell {
         (Arg, arg_id) if let Some(var_bind) = sub.arg(arg_id) => {
-            if let VarId(var_id) = var_bind {
-                walk.handle_var_bind(heap.var_deref(var_id), heap, &mut addr, &mut cell);
-            } else {
-                walk.handle_var_bind(var_bind, heap, &mut addr, &mut cell);
-            }
+            let bound = match var_bind {
+                VarId(var_id) => heap.var_deref(var_id),
+                addr => addr,
+            };
+            walk.handle_var_bind(bound, heap, &mut addr, &mut cell);
         }
-        (Var, var_id) => {
-            walk.handle_var_bind(heap.var_deref(var_id), heap, &mut addr, &mut cell);
-        }
-        _ => (),
+        _ => walk.handle_var(heap, &mut addr, &mut cell),
     }
 
     walk.handle_cell_increment(cell);
@@ -165,11 +162,7 @@ fn next_cell_with_addr_arg_deref(
 /// next cell of the term, following bound variables.
 pub trait Walk: WalkSteps {
     fn next_cell(&mut self, heap: &impl Heap) -> Option<Cell> {
-        let mut addr = self.next_addr()?;
-        let mut cell = heap[addr];
-        self.handle_var(heap, &mut addr, &mut cell);
-        self.handle_cell_increment(cell);
-        Some(cell)
+        self.next_cell_with_addr(heap).map(|(_, cell)| cell)
     }
 
     fn next_cell_with_addr(&mut self, heap: &impl Heap) -> Option<(usize, Cell)> {
@@ -209,27 +202,8 @@ impl Walk for TermWalk {}
 impl<'a> Walk for SubWalk<'a> {}
 
 impl<'a> WalkSteps for SubWalk<'a> {
-    fn next_addr(&mut self) -> Option<usize> {
-        let mut frame = self.last_mut()?;
-        loop {
-            if frame.1 == 0 {
-                let addr = frame.0;
-                self.pop();
-                match self.last_mut() {
-                    Some(next_frame) => frame = next_frame,
-                    None => {
-                        self.parent_frame.0 = addr;
-                        return None;
-                    }
-                }
-            } else {
-                break;
-            }
-        }
-        let addr = frame.0;
-        frame.1 -= 1;
-        frame.0 += 1;
-        Some(addr)
+    fn finished(&mut self, end_addr: usize) {
+        self.parent_frame.0 = end_addr;
     }
 }
 
