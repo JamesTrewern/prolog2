@@ -119,14 +119,14 @@ mod builder_tests {
     fn each_parallel_field_has_a_builder() {
         let parallel = ParallelConfig::default()
             .reduce(true)
-            .sort_by_literals(true)
-            .final_h_count(3)
+            .tie_break_by_literals(true)
+            .hypothesis_count(3)
             .neg_noise(2)
             .pos_noise(1);
-        assert!(parallel.reduce && parallel.sort_by_literals);
+        assert!(parallel.reduce && parallel.tie_break_by_literals);
         assert_eq!(
             (
-                parallel.final_h_count,
+                parallel.hypothesis_count,
                 parallel.neg_noise,
                 parallel.pos_noise
             ),

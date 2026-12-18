@@ -42,7 +42,7 @@ fn best(
             );
             (
                 profile.n_clauses,
-                profile.coverage.indices(),
+                profile.pos_coverage.indices(),
                 profile.neg_coverage.indices(),
             )
         })
@@ -98,10 +98,10 @@ fn a_hypothesis_not_proving_every_positive_is_discarded() {
 }
 
 #[test]
-fn no_more_than_final_h_count_are_kept() {
+fn no_more_than_hypothesis_count_are_kept() {
     let groups = [vec![0], vec![0, 2], vec![0, 1]];
     let parallel = ParallelConfig {
-        final_h_count: 2,
+        hypothesis_count: 2,
         ..with(1, false)
     };
     assert_eq!(best(&groups, &["p(d)"], parallel).len(), 2);

@@ -10,13 +10,13 @@ use crate::{
 
 /// The model's profiles split at `neg_noise`.
 fn split(model: Model, neg_noise: usize) -> Model {
-    let all = model.kept.into_iter().chain(model.rest);
+    let all = model.top_set.into_iter().chain(model.over_general);
     let mut all: Vec<_> = all.collect();
     all.sort_by_key(|profile| profile.h);
-    let (kept, rest) = specialise(all, neg_noise);
+    let (top_set, over_general) = specialise(all, neg_noise);
     Model {
-        kept,
-        rest,
+        top_set,
+        over_general,
         ..model
     }
 }
@@ -27,8 +27,8 @@ fn profiled(model: &Model, neg_noise: usize) -> Profiled<'_> {
         ..ParallelConfig::default()
     };
     Profiled {
-        kept: &model.kept,
-        rest: &model.rest,
+        top_set: &model.top_set,
+        over_general: &model.over_general,
         pos_goals: &model.pos_goals,
         neg_goals: &model.fixture.neg_goals,
         ctx: model.fixture.ctx(parallel),
@@ -61,8 +61,8 @@ fn tolerated(pos_noise: usize) -> (Model, Option<Vec<usize>>) {
         ..ParallelConfig::default()
     };
     let noisy = within_tolerance(
-        &mut model.kept,
-        &model.rest,
+        &mut model.top_set,
+        &model.over_general,
         &mut model.pos_goals,
         &model.fixture.neg_goals,
         model.fixture.ctx(parallel),
@@ -71,7 +71,10 @@ fn tolerated(pos_noise: usize) -> (Model, Option<Vec<usize>>) {
 }
 
 fn coverage(model: &Model) -> Vec<Vec<usize>> {
-    let coverage = model.kept.iter().map(|profile| profile.coverage.indices());
+    let coverage = model
+        .top_set
+        .iter()
+        .map(|profile| profile.pos_coverage.indices());
     coverage.collect()
 }
 
@@ -122,16 +125,19 @@ fn the_report_is_the_same_at_every_width() {
                 h: profile.h,
                 n_clauses: profile.n_clauses,
                 n_literals: profile.n_literals,
-                coverage: B::from_indices(profile.coverage.iter()),
+                pos_coverage: B::from_indices(profile.pos_coverage.iter()),
                 neg_coverage: B::from_indices(profile.neg_coverage.iter()),
             })
             .collect()
     }
     fn text<B: ExampleSet>(model: &Model) -> String {
-        let (kept, rest) = (narrowed::<B>(&model.kept), narrowed::<B>(&model.rest));
+        let (top_set, over_general) = (
+            narrowed::<B>(&model.top_set),
+            narrowed::<B>(&model.over_general),
+        );
         uncovered_report(Profiled {
-            kept: &kept,
-            rest: &rest,
+            top_set: &top_set,
+            over_general: &over_general,
             pos_goals: &model.pos_goals,
             neg_goals: &model.fixture.neg_goals,
             ctx: model.fixture.ctx(ParallelConfig::default()),

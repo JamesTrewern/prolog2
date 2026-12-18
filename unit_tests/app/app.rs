@@ -21,8 +21,8 @@ fn app_parallel_updates_the_settings_so_far() {
     let parallel = app.parallel.expect("parallel learning is on");
     assert_eq!(parallel.pos_noise, 1);
     assert_eq!(
-        parallel.final_h_count,
-        ParallelConfig::default().final_h_count
+        parallel.hypothesis_count,
+        ParallelConfig::default().hypothesis_count
     );
 
     // A second call builds on the first.

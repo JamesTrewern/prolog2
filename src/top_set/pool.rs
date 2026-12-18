@@ -49,9 +49,9 @@ pub(super) struct Pool<B> {
 /// `ctx`.
 ///
 /// The best are those proving fewest negatives, then of fewest clauses,
-/// then, with [`ParallelConfig::sort_by_literals`](crate::ParallelConfig),
+/// then, with [`ParallelConfig::tie_break_by_literals`](crate::ParallelConfig),
 /// of fewest literals. At most
-/// [`ParallelConfig::final_h_count`](crate::ParallelConfig) are kept.
+/// [`ParallelConfig::hypothesis_count`](crate::ParallelConfig) are kept.
 pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
     groups: &[Group],
     profiles: &[HProfile<B>],
@@ -102,10 +102,10 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
 
     best.retain(|profile| {
         profile.neg_coverage.count() <= ctx.parallel.neg_noise
-            && profile.coverage.is_full(pos_goals.len())
+            && profile.pos_coverage.is_full(pos_goals.len())
     });
     best.sort_by_key(|profile| {
-        let literals = match ctx.parallel.sort_by_literals {
+        let literals = match ctx.parallel.tie_break_by_literals {
             true => profile.n_literals,
             false => 0,
         };
@@ -117,7 +117,7 @@ pub(super) fn best_of_pool<B: BitFlag + Send + Sync>(
         )
     });
     let held_up = best.len();
-    best.truncate(ctx.parallel.final_h_count);
+    best.truncate(ctx.parallel.hypothesis_count);
 
     Pool {
         hypotheses,

@@ -16,7 +16,7 @@ fn sized(h: u32, pos: &[usize], neg: &[usize], n_clauses: u8, n_literals: u8) ->
         h,
         n_clauses,
         n_literals,
-        coverage: Set::from_indices(pos.iter().copied()),
+        pos_coverage: Set::from_indices(pos.iter().copied()),
         neg_coverage: Set::from_indices(neg.iter().copied()),
     }
 }
@@ -26,8 +26,8 @@ fn search(profiles: &[HProfile<Set>], n_pos: usize, neg_noise: usize) -> Search<
         profiles,
         n_pos,
         neg_noise,
-        per_start: 5,
-        by_literals: false,
+        hypotheses_per_start: 5,
+        tie_break_by_literals: false,
         branching: BRANCHING_FACTOR,
         max_effort: MAX_EFFORT,
     }
@@ -39,7 +39,7 @@ fn proves(profiles: &[HProfile<Set>], group: &Group) -> (Set, Set) {
         .iter()
         .fold((Set::empty(), Set::empty()), |(pos, neg), &i| {
             (
-                pos.union(&profiles[i].coverage),
+                pos.union(&profiles[i].pos_coverage),
                 neg.union(&profiles[i].neg_coverage),
             )
         })
@@ -149,11 +149,11 @@ fn a_tie_goes_to_the_smaller_sub_hypothesis() {
         sized(2, &[0, 1], &[], 2, 4),
     ];
     assert_eq!(search(&profiles, 2, 0).run()[0], vec![1]);
-    let by_literals = Search {
-        by_literals: true,
+    let tie_break_by_literals = Search {
+        tie_break_by_literals: true,
         ..search(&profiles, 2, 0)
     };
-    assert_eq!(by_literals.run()[0], vec![2]);
+    assert_eq!(tie_break_by_literals.run()[0], vec![2]);
 }
 
 /// Once a starting point has given a group, it gives none bigger.
@@ -177,7 +177,7 @@ fn a_starting_point_gives_at_most_its_share_of_groups() {
     let mut profiles = vec![profile(0, &[0], &[])];
     profiles.extend((1..7).map(|h| profile(h, &[1], &[])));
     let capped = Search {
-        per_start: 2,
+        hypotheses_per_start: 2,
         ..search(&profiles, 2, 0)
     };
     let groups = capped.run();
@@ -191,7 +191,7 @@ fn the_effort_from_a_starting_point_is_capped() {
     profiles.extend((1..7).map(|h| profile(h, &[1], &[])));
     let capped = Search {
         max_effort: 3,
-        per_start: usize::MAX,
+        hypotheses_per_start: usize::MAX,
         ..search(&profiles, 2, 0)
     };
     let from_first = capped.run().iter().filter(|group| group[0] == 0).count();
@@ -236,7 +236,7 @@ fn small_searches_agree_with_trying_every_group() {
                 h,
                 n_clauses: 1,
                 n_literals: 1,
-                coverage: (numbers.next().unwrap() % (1 << n_pos)) as Set,
+                pos_coverage: (numbers.next().unwrap() % (1 << n_pos)) as Set,
                 neg_coverage: (numbers.next().unwrap() % (1 << n_neg)) as Set,
             })
             .collect();

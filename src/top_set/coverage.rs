@@ -55,7 +55,7 @@ pub(super) struct HProfile<B = Coverage> {
     /// Body literals across that same clause set; 255 for that many or more.
     pub(super) n_literals: u8,
     /// The positives it proves.
-    pub(super) coverage: B,
+    pub(super) pos_coverage: B,
     /// The negatives it proves.
     pub(super) neg_coverage: B,
 }
@@ -87,7 +87,7 @@ impl<B: BitFlag> HProfile<B> {
             .pdt
             .check_meta_subs(ctx.hypotheses.get(h as usize), ctx.heap);
 
-        let coverage = proved(pos_goals, &meta_subs, ctx);
+        let pos_coverage = proved(pos_goals, &meta_subs, ctx);
         let neg_coverage = proved(neg_goals, &meta_subs, ctx);
 
         let n_literals: usize = meta_subs
@@ -98,7 +98,7 @@ impl<B: BitFlag> HProfile<B> {
             h,
             n_clauses: small_count(meta_subs.len(), "clauses"),
             n_literals: small_count(n_literals, "literals"),
-            coverage,
+            pos_coverage,
             neg_coverage,
         }
     }
@@ -165,10 +165,10 @@ pub(super) fn build_profiles<B: BitFlag + Send>(
     let total = u32::try_from(ctx.hypotheses.len()).expect("more than u32::MAX hypotheses");
     let profiled = AtomicUsize::new(0);
 
-    let h_profiles = (0..total)
+    let profiles = (0..total)
         .into_par_iter()
         .map(|h| {
-            let h_profile = HProfile::new(h, pos_goals, neg_goals, ctx);
+            let profile = HProfile::new(h, pos_goals, neg_goals, ctx);
 
             // Throttled: one line per candidate would spend longer painting
             // the terminal than proving the examples.
@@ -178,12 +178,12 @@ pub(super) fn build_profiles<B: BitFlag + Send>(
                 let _ = io::stderr().flush();
             }
 
-            h_profile
+            profile
         })
         .collect();
 
     eprintln!();
-    h_profiles
+    profiles
 }
 
 /// Split `profiles` into those entailing at most `neg_noise` negatives and
@@ -194,7 +194,7 @@ pub(super) fn specialise<B: BitFlag>(
 ) -> (Vec<HProfile<B>>, Vec<HProfile<B>>) {
     profiles
         .into_iter()
-        .partition(|h_profile| h_profile.neg_coverage.count() <= neg_noise)
+        .partition(|profile| profile.neg_coverage.count() <= neg_noise)
 }
 
 #[cfg(test)]

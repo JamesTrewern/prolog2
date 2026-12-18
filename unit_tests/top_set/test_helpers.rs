@@ -129,12 +129,12 @@ pub(super) mod toy_model {
     pub(in crate::top_set) const NEGATIVES: [&str; 3] = ["t(n1)", "t(n2)", "t(n3)"];
 
     /// Sub hypotheses proved for real: those entailing no negative as
-    /// `kept`, the others as `rest`.
+    /// `top_set`, the others as `over_general`.
     pub(in crate::top_set) struct Model {
         pub(in crate::top_set) fixture: Fixture,
         pub(in crate::top_set) pos_goals: Vec<usize>,
-        pub(in crate::top_set) kept: Vec<HProfile>,
-        pub(in crate::top_set) rest: Vec<HProfile>,
+        pub(in crate::top_set) top_set: Vec<HProfile>,
+        pub(in crate::top_set) over_general: Vec<HProfile>,
     }
 
     /// One hypothesis `t(X):-body(X)` per body.
@@ -151,15 +151,15 @@ pub(super) mod toy_model {
             compile_examples(&positives, &mut fixture.prog_heap, &fixture.symbols).unwrap();
 
         let ctx = fixture.ctx(ParallelConfig::default());
-        let (kept, rest) = specialise(
+        let (top_set, over_general) = specialise(
             build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses"),
             0,
         );
         Model {
             fixture,
             pos_goals,
-            kept,
-            rest,
+            top_set,
+            over_general,
         }
     }
 }

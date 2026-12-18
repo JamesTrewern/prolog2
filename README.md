@@ -190,15 +190,15 @@ The search is a greedy algorithm with backtracking. Each candidate for the next 
 
 ### Pool
 
-The groups found by the search form a pool of candidate hypotheses. Each group is turned into a hypothesis, the union of its clauses and the **Predicate Definitions** they depend on, and reduced with Plotkin's reduction if `reduce` is set. Each hypothesis is then tested against the examples directly, since a group can entail more together than its members do apart. The hypotheses that hold up are ranked by fewest negatives entailed and then by size, and the best `final_h_count` are returned.
+The groups found by the search form a pool of candidate hypotheses. Each group is turned into a hypothesis, the union of its clauses and the **Predicate Definitions** they depend on, and reduced with Plotkin's reduction if `reduce` is set. Each hypothesis is then tested against the examples directly, since a group can entail more together than its members do apart. The hypotheses that hold up are ranked by fewest negatives entailed and then by size, and the best `hypothesis_count` are returned.
 
 ## Usage
 
 To learn this way, add a `"parallel"` block to your config file. Its presence is what selects it over a direct query, so there is no separate on/off flag; an empty block `"parallel": {}` runs it with every option at its default. The block takes five optional fields:<br>
 
 `reduce`: run Plotkin's program reduction over each hypothesis before it is ranked and returned. Off by default, which is useful for profiling or for inspecting the hypotheses as the top set gives them.<br>
-`sort_by_literals`: when two sub hypotheses or two hypotheses tie on clause count, prefer the one with fewer body literals. Off by default. A tiebreaker only — it never outranks clause count.<br>
-`final_h_count`: how many hypotheses to return, best first. Defaults to `5`. Fewer are returned when fewer are found.<br>
+`tie_break_by_literals`: when two sub hypotheses or two hypotheses tie on clause count, prefer the one with fewer body literals. Off by default. A tiebreaker only — it never outranks clause count.<br>
+`hypothesis_count`: how many hypotheses to return, best first. Defaults to `5`. Fewer are returned when fewer are found.<br>
 `neg_noise`: how many negative examples a hypothesis may entail. Defaults to `0`.<br>
 `pos_noise`: how many positive examples may be left uncovered. Defaults to `0`.
 

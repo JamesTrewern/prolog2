@@ -25,9 +25,9 @@ use crate::{
 #[derive(Clone, Copy)]
 pub(super) struct Profiled<'a, B = Coverage> {
     /// The profiles of the sub hypotheses within the negative noise bound.
-    pub(super) kept: &'a [HProfile<B>],
+    pub(super) top_set: &'a [HProfile<B>],
     /// The profiles of the others.
-    pub(super) rest: &'a [HProfile<B>],
+    pub(super) over_general: &'a [HProfile<B>],
     pub(super) pos_goals: &'a [usize],
     pub(super) neg_goals: &'a [usize],
     pub(super) ctx: SearchCtx<'a>,
@@ -39,7 +39,7 @@ pub(super) fn covered_by<'a, B: BitFlag + 'a>(
 ) -> B {
     profiles
         .into_iter()
-        .fold(B::empty(), |all, p| all.union(&p.coverage))
+        .fold(B::empty(), |all, profile| all.union(&profile.pos_coverage))
 }
 
 /// A positive no sub hypothesis within the bound proves, though others do,
@@ -69,27 +69,27 @@ impl<B: ExampleSet> NoisyPositive<B> {
     }
 }
 
-/// Hold the positives no sub hypothesis of `kept` proves to the positive
+/// Hold the positives no sub hypothesis of `top_set` proves to the positive
 /// noise bound.
 ///
-/// `kept` are the profiles of the sub hypotheses within the negative noise
+/// `top_set` are the profiles of the sub hypotheses within the negative noise
 /// bound and `over_general` those of the others.
 ///
 /// Within the bound, those positives are left as noise: they are taken out
-/// of `pos_goals`, and out of the coverage of `kept` with the positives
+/// of `pos_goals`, and out of the coverage of `top_set` with the positives
 /// after each moved down, so both read as if they were never examples. The
 /// goals taken out are returned. Over the bound, the error is the report on
 /// them.
 pub(in crate::top_set) fn within_tolerance<B: ExampleSet>(
-    kept: &mut [HProfile<B>],
+    top_set: &mut [HProfile<B>],
     over_general: &[HProfile<B>],
     pos_goals: &mut Vec<usize>,
     neg_goals: &[usize],
     ctx: SearchCtx,
 ) -> Result<Vec<usize>, NoiseReport> {
     let profiled = Profiled {
-        kept,
-        rest: over_general,
+        top_set,
+        over_general,
         pos_goals,
         neg_goals,
         ctx,
@@ -103,8 +103,8 @@ pub(in crate::top_set) fn within_tolerance<B: ExampleSet>(
     }
 
     let removed = noisy.iter().map(|pos| pos_goals[pos]).collect();
-    for profile in kept.iter_mut() {
-        profile.coverage = profile.coverage.compacted(&noisy);
+    for profile in top_set.iter_mut() {
+        profile.pos_coverage = profile.pos_coverage.compacted(&noisy);
     }
     let mut pos = 0;
     pos_goals.retain(|_| {
@@ -116,7 +116,7 @@ pub(in crate::top_set) fn within_tolerance<B: ExampleSet>(
 
 /// The positives no sub hypothesis within the bound proves.
 fn uncovered<B: ExampleSet>(profiled: Profiled<B>) -> B {
-    B::full(profiled.pos_goals.len()).difference(&covered_by(profiled.kept))
+    B::full(profiled.pos_goals.len()).difference(&covered_by(profiled.top_set))
 }
 
 /// The [`uncovered`] positives that something over the bound proves, in
@@ -135,8 +135,12 @@ pub(super) fn noisy_positives<B: ExampleSet>(profiled: Profiled<B>) -> (Vec<Nois
             fewest: usize::MAX,
             smallest: Vec::new(),
         };
-        for h_profile in profiled.rest.iter().filter(|p| p.coverage.get(pos)) {
-            let negatives = h_profile.neg_coverage;
+        for profile in profiled
+            .over_general
+            .iter()
+            .filter(|profile| profile.pos_coverage.get(pos))
+        {
+            let negatives = profile.neg_coverage;
             positive.covering += 1;
             positive.shared.intersect_with(&negatives);
             if negatives.count() < positive.fewest {

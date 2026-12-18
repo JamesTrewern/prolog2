@@ -385,9 +385,9 @@ pub struct ParallelConfig {
     /// hypotheses as the top set gives them.
     pub reduce: bool,
     /// Break ties between equally-sized sub hypotheses by literal count.
-    pub sort_by_literals: bool,
+    pub tie_break_by_literals: bool,
     /// How many hypotheses to return, the best first.
-    pub final_h_count: usize,
+    pub hypothesis_count: usize,
     /// How many negative examples a hypothesis may entail. Defaults to 0.
     ///
     /// Sub hypotheses entailing more are set aside, and the hypotheses
@@ -410,18 +410,18 @@ impl ParallelConfig {
         Self { reduce, ..self }
     }
 
-    /// Set [`Self::sort_by_literals`].
-    pub fn sort_by_literals(self, sort_by_literals: bool) -> Self {
+    /// Set [`Self::tie_break_by_literals`].
+    pub fn tie_break_by_literals(self, tie_break_by_literals: bool) -> Self {
         Self {
-            sort_by_literals,
+            tie_break_by_literals,
             ..self
         }
     }
 
-    /// Set [`Self::final_h_count`].
-    pub fn final_h_count(self, final_h_count: usize) -> Self {
+    /// Set [`Self::hypothesis_count`].
+    pub fn hypothesis_count(self, hypothesis_count: usize) -> Self {
         Self {
-            final_h_count,
+            hypothesis_count,
             ..self
         }
     }
@@ -440,8 +440,8 @@ impl ParallelConfig {
 /// ```text
 /// ParallelConfig {
 ///     reduce: false,
-///     sort_by_literals: false,
-///     final_h_count: 5,
+///     tie_break_by_literals: false,
+///     hypothesis_count: 5,
 ///     neg_noise: 0,
 ///     pos_noise: 0,
 /// }
@@ -450,8 +450,8 @@ impl Default for ParallelConfig {
     fn default() -> Self {
         Self {
             reduce: false,
-            sort_by_literals: false,
-            final_h_count: 5,
+            tie_break_by_literals: false,
+            hypothesis_count: 5,
             neg_noise: 0,
             pos_noise: 0,
         }

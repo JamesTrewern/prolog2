@@ -67,7 +67,7 @@ const COVERS_PER_SET: usize = 4;
 #[derive(Debug)]
 pub(super) struct Lone<B> {
     pub(super) h: u32,
-    pub(super) coverage: B,
+    pub(super) pos_coverage: B,
     pub(super) neg_coverage: B,
     /// Its literals that no hypothesis not proving the positive has.
     pub(super) unique: Vec<String>,
@@ -281,11 +281,11 @@ pub(super) struct Greedy<B> {
 
 impl<B: ExampleSet> ExampleHypotheses<B> {
     /// Pick the examples for `positive`, from the profiles within the
-    /// noise bound (`kept`) and over it (`rest`).
+    /// noise bound (`top_set`) and over it (`over_general`).
     pub(super) fn find(
         positive: &NoisyPositive<B>,
-        kept: &[HProfile<B>],
-        rest: &[HProfile<B>],
+        top_set: &[HProfile<B>],
+        over_general: &[HProfile<B>],
         pos_goals: &[usize],
         ctx: SearchCtx,
     ) -> Self {
@@ -300,9 +300,9 @@ impl<B: ExampleSet> ExampleHypotheses<B> {
         targets.dedup();
         let targets = targets.as_slice();
 
-        let covers: Vec<Cover<B>> = rest
+        let covers: Vec<Cover<B>> = over_general
             .par_iter()
-            .filter(|h_profile| h_profile.coverage.get(pos))
+            .filter(|profile| profile.pos_coverage.get(pos))
             .map(|profile| Cover {
                 profile,
                 literals: literals(profile.h, targets, ctx),
@@ -315,21 +315,21 @@ impl<B: ExampleSet> ExampleHypotheses<B> {
             covers,
             ctx,
         };
-        let boundary = finder.mark_unique(kept, rest);
+        let boundary = finder.mark_unique(top_set, over_general);
         let always_with = finder
             .covers
             .iter()
             .fold(B::full(pos_goals.len()), |all, cover| {
-                all.intersection(&cover.profile.coverage)
+                all.intersection(&cover.profile.pos_coverage)
             })
             .difference(&B::from_indices([pos]));
         Self {
             boundary,
             always_with,
             lone: finder.lone(),
-            pairs: finder.pairs(kept),
-            definitions: finder.definitions(kept),
-            greedy: finder.greedy(positive, kept, rest),
+            pairs: finder.pairs(top_set),
+            definitions: finder.definitions(top_set),
+            greedy: finder.greedy(positive, top_set, over_general),
         }
     }
 }
@@ -355,7 +355,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
     /// Fill in each cover's `unique` literals: those no hypothesis outside
     /// the covers has. The same pass over the hypotheses counts the
     /// literals of the clean ones, for the [`Boundary`].
-    fn mark_unique(&mut self, kept: &[HProfile<B>], rest: &[HProfile<B>]) -> Boundary {
+    fn mark_unique(&mut self, top_set: &[HProfile<B>], over_general: &[HProfile<B>]) -> Boundary {
         let candidates: HashSet<&str> = self
             .covers
             .iter()
@@ -365,17 +365,17 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         let neg_noise = ctx.parallel.neg_noise;
 
         type Seen = (HashSet<String>, HashMap<String, u32>, usize);
-        let (elsewhere, in_clean, n_clean): Seen = kept
+        let (elsewhere, in_clean, n_clean): Seen = top_set
             .par_iter()
-            .chain(rest.par_iter())
-            .filter(|h_profile| !h_profile.coverage.get(pos))
+            .chain(over_general.par_iter())
+            .filter(|profile| !profile.pos_coverage.get(pos))
             .fold(
                 Seen::default,
-                |(mut seen, mut in_clean, mut n_clean), h_profile| {
-                    // Within the bound, as every one of `kept` is.
-                    let is_clean = h_profile.neg_coverage.count() <= neg_noise;
+                |(mut seen, mut in_clean, mut n_clean), profile| {
+                    // Within the bound, as every one of `top_set` is.
+                    let is_clean = profile.neg_coverage.count() <= neg_noise;
                     n_clean += is_clean as usize;
-                    for literal in literals(h_profile.h, targets, ctx) {
+                    for literal in literals(profile.h, targets, ctx) {
                         if is_clean {
                             *in_clean.entry(literal.clone()).or_default() += 1;
                         }
@@ -416,14 +416,14 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
     fn lone(&self) -> Vec<Lone<B>> {
         let mut order: Vec<&Cover<B>> = self.covers.iter().collect();
         order.sort_by_key(|cover| {
-            let p = cover.profile;
+            let profile = cover.profile;
             (
                 cover.unique.is_empty(),
-                p.coverage.count(),
-                p.neg_coverage.count(),
-                p.n_clauses,
-                p.n_literals,
-                p.h,
+                profile.pos_coverage.count(),
+                profile.neg_coverage.count(),
+                profile.n_clauses,
+                profile.n_literals,
+                profile.h,
             )
         });
 
@@ -443,7 +443,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
             .into_iter()
             .map(|cover| Lone {
                 h: cover.profile.h,
-                coverage: cover.profile.coverage,
+                pos_coverage: cover.profile.pos_coverage,
                 neg_coverage: cover.profile.neg_coverage,
                 unique: cover.unique.clone(),
             })
@@ -458,14 +458,14 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
     /// A pair after the first is weighted towards differing from those
     /// already picked, in the positives its two hypotheses have in common
     /// and in the literals they share.
-    fn pairs(&self, kept: &[HProfile<B>]) -> Vec<Pair<B>> {
+    fn pairs(&self, top_set: &[HProfile<B>]) -> Vec<Pair<B>> {
         // The covers by the positives they prove besides this one, the
         // least noisy and smallest few of each.
         let mut by_others: HashMap<B, Vec<&Cover<B>>> = HashMap::new();
         for cover in &self.covers {
             let others = cover
                 .profile
-                .coverage
+                .pos_coverage
                 .difference(&B::from_indices([self.pos]));
             if !others.is_empty() {
                 by_others.entry(others).or_default().push(cover);
@@ -473,15 +473,20 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         }
         for covers in by_others.values_mut() {
             covers.sort_by_key(|cover| {
-                let p = cover.profile;
-                (p.neg_coverage.count(), p.n_clauses, p.n_literals, p.h)
+                let profile = cover.profile;
+                (
+                    profile.neg_coverage.count(),
+                    profile.n_clauses,
+                    profile.n_literals,
+                    profile.h,
+                )
             });
             covers.truncate(COVERS_PER_SET);
         }
 
         // Per set of other positives, the nearest coverages any clean
         // hypothesis has; kept as clean coverage -> the sets it is nearest.
-        let clean_sets: HashSet<B> = kept.iter().map(|p| p.coverage).collect();
+        let clean_sets: HashSet<B> = top_set.iter().map(|profile| profile.pos_coverage).collect();
         let distance =
             |others: B, set: B| (others.difference_count(&set), set.difference_count(&others));
         let mut nearest_to: HashMap<B, Vec<B>> = HashMap::new();
@@ -507,12 +512,12 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         // The candidates: per set and per list of shared literals, a cover
         // and the smallest clean hypothesis with a nearest coverage.
         let mut candidates: HashMap<(B, Vec<String>), _> = HashMap::new();
-        for without in kept {
-            let Some(sets) = nearest_to.get(&without.coverage) else {
+        for without in top_set {
+            let Some(sets) = nearest_to.get(&without.pos_coverage) else {
                 continue;
             };
             let has = literals(without.h, self.targets, self.ctx);
-            let size = |h_profile: &HProfile<B>| (h_profile.n_clauses, h_profile.n_literals);
+            let size = |profile: &HProfile<B>| (profile.n_clauses, profile.n_literals);
             for others in sets {
                 for &cover in &by_others[others] {
                     let shared = intersection(&cover.literals, &has);
@@ -539,7 +544,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         impl<B: ExampleSet> Candidate<'_, '_, B> {
             /// The positives the two hypotheses have in common.
             fn common(&self) -> B {
-                self.others.intersection(&self.without.coverage)
+                self.others.intersection(&self.without.pos_coverage)
             }
         }
         let mut candidates: Vec<Candidate<B>> = candidates
@@ -554,7 +559,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         // Best first on their own merits; ties go to the earlier one.
         candidates.sort_by_key(|c| {
             (
-                distance(c.others, c.without.coverage),
+                distance(c.others, c.without.pos_coverage),
                 Reverse(c.shared.len()),
                 Reverse(c.others.count()),
                 c.cover.profile.neg_coverage.count(),
@@ -580,7 +585,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
                     let unseen = c.shared.iter().filter(|l| !shown.contains(l)).count();
                     (
                         repeats,
-                        distance(c.others, c.without.coverage),
+                        distance(c.others, c.without.pos_coverage),
                         Reverse(unseen),
                         Reverse(c.shared.len()),
                     )
@@ -599,7 +604,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
                     neg_coverage: c.cover.profile.neg_coverage,
                     others: c.others,
                     without: c.without.h,
-                    without_coverage: c.without.coverage,
+                    without_coverage: c.without.pos_coverage,
                     only_with: difference(&c.cover.literals, &has),
                     only_without: difference(&has, &c.cover.literals),
                     shared: c.shared,
@@ -610,13 +615,13 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
 
     /// Count the covers and the clean hypotheses calling each definition,
     /// and pick the [`Definitions`] from the counts.
-    fn definitions(&self, kept: &[HProfile<B>]) -> Definitions {
+    fn definitions(&self, top_set: &[HProfile<B>]) -> Definitions {
         let ctx = self.ctx;
         let count = |profiles: Vec<&HProfile<B>>| -> (Vec<u32>, usize) {
             let uses: Vec<AtomicU32> = (0..ctx.pdt.len()).map(|_| AtomicU32::new(0)).collect();
-            profiles.par_iter().for_each(|h_profile| {
+            profiles.par_iter().for_each(|profile| {
                 let mut defs = SmallVec::new();
-                let hypothesis = ctx.hypotheses.get(h_profile.h as usize);
+                let hypothesis = ctx.hypotheses.get(profile.h as usize);
                 ctx.pdt.dependencies(hypothesis.iter(), ctx.heap, &mut defs);
                 for def in defs {
                     uses[def as usize].fetch_add(1, Ordering::Relaxed);
@@ -627,7 +632,7 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
         };
 
         let (in_covers, n_covers) = count(self.covers.iter().map(|c| c.profile).collect());
-        let (in_clean, n_clean) = count(kept.iter().collect());
+        let (in_clean, n_clean) = count(top_set.iter().collect());
         Definitions::rank(&in_covers, &in_clean, n_covers, n_clean)
     }
 
@@ -636,31 +641,33 @@ impl<B: ExampleSet> Finder<'_, '_, B> {
     fn greedy(
         &self,
         positive: &NoisyPositive<B>,
-        kept: &[HProfile<B>],
-        rest: &[HProfile<B>],
+        top_set: &[HProfile<B>],
+        over_general: &[HProfile<B>],
     ) -> Greedy<B> {
-        let within = covered_by(kept);
-        let least_noisy = rest.iter().filter(|h_profile| {
+        let within = covered_by(top_set);
+        let least_noisy = over_general.iter().filter(|profile| {
             positive
                 .smallest
                 .iter()
-                .any(|(set, _)| *set == h_profile.neg_coverage)
+                .any(|(set, _)| *set == profile.neg_coverage)
         });
 
-        let without = greedy_cover(kept.iter(), within);
+        let without = greedy_cover(top_set.iter(), within);
         let with = greedy_cover(
-            kept.iter().chain(least_noisy),
+            top_set.iter().chain(least_noisy),
             within.union(&B::from_indices([self.pos])),
         );
         let negatives = |group: &[&HProfile<B>]| {
             let none = B::empty();
-            group.iter().fold(none, |all, p| all.union(&p.neg_coverage))
+            group
+                .iter()
+                .fold(none, |all, profile| all.union(&profile.neg_coverage))
         };
         Greedy {
             without_neg: negatives(&without),
-            without: without.iter().map(|p| p.h).collect(),
+            without: without.iter().map(|profile| profile.h).collect(),
             with_neg: negatives(&with),
-            with: with.iter().map(|p| p.h).collect(),
+            with: with.iter().map(|profile| profile.h).collect(),
         }
     }
 }
@@ -675,23 +682,23 @@ fn greedy_cover<'p, B: ExampleSet>(
     let mut uncovered = target;
     let mut picked = Vec::new();
     while !uncovered.is_empty() {
-        let gain = |h_profile: &HProfile<B>| h_profile.coverage.intersection(&uncovered).count();
+        let gain = |profile: &HProfile<B>| profile.pos_coverage.intersection(&uncovered).count();
         let best = pool
             .clone()
-            .filter(|h_profile| gain(h_profile) > 0)
-            .min_by_key(|p| {
+            .filter(|profile| gain(profile) > 0)
+            .min_by_key(|profile| {
                 (
-                    Reverse(gain(p)),
-                    p.neg_coverage.count(),
-                    p.n_clauses,
-                    p.n_literals,
-                    p.h,
+                    Reverse(gain(profile)),
+                    profile.neg_coverage.count(),
+                    profile.n_clauses,
+                    profile.n_literals,
+                    profile.h,
                 )
             });
         let Some(best) = best else {
             break;
         };
-        uncovered.difference_with(&best.coverage);
+        uncovered.difference_with(&best.pos_coverage);
         picked.push(best);
     }
     picked
@@ -902,13 +909,13 @@ pub(super) fn report_positive<B: ExampleSet>(
     profiled: Profiled<B>,
 ) {
     let Profiled {
-        kept,
-        rest,
+        top_set,
+        over_general,
         pos_goals,
         neg_goals,
         ctx,
     } = profiled;
-    let examples = &ExampleHypotheses::find(positive, kept, rest, pos_goals, ctx);
+    let examples = &ExampleHypotheses::find(positive, top_set, over_general, pos_goals, ctx);
     let mut heap = QueryHeap::new(ctx.heap);
     // The hypotheses the positive's own are set against.
     let bound = &within_bound(ctx.parallel.neg_noise);
@@ -1044,7 +1051,9 @@ pub(super) fn report_positive<B: ExampleSet>(
             "Literals only hypotheses entailing the noisy positive have",
             lone.unique.clone(),
         );
-        let others = lone.coverage.difference(&B::from_indices([positive.pos]));
+        let others = lone
+            .pos_coverage
+            .difference(&B::from_indices([positive.pos]));
         optional(
             report,
             "Other positives entailed",

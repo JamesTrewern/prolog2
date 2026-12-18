@@ -23,8 +23,8 @@ fn model_of(bodies: &[&'static str]) -> Model {
 impl Model {
     fn profiled(&self) -> Profiled<'_> {
         Profiled {
-            kept: &self.kept,
-            rest: &self.rest,
+            top_set: &self.top_set,
+            over_general: &self.over_general,
             pos_goals: &self.pos_goals,
             neg_goals: &self.fixture.neg_goals,
             ctx: self.fixture.ctx(ParallelConfig::default()),
@@ -41,8 +41,8 @@ impl Model {
         let positive = noisy.iter().find(|n| n.pos == pos).unwrap();
         ExampleHypotheses::find(
             positive,
-            &self.kept,
-            &self.rest,
+            &self.top_set,
+            &self.over_general,
             &self.pos_goals,
             self.fixture.ctx(ParallelConfig::default()),
         )
@@ -68,12 +68,18 @@ fn the_model_profiles_as_tabled() {
     let coverage = |profiles: &[HProfile]| -> Vec<(u32, Vec<usize>, Vec<usize>)> {
         profiles
             .iter()
-            .map(|p| (p.h, p.coverage.indices(), p.neg_coverage.indices()))
+            .map(|profile| {
+                (
+                    profile.h,
+                    profile.pos_coverage.indices(),
+                    profile.neg_coverage.indices(),
+                )
+            })
             .collect()
     };
-    assert_eq!(coverage(&model.kept), vec![(0, vec![0, 1], vec![])]);
+    assert_eq!(coverage(&model.top_set), vec![(0, vec![0, 1], vec![])]);
     assert_eq!(
-        coverage(&model.rest),
+        coverage(&model.over_general),
         vec![
             (1, vec![1, 2], vec![0]),
             (2, vec![2], vec![0, 1]),
@@ -179,7 +185,7 @@ fn without_a_literal_of_their_own_the_smallest_coverage_comes_first() {
         .examples(P3)
         .lone
         .iter()
-        .map(|lone| (lone.h, lone.coverage.indices()))
+        .map(|lone| (lone.h, lone.pos_coverage.indices()))
         .collect();
     assert_eq!(picked, vec![(2, vec![2]), (1, vec![1, 2])]);
 }

@@ -19,26 +19,31 @@ fn profiles_record_positive_and_negative_coverage() {
     let ctx = fixture.ctx(ParallelConfig::default());
 
     // Every one is profiled, then split by the negatives it proves.
-    let (kept, rest) = specialise(
+    let (top_set, over_general) = specialise(
         build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses"),
         0,
     );
     let seen = |profiles: &[super::HProfile]| -> Vec<(u32, bool, bool, usize)> {
         profiles
             .iter()
-            .map(|p| {
+            .map(|profile| {
                 (
-                    p.h,
-                    p.coverage.get(0),
-                    p.neg_coverage.get(0),
-                    p.coverage.count(),
+                    profile.h,
+                    profile.pos_coverage.get(0),
+                    profile.neg_coverage.get(0),
+                    profile.pos_coverage.count(),
                 )
             })
             .collect()
     };
-    assert_eq!(seen(&kept), vec![(0, true, false, 1), (2, false, false, 0)]);
-    assert_eq!(seen(&rest), vec![(1, false, true, 0)]);
-    assert!(kept.iter().all(|p| p.n_clauses == 1 && p.n_literals == 1));
+    assert_eq!(
+        seen(&top_set),
+        vec![(0, true, false, 1), (2, false, false, 0)]
+    );
+    assert_eq!(seen(&over_general), vec![(1, false, true, 0)]);
+    assert!(top_set
+        .iter()
+        .all(|profile| profile.n_clauses == 1 && profile.n_literals == 1));
 }
 
 /// The same sub hypotheses profiled with sets of any width prove the
@@ -63,9 +68,12 @@ fn profiles_are_the_same_at_every_width() {
             build_profiles(&pos_goals, &fixture.neg_goals, ctx, "sub hypotheses");
         let all: Vec<_> = all
             .iter()
-            .map(|p| {
-                let (pos, neg) = (p.coverage.indices(), p.neg_coverage.indices());
-                (p.h, pos, neg, p.n_clauses, p.n_literals)
+            .map(|profile| {
+                let (pos, neg) = (
+                    profile.pos_coverage.indices(),
+                    profile.neg_coverage.indices(),
+                );
+                (profile.h, pos, neg, profile.n_clauses, profile.n_literals)
             })
             .collect();
         // Already in hypothesis order.

@@ -114,10 +114,10 @@ fn learning_configs_carry_a_parallel_block() {
     }
 }
 
-/// An omitted `final_h_count` takes its default rather than zero, which would
+/// An omitted `hypothesis_count` takes its default rather than zero, which would
 /// silently return no programs at all.
 #[test]
-fn final_h_count_defaults_rather_than_zeroing() {
+fn hypothesis_count_defaults_rather_than_zeroing() {
     let config: Config = serde_json::from_str(
         r#"{"resolution":{"max_depth":5,"max_clause":2},"body_predicates":[],
             "files":[],"examples":null,"parallel":{"reduce":true}}"#,
@@ -125,12 +125,12 @@ fn final_h_count_defaults_rather_than_zeroing() {
     .expect("minimal config should parse");
     let parallel = config.parallel.expect("parallel block was given");
     assert_eq!(
-        parallel.final_h_count,
-        prolog2::ParallelConfig::default().final_h_count
+        parallel.hypothesis_count,
+        prolog2::ParallelConfig::default().hypothesis_count
     );
-    assert_ne!(parallel.final_h_count, 0);
+    assert_ne!(parallel.hypothesis_count, 0);
     assert!(parallel.reduce);
-    assert!(!parallel.sort_by_literals);
+    assert!(!parallel.tie_break_by_literals);
 }
 
 /// A field name from an older version is an error, not an ignored key.

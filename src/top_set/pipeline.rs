@@ -266,14 +266,15 @@ fn specialise_and_reduce_as<B: ExampleSet>(
     // Groups of sub hypotheses covering the positives within the bound,
     // going by what each proves alone.
     println!("=== Top Set Reduction ===");
-    let candidates = undominated(&top_set, parallel.sort_by_literals);
+    let candidates = undominated(&top_set, parallel.tie_break_by_literals);
     eprintln!("{} of those are not bettered by another", candidates.len());
     let groups = Search {
         profiles: &candidates,
         n_pos: pos_goals.len(),
         neg_noise: parallel.neg_noise,
-        per_start: parallel.final_h_count,
-        by_literals: parallel.sort_by_literals,
+        // As many per start as hypotheses are wanted in all.
+        hypotheses_per_start: parallel.hypothesis_count,
+        tie_break_by_literals: parallel.tie_break_by_literals,
         branching: BRANCHING_FACTOR,
         max_effort: MAX_EFFORT,
     }

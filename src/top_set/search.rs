@@ -36,9 +36,13 @@ pub(super) const MAX_EFFORT: usize = 50_000;
 pub(super) type Group = Vec<usize>;
 
 /// The size a sub hypothesis is compared by: clauses, then literals when
-/// `by_literals`.
-fn size<B>(profile: &HProfile<B>, by_literals: bool) -> (u8, u8) {
-    let literals = if by_literals { profile.n_literals } else { 0 };
+/// `tie_break_by_literals`.
+fn size<B>(profile: &HProfile<B>, tie_break_by_literals: bool) -> (u8, u8) {
+    let literals = if tie_break_by_literals {
+        profile.n_literals
+    } else {
+        0
+    };
     (profile.n_clauses, literals)
 }
 
@@ -61,16 +65,16 @@ fn size<B>(profile: &HProfile<B>, by_literals: bool) -> (u8, u8) {
 /// adds one.
 pub(super) fn undominated<B: BitFlag + Hash + Eq>(
     profiles: &[HProfile<B>],
-    by_literals: bool,
+    tie_break_by_literals: bool,
 ) -> Vec<HProfile<B>> {
-    let size = |i: usize| size(&profiles[i], by_literals);
+    let size = |i: usize| size(&profiles[i], tie_break_by_literals);
 
     // Those proving exactly the same examples, as the smallest among them:
     // the first of that size stands for them all.
     let mut smallest: HashMap<(B, B), usize> = HashMap::new();
     for (i, profile) in profiles.iter().enumerate() {
         let first = smallest
-            .entry((profile.coverage, profile.neg_coverage))
+            .entry((profile.pos_coverage, profile.neg_coverage))
             .or_insert(i);
         if size(i) < size(*first) {
             *first = i;
@@ -80,7 +84,7 @@ pub(super) fn undominated<B: BitFlag + Hash + Eq>(
     // Most positives first: only one proving as many can better another.
     let mut distinct: Vec<(usize, usize)> = smallest
         .values()
-        .map(|&i| (profiles[i].coverage.count(), i))
+        .map(|&i| (profiles[i].pos_coverage.count(), i))
         .collect();
     distinct.sort_unstable_by_key(|&(positives, i)| (Reverse(positives), i));
 
@@ -94,13 +98,13 @@ pub(super) fn undominated<B: BitFlag + Hash + Eq>(
             .any(|&(_, b)| {
                 let b_profile = &profiles[b];
                 b != a
-                    && a_profile.coverage.is_subset(&b_profile.coverage)
+                    && a_profile.pos_coverage.is_subset(&b_profile.pos_coverage)
                     && b_profile.neg_coverage.is_subset(&a_profile.neg_coverage)
             })
     };
     for &(positives, i) in &distinct {
         if bettered(positives, i) {
-            smallest.remove(&(profiles[i].coverage, profiles[i].neg_coverage));
+            smallest.remove(&(profiles[i].pos_coverage, profiles[i].neg_coverage));
         }
     }
 
@@ -110,7 +114,7 @@ pub(super) fn undominated<B: BitFlag + Hash + Eq>(
         .enumerate()
         .filter(|&(i, profile)| {
             smallest
-                .get(&(profile.coverage, profile.neg_coverage))
+                .get(&(profile.pos_coverage, profile.neg_coverage))
                 .is_some_and(|&first| size(i) == size(first))
         })
         .map(|(_, profile)| *profile)
@@ -125,11 +129,12 @@ pub(super) struct Search<'p, B> {
     pub(super) n_pos: usize,
     /// Most negatives a group may prove.
     pub(super) neg_noise: usize,
-    /// Most groups taken from one starting point.
-    pub(super) per_start: usize,
+    /// Most groups taken from one starting point, each group a candidate
+    /// hypothesis.
+    pub(super) hypotheses_per_start: usize,
     /// Whether literals break a tie between sub hypotheses of as many
     /// clauses.
-    pub(super) by_literals: bool,
+    pub(super) tie_break_by_literals: bool,
     /// Choices kept at each step, see [`BRANCHING_FACTOR`].
     pub(super) branching: usize,
     /// Most choices taken from one starting point, see [`MAX_EFFORT`].
@@ -155,7 +160,7 @@ struct Step<B> {
 
 impl<B: BitFlag> Search<'_, B> {
     /// Every group found: from each starting point in turn, at most
-    /// [`Self::per_start`] of them.
+    /// [`Self::hypotheses_per_start`] of them.
     ///
     /// Each group covers every positive and proves
     /// at most [`Self::neg_noise`] negatives, going by the bit sets. No
@@ -184,7 +189,7 @@ impl<B: BitFlag> Search<'_, B> {
     /// it was given.
     fn groups_from(&self, start: usize, excluded: &mut [bool]) -> Vec<Group> {
         let first = &self.profiles[start];
-        let covered = first.coverage;
+        let covered = first.pos_coverage;
         if covered.is_full(self.n_pos) {
             // Complete on its own: anything added would be redundant.
             return vec![vec![start]];
@@ -205,7 +210,7 @@ impl<B: BitFlag> Search<'_, B> {
             excluded,
         )];
 
-        while found.len() < self.per_start && effort < self.max_effort {
+        while found.len() < self.hypotheses_per_start && effort < self.max_effort {
             // Members chosen above this step.
             let members = steps.len();
             let Some(step) = steps.last_mut() else {
@@ -231,7 +236,7 @@ impl<B: BitFlag> Search<'_, B> {
             // A choice passed over this way was not taken, so is not
             // excluded below.
             let left = self.n_pos - step.covered.count();
-            let added = profile.coverage.difference_count(&step.covered);
+            let added = profile.pos_coverage.difference_count(&step.covered);
             if limit.is_some_and(|limit| !reaches(added, left, limit.saturating_sub(members))) {
                 continue;
             }
@@ -240,7 +245,7 @@ impl<B: BitFlag> Search<'_, B> {
             effort += 1;
             group.truncate(members);
             group.push(choice);
-            let covered = step.covered.union(&profile.coverage);
+            let covered = step.covered.union(&profile.pos_coverage);
             let negatives = step.negatives.union(&profile.neg_coverage);
 
             if covered.is_full(self.n_pos) {
@@ -303,7 +308,7 @@ impl<B: BitFlag> Search<'_, B> {
             if excluded[i] {
                 continue;
             }
-            let added = profile.coverage.difference_count(&covered);
+            let added = profile.pos_coverage.difference_count(&covered);
             if added == 0 {
                 continue;
             }
@@ -318,7 +323,7 @@ impl<B: BitFlag> Search<'_, B> {
             // With no budget left `added_neg` is 0, and the score is the
             // share of the positives alone.
             let score = (added * budget.max(1)) as i64 - (added_neg * left) as i64;
-            let rank = (Reverse(score), size(profile, self.by_literals), i);
+            let rank = (Reverse(score), size(profile, self.tie_break_by_literals), i);
             if best.len() == width && rank > best[width - 1].0 {
                 continue;
             }
