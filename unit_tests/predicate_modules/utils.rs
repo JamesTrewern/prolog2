@@ -8,7 +8,7 @@ fn con_cell(name: &str) -> Cell {
 
 /// `f(a)` laid out as the cells of a finished term.
 fn compound_cells() -> Vec<Cell> {
-    vec![(Comp, 2), con_cell("f"), con_cell("a")]
+    vec![(Func, 2), con_cell("f"), con_cell("a")]
 }
 
 #[test]
@@ -52,12 +52,12 @@ fn an_empty_list_is_the_empty_list() {
 fn a_compound_takes_its_functor_first() {
     let symbols = test_symbols();
     let mut heap = QueryHeap::new(&[]);
-    let comp = build_compound(
+    let func = build_func(
         &mut heap,
         &[con_cell("f"), con_cell("a"), con_cell("b")],
         symbols,
     );
-    assert_eq!(heap.term_string(comp, symbols), "f(a,b)");
+    assert_eq!(heap.term_string(func, symbols), "f(a,b)");
 }
 
 #[test]
@@ -109,8 +109,8 @@ fn a_set_drops_duplicate_compound_terms() {
 fn a_set_keeps_distinct_compound_terms() {
     let symbols = test_symbols();
     let mut heap = QueryHeap::new(&[]);
-    let f_a: Vec<Cell> = vec![(Comp, 2), con_cell("f"), con_cell("a")];
-    let g_b: Vec<Cell> = vec![(Comp, 2), con_cell("g"), con_cell("b")];
+    let f_a: Vec<Cell> = vec![(Func, 2), con_cell("f"), con_cell("a")];
+    let g_b: Vec<Cell> = vec![(Func, 2), con_cell("g"), con_cell("b")];
 
     let set = build_set(&mut heap, &[f_a.as_slice(), g_b.as_slice()], symbols);
     assert_eq!(heap.term_string(set, symbols), "{f(a),g(b)}");

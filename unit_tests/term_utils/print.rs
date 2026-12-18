@@ -34,7 +34,7 @@ fn dereference() {
         (Var, 0),
         (Var, 1),
         (Var, 2),
-        (Comp, 3),
+        (Func, 3),
         (Con, f),
         (Con, a),
         (Var, 3),

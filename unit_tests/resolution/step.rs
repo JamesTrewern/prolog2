@@ -8,14 +8,14 @@ use crate::test_helpers::test_symbols;
 use crate::{
     heap::{
         Heap, QueryHeap,
-        Tag::{Arg, Comp, Con},
+        Tag::{Arg, Con, Func},
     },
     hypothesis::ActiveHypothesis,
 };
 
 /// A template head `P(X)` with `P` at arg 1, and two query variables.
 fn template_head(heap: &mut QueryHeap) -> usize {
-    heap.cells = vec![(Comp, 2), (Arg, 1), (Arg, 0)];
+    heap.cells = vec![(Func, 2), (Arg, 1), (Arg, 0)];
     heap.var_regs = vec![VarReg::UNBOUND, VarReg::UNBOUND];
     0
 }
@@ -74,7 +74,7 @@ fn a_head_bound_to_a_constant_is_not_invented() {
 fn a_constant_headed_template_is_not_invented() {
     let mut heap = QueryHeap::new(&[]);
     let p = test_symbols().insert_const("step_tests_p");
-    heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0)];
+    heap.cells = vec![(Func, 2), (Con, p), (Arg, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let mut hypothesis = ActiveHypothesis::default();
     hypothesis.add_invented_pred(&heap, 0);

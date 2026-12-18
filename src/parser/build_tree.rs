@@ -3,7 +3,7 @@
 // TODO: Handle sets
 
 use super::term::{
-    Str::*,
+    CompoundKind::*,
     Term::{self, *},
 };
 use super::ParserError;
@@ -81,7 +81,7 @@ impl TokenStream {
 fn is_meta_var(term: &Term) -> bool {
     match term {
         Variable(_) => true,
-        Str(Comp, terms) => {
+        Compound(Func, terms) => {
             matches!(&terms[..], [Constant(op), Variable(_), Constant(_)] if op == ":")
         }
         _ => false,
@@ -107,7 +107,7 @@ fn resolve_infix(term_stack: &mut Vec<Term>, op_stack: &mut Vec<String>, max_pre
         let op = Constant(op_stack.pop().unwrap());
         let right = term_stack.pop().unwrap();
         let left = term_stack.pop().unwrap();
-        term_stack.push(Str(Comp, vec![op, left, right]));
+        term_stack.push(Compound(Func, vec![op, left, right]));
     }
 }
 
@@ -151,7 +151,7 @@ impl TokenStream {
                 self.next();
                 let args = self.consume_args()?;
                 if self.next() == Some("}") {
-                    Ok(Str(Set, args))
+                    Ok(Compound(Set, args))
                 } else {
                     Err(ParserError::MalformedSet)
                 }
@@ -181,7 +181,7 @@ impl TokenStream {
             }
             "()" => {
                 self.next();
-                Ok(Str(Tup, vec![]))
+                Ok(Compound(Tup, vec![]))
             }
             "(" => {
                 // Grouped expression or tuple
@@ -191,14 +191,14 @@ impl TokenStream {
                 if args.len() == 1 {
                     Ok(args.pop().unwrap())
                 } else {
-                    Ok(Str(Tup, args))
+                    Ok(Compound(Tup, args))
                 }
             }
             token if is_operator(token) => {
                 // Handle prefix operators (unary minus, unary plus)
                 let op = self.next().unwrap().to_string();
                 let operand = self.parse_term()?;
-                Ok(Str(Comp, vec![Constant(op), operand]))
+                Ok(Compound(Func, vec![Constant(op), operand]))
             }
             token => {
                 let token = token.to_string();
@@ -209,7 +209,7 @@ impl TokenStream {
                             let mut args = self.consume_args()?;
                             args.insert(0, functor);
                             self.expect(")")?;
-                            Ok(Str(Comp, args))
+                            Ok(Compound(Func, args))
                         } else {
                             Ok(functor)
                         }
@@ -236,7 +236,7 @@ impl TokenStream {
                 if args.len() == 1 {
                     term_stack.push(args.pop().unwrap());
                 } else {
-                    term_stack.push(Str(Tup, args));
+                    term_stack.push(Compound(Tup, args));
                 }
             } else {
                 term_stack.push(self.parse_term()?);
@@ -287,7 +287,7 @@ impl TokenStream {
                         let len = literals.len();
                         let meta_rule = match literals.last() {
                             // Case 1: ...{P,Q,R}. — all constrained
-                            Some(Str(Set, eq_vars)) => {
+                            Some(Compound(Set, eq_vars)) => {
                                 if eq_vars.iter().any(|eq_var| !is_meta_var(eq_var)) {
                                     return Err(ParserError::MalformedMetaRule { detail: format!("incorrectly formatted existentially quantified variables: {:?}", eq_vars) });
                                 }
@@ -300,7 +300,7 @@ impl TokenStream {
                                 }
                                 // Case 2: ...{P},[Q1,Q2]. — check if second-to-last is a constrained set
                                 if len >= 2 {
-                                    if let Str(Set, eq_vars) = &literals[len - 2] {
+                                    if let Compound(Set, eq_vars) = &literals[len - 2] {
                                         if eq_vars.iter().any(|eq_var| !is_meta_var(eq_var)) {
                                             return Err(ParserError::MalformedMetaRule { detail: format!("incorrectly formatted existentially quantified variables: {:?}", eq_vars) });
                                         }
@@ -320,7 +320,7 @@ impl TokenStream {
                     Some(",") => {
                         // Could be a MetaFact: Head, {EQVars}.
                         let meta_data = self.parse_expression()?;
-                        if let Str(Set, eq_vars) = &meta_data {
+                        if let Compound(Set, eq_vars) = &meta_data {
                             if eq_vars.iter().any(|eq_var| !is_meta_var(eq_var)) {
                                 return Err(ParserError::MalformedMetaRule { detail: format!("incorrectly formatted existentially quantified variables: {:?}", eq_vars) });
                             }

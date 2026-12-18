@@ -17,7 +17,7 @@ pub enum Tag {
     Arg,
     /// Compound: value is the arity plus one, the count of cells that
     /// follow inline (functor, then arguments).
-    Comp,
+    Func,
     /// Tuple: value is the count of elements that follow inline.
     Tup,
     /// Set: value is the count of elements that follow inline.
@@ -75,7 +75,7 @@ pub fn flt_value(bits: usize) -> fsize {
 /// tail of a list.
 pub fn child_cells(cell: Cell) -> usize {
     match cell {
-        (Comp | Tup | Set, len) => len,
+        (Func | Tup | Set, len) => len,
         LIS => 2,
         _ => 0,
     }

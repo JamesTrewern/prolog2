@@ -24,7 +24,7 @@ fn facts() {
         let fact = &clauses[0];
         assert_eq!(
             &heap[fact[0]..fact[0] + 4],
-            &[(Tag::Comp, 3), (Tag::Con, p), (Tag::Con, a), (Tag::Con, b),]
+            &[(Tag::Func, 3), (Tag::Con, p), (Tag::Con, a), (Tag::Con, b),]
         );
     } else {
         panic!()
@@ -34,7 +34,7 @@ fn facts() {
         let fact = &clauses[0];
         assert_eq!(
             &heap[fact[0]..fact[0] + 3],
-            &[(Tag::Comp, 2), (Tag::Con, q), (Tag::Con, c),]
+            &[(Tag::Func, 2), (Tag::Con, q), (Tag::Con, c),]
         );
     } else {
         panic!()
@@ -59,15 +59,15 @@ fn rules() {
         let rule = &clauses[0];
         assert_eq!(
             &heap[rule[0]..rule[0] + 4],
-            &[(Tag::Comp, 3), (Tag::Con, p), (Tag::Arg, 0), (Tag::Arg, 1),]
+            &[(Tag::Func, 3), (Tag::Con, p), (Tag::Arg, 0), (Tag::Arg, 1),]
         );
         assert_eq!(
             &heap[rule[1]..rule[1] + 4],
-            &[(Tag::Comp, 3), (Tag::Con, q), (Tag::Arg, 0), (Tag::Con, a),]
+            &[(Tag::Func, 3), (Tag::Con, q), (Tag::Arg, 0), (Tag::Con, a),]
         );
         assert_eq!(
             &heap[rule[2]..rule[2] + 4],
-            &[(Tag::Comp, 3), (Tag::Con, q), (Tag::Arg, 1), (Tag::Con, b),]
+            &[(Tag::Func, 3), (Tag::Con, q), (Tag::Arg, 1), (Tag::Con, b),]
         );
     } else {
         panic!()
@@ -77,21 +77,21 @@ fn rules() {
         let rule = &clauses[0];
         assert_eq!(
             &heap[rule[0]..rule[0] + 3],
-            &[(Tag::Comp, 2), (Tag::Con, q), (Tag::Arg, 0),]
+            &[(Tag::Func, 2), (Tag::Con, q), (Tag::Arg, 0),]
         );
         assert_eq!(
             &heap[rule[1]..rule[1] + 3],
-            &[(Tag::Comp, 2), (Tag::Con, r), (Tag::Arg, 0),]
+            &[(Tag::Func, 2), (Tag::Con, r), (Tag::Arg, 0),]
         );
 
         let rule = &clauses[1];
         assert_eq!(
             &heap[rule[0]..rule[0] + 3],
-            &[(Tag::Comp, 2), (Tag::Con, q), (Tag::Arg, 0),]
+            &[(Tag::Func, 2), (Tag::Con, q), (Tag::Arg, 0),]
         );
         assert_eq!(
             &heap[rule[1]..rule[1] + 3],
-            &[(Tag::Comp, 2), (Tag::Con, p), (Tag::Arg, 0),]
+            &[(Tag::Func, 2), (Tag::Con, p), (Tag::Arg, 0),]
         );
     } else {
         panic!()
@@ -112,15 +112,15 @@ fn meta_rule_simple() {
         let meta_rule = &clauses[0];
         assert_eq!(
             &heap[meta_rule[0]..meta_rule[0] + 4],
-            &[(Tag::Comp, 3), (Tag::Arg, 2), (Tag::Arg, 0), (Tag::Arg, 1),]
+            &[(Tag::Func, 3), (Tag::Arg, 2), (Tag::Arg, 0), (Tag::Arg, 1),]
         );
         assert_eq!(
             &heap[meta_rule[1]..meta_rule[1] + 3],
-            &[(Tag::Comp, 2), (Tag::Arg, 3), (Tag::Arg, 0)]
+            &[(Tag::Func, 2), (Tag::Arg, 3), (Tag::Arg, 0)]
         );
         assert_eq!(
             &heap[meta_rule[2]..meta_rule[2] + 3],
-            &[(Tag::Comp, 2), (Tag::Arg, 4), (Tag::Arg, 1),]
+            &[(Tag::Func, 2), (Tag::Arg, 4), (Tag::Arg, 1),]
         );
         assert!(meta_rule.meta_var(2).unwrap());
         assert!(meta_rule.meta_var(3).unwrap());
@@ -149,15 +149,15 @@ fn meta_rule_complex() {
         let meta_rule = &clauses[0];
         assert_eq!(
             &heap[meta_rule[0]..meta_rule[0] + 4],
-            &[(Tag::Comp, 3), (Tag::Con, p), (Tag::Arg, 0), (Tag::Arg, 1),]
+            &[(Tag::Func, 3), (Tag::Con, p), (Tag::Arg, 0), (Tag::Arg, 1),]
         );
         assert_eq!(
             &heap[meta_rule[1]..meta_rule[1] + 4],
-            &[(Tag::Comp, 3), (Tag::Arg, 2), (Tag::Arg, 0), (Tag::Con, a),]
+            &[(Tag::Func, 3), (Tag::Arg, 2), (Tag::Arg, 0), (Tag::Con, a),]
         );
         assert_eq!(
             &heap[meta_rule[2]..meta_rule[2] + 4],
-            &[(Tag::Comp, 3), (Tag::Arg, 3), (Tag::Arg, 1), (Tag::Con, b),]
+            &[(Tag::Func, 3), (Tag::Arg, 3), (Tag::Arg, 1), (Tag::Con, b),]
         );
         assert!(meta_rule.meta_var(2).unwrap());
         assert!(meta_rule.meta_var(3).unwrap());
@@ -258,7 +258,7 @@ fn meta_facts() {
 
     // The head should be: (Func, 4), (Arg, 0), (ELis), (ELis), (Arg, 1)
     // where Arg 0 is the Map variable and Arg 1 is X
-    assert_eq!(heap[0], (Tag::Comp, 4));
+    assert_eq!(heap[0], (Tag::Func, 4));
     assert_eq!(heap[1], (Tag::Arg, 1)); // Map variable
     assert_eq!(heap[2].0, Tag::ELis); // Empty list
     assert_eq!(heap[3].0, Tag::ELis); // Empty list
@@ -272,7 +272,7 @@ mod malformed_meta_rule_tests {
     use crate::{
         app::App,
         parser::term::{
-            Str::*,
+            CompoundKind::*,
             Term::{self, *},
         },
         Error, ParserError,
@@ -344,7 +344,7 @@ mod malformed_meta_rule_tests {
 
     #[test]
     fn set_may_only_contain_variables() {
-        let set = Str(Set, vec![var("P"), Constant("bar".to_string())]);
+        let set = Compound(Set, vec![var("P"), Constant("bar".to_string())]);
         let error = extract_var_names_from_set(set).expect_err("bar is not a variable");
         assert!(malformed_detail(&error).contains("only contain variables"));
     }

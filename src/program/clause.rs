@@ -177,7 +177,7 @@ impl Clause {
         let threshold = meta_data.meta_var_threshold;
         for (i, &addr) in self.literals.iter().enumerate() {
             // A literal with no arguments is its own functor.
-            let functor = if heap[addr].0 == Tag::Comp {
+            let functor = if heap[addr].0 == Tag::Func {
                 addr + 1
             } else {
                 addr

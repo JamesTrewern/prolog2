@@ -55,14 +55,14 @@ fn univ_var_list() {
 }
 
 #[test]
-fn univ_var_comp() {
+fn univ_var_func() {
     let tw = tw();
     tw.assert_binding("X=..[p,a,Y].", ("X", "p(a,Y)"));
     tw.assert_binding("X=..[p,a,q(Y)].", ("X", "p(a,q(Y))"));
 }
 
 #[test]
-fn univ_comp_list() {
+fn univ_func_list() {
     let tw = tw();
     tw.assert_false("p(a,b)=..[p,a].");
     tw.assert_false("p(a,b)=..[p,a,b,c].");
@@ -140,6 +140,36 @@ fn type_compound() {
     tw.assert_false("compound(hello).");
     tw.assert_false("compound(42).");
     tw.assert_false("compound(X).");
+}
+
+#[test]
+fn compound_covers_tuples_sets_and_lists() {
+    let tw = tw();
+    tw.assert_true("compound((a,b)).");
+    tw.assert_true("compound({a,b}).");
+    tw.assert_true("compound([a,b]).");
+    tw.assert_true("compound([a|T]).");
+    tw.assert_true("X = [a], compound(X).");
+}
+
+#[test]
+fn an_empty_list_set_or_tuple_is_not_compound() {
+    let tw = tw();
+    tw.assert_false("compound([]).");
+    tw.assert_false("compound({}).");
+    tw.assert_false("compound(()).");
+}
+
+#[test]
+fn type_func() {
+    let tw = tw();
+    tw.assert_true("func(f(x)).");
+    tw.assert_true("X = f(a,b), func(X).");
+    tw.assert_false("func((a,b)).");
+    tw.assert_false("func({a,b}).");
+    tw.assert_false("func([a,b]).");
+    tw.assert_false("func(hello).");
+    tw.assert_false("func(X).");
 }
 
 #[test]

@@ -58,32 +58,32 @@ pub fn univ(
     state: AppState,
 ) -> PredReturn {
     let symbols = state.symbols;
-    let ((comp_tag, comp_value), comp_addr) =
+    let ((func_tag, func_value), func_addr) =
         resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 0));
     let ((lis_tag, lis_value), lis_addr) = resolve_to_cell_and_addr(heap, goal_arg(heap, goal, 1));
-    match (comp_tag, lis_tag) {
-        (Comp, Lis) => {
+    match (func_tag, lis_tag) {
+        (Func, Lis) => {
             // Build the equivalent list from compound args, then unify with
             // the existing list. Handles ground lists, partial lists with
             // variable tails, and variables in elements all in one shot.
-            let comp_arg_addrs = heap.str_args(comp_addr);
-            let built_list = build_list(heap, &comp_arg_addrs, symbols);
+            let func_arg_addrs = heap.sequence_args(func_addr);
+            let built_list = build_list(heap, &func_arg_addrs, symbols);
             match unify(heap, built_list, lis_addr, MAX_ARG_COUNT) {
                 Some(sub) => PredReturn::Success(sub.bound_vars, vec![]),
                 None => false.into(),
             }
         }
-        (Comp, Var) => {
-            let comp_arg_addrs = heap.str_args(comp_addr);
-            let new_list_addr = build_list(heap, &comp_arg_addrs, symbols);
+        (Func, Var) => {
+            let func_arg_addrs = heap.sequence_args(func_addr);
+            let new_list_addr = build_list(heap, &func_arg_addrs, symbols);
             PredReturn::bind_addr(heap, lis_value, new_list_addr)
         }
         (Var, Lis) => {
             let Some(addrs) = read_list_addrs(heap, lis_addr) else {
                 return false.into();
             };
-            let new_comp_addr = build_compound(heap, &addrs, symbols);
-            PredReturn::bind_addr(heap, comp_value, new_comp_addr)
+            let new_func_addr = build_func(heap, &addrs, symbols);
+            PredReturn::bind_addr(heap, func_value, new_func_addr)
         }
         _ => false.into(),
     }
@@ -162,14 +162,25 @@ pub fn is_string(
     (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Stri).into()
 }
 
-/// `compound/1`: succeeds if the argument is a compound term (functor + args).
+/// `compound/1`: succeeds if the argument is a compound term, one made of
+/// other terms: a functor structure, a tuple, a set or a list. The empty
+/// list, set and tuple have no sub terms and are not compound.
 pub fn is_compound(
     heap: &mut QueryHeap,
     _: &ActiveHypothesis,
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Comp).into()
+    match resolve_to_cell(heap, goal_arg(heap, goal, 0)) {
+        (Func | Lis, _) => PredReturn::True,
+        (Tup | Set, elements) => (elements > 0).into(),
+        _ => PredReturn::False,
+    }
+}
+
+/// `func/1`: succeeds if the argument is a functor structure (functor + args).
+pub fn is_func(heap: &mut QueryHeap, _: &ActiveHypothesis, goal: usize, _: AppState) -> PredReturn {
+    (resolve_to_cell(heap, goal_arg(heap, goal, 0)).0 == Func).into()
 }
 
 /// `tup/1`: succeeds if the argument is a tuple.
@@ -213,6 +224,7 @@ pub static DEFAULTS: PredicateModule = (
         ("number", 1, is_number),
         ("string", 1, is_string),
         ("compound", 1, is_compound),
+        ("func", 1, is_func),
         ("tup", 1, is_tup),
         ("set", 1, is_set),
         ("list", 1, is_list),

@@ -242,7 +242,7 @@ impl PartialOrd for Number {
     }
 }
 
-/// Evaluate a functor/structure term as an arithmetic expression.
+/// Evaluate a functor structure as an arithmetic expression.
 /// Returns `None` if the functor is not a known arithmetic operator of that
 /// many arguments.
 fn evaluate_compound(addr: usize, heap: &QueryHeap) -> Option<Number> {
@@ -266,7 +266,7 @@ fn evaluate_compound(addr: usize, heap: &QueryHeap) -> Option<Number> {
 fn evaluate_term(addr: usize, heap: &QueryHeap) -> Option<Number> {
     let (cell, addr) = resolve_to_cell_and_addr(heap, addr);
     match cell {
-        (Comp, _) => evaluate_compound(addr, heap),
+        (Func, _) => evaluate_compound(addr, heap),
         (tag @ (Int | Flt), value) => Some(Number::from_cell((tag, value))),
         _ => None,
     }
@@ -280,7 +280,7 @@ fn evaluate_term(addr: usize, heap: &QueryHeap) -> Option<Number> {
 /// Returns `None` if the goal is malformed or either argument is not a valid
 /// arithmetic expression — the caller should treat this as failure.
 fn eval_comparison(heap: &QueryHeap, goal: usize) -> Option<(Number, Number)> {
-    let ((Comp, 3), _) = resolve_to_cell_and_addr(heap, goal) else {
+    let ((Func, 3), _) = resolve_to_cell_and_addr(heap, goal) else {
         return None;
     };
 
@@ -313,7 +313,7 @@ pub fn is_pred(
     goal: usize,
     _: AppState,
 ) -> PredReturn {
-    let ((Comp, 3), _) = resolve_to_cell_and_addr(heap, goal) else {
+    let ((Func, 3), _) = resolve_to_cell_and_addr(heap, goal) else {
         return false.into();
     };
 

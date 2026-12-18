@@ -8,7 +8,7 @@ use super::{
     build_tree::TreeClause,
     symmetry::{symmetries, Rule},
     term::{
-        Str::*,
+        CompoundKind::*,
         Term::{self, *},
     },
 };
@@ -104,7 +104,7 @@ fn malformed(detail: impl Into<String>) -> ParserError {
 
 /// Extract variable names from a Set
 pub(crate) fn extract_var_names_from_set(term: Term) -> Result<Vec<String>, ParserError> {
-    let Str(Set, set_terms) = term else {
+    let Compound(Set, set_terms) = term else {
         return Err(malformed("expected a set of meta variables, as in `{P,Q}`"));
     };
     set_terms
@@ -156,7 +156,7 @@ pub(crate) fn extract_meta_rule_vars(
     };
     match last {
         // Case 1: last is {P,Q,R}
-        Str(Set, _) => {
+        Compound(Set, _) => {
             let meta_vars = extract_var_names_from_set(last)?;
             Ok((meta_vars.clone(), meta_vars))
         }
@@ -164,7 +164,7 @@ pub(crate) fn extract_meta_rule_vars(
         List(_, _) => {
             let unconstrained = extract_var_names_from_list(last)?;
             // Check if the new last element is a Set (Case 2: {P},[Q1,Q2])
-            let constrained = if matches!(terms.last(), Some(Str(Set, _))) {
+            let constrained = if matches!(terms.last(), Some(Compound(Set, _))) {
                 let set = terms.pop().expect("just matched on the last element");
                 extract_var_names_from_set(set)?
             } else {
@@ -219,12 +219,14 @@ fn check_meta_rule_vars(literals: &[Term], meta_vars: &[String]) -> Result<(), P
 /// Replace each `P:namespace` in a meta variable set or list with `P`,
 /// returning the (variable, namespace) pairs removed.
 pub(super) fn strip_namespaces(declaration: &mut Term) -> Vec<(String, String)> {
-    let (Str(Set, terms) | List(terms, _)) = declaration else {
+    let (Compound(Set, terms) | List(terms, _)) = declaration else {
         return Vec::new();
     };
     let mut namespaced = Vec::new();
     for term in terms {
-        let Str(Comp, parts) = term else { continue };
+        let Compound(Func, parts) = term else {
+            continue;
+        };
         if let [Constant(op), Variable(var), Constant(namespace)] = &parts[..] {
             if op == ":" {
                 namespaced.push((var.clone(), namespace.clone()));
@@ -239,10 +241,10 @@ pub(super) fn strip_namespaces(declaration: &mut Term) -> Vec<(String, String)> 
 fn outside_predicate_position(term: &Term, var: &str) -> bool {
     match term {
         Variable(symbol) => symbol == var,
-        Str(Comp, terms) => terms[1..]
+        Compound(Func, terms) => terms[1..]
             .iter()
             .any(|term| outside_predicate_position(term, var)),
-        Str(_, terms) => terms
+        Compound(_, terms) => terms
             .iter()
             .any(|term| outside_predicate_position(term, var)),
         List(head, tail) => {
@@ -257,7 +259,7 @@ fn outside_predicate_position(term: &Term, var: &str) -> bool {
 fn substitute(term: &mut Term, var: &str, symbol: &str) {
     match term {
         Variable(name) if name == var => *term = Constant(symbol.to_string()),
-        Str(_, terms) => terms
+        Compound(_, terms) => terms
             .iter_mut()
             .for_each(|term| substitute(term, var, symbol)),
         List(head, tail) => {

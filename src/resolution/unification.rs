@@ -52,13 +52,13 @@ pub(super) fn unify_from(
                     substitution.push_bound_var(value1, false, VarId(value2));
                 }
             }
-            (Var, Lis | Comp | Set | Tup) => {
-                if !bind_var_to_complex(heap, &mut substitution, value1, addr2, &mut walk.walk2) {
+            (Var, Lis | Func | Set | Tup) => {
+                if !bind_var_to_compound(heap, &mut substitution, value1, addr2, &mut walk.walk2) {
                     return undo_substitution(heap, substitution);
                 }
             }
-            (Lis | Comp | Set | Tup, Var) => {
-                if !bind_var_to_complex(heap, &mut substitution, value2, addr1, &mut walk.walk1) {
+            (Lis | Func | Set | Tup, Var) => {
+                if !bind_var_to_compound(heap, &mut substitution, value2, addr1, &mut walk.walk1) {
                     return undo_substitution(heap, substitution);
                 }
             }
@@ -75,7 +75,7 @@ pub(super) fn unify_from(
                     return undo_substitution(heap, substitution);
                 }
             }
-            (Comp | Tup, Comp | Tup) if heap[addr1] == heap[addr2] => continue,
+            (Func | Tup, Func | Tup) if heap[addr1] == heap[addr2] => continue,
             (Lis, Lis) => continue,
             (AVar, _) | (_, AVar) => continue,
             _ if (tag1, value1) == (tag2, value2) => continue,
@@ -111,18 +111,18 @@ fn unify_sets(heap: &mut QueryHeap, addr1: usize, addr2: usize, walk: &mut DualW
     heap[addr1].1 == heap[addr2].1 && heap.term_equal(addr1, addr2)
 }
 
-fn bind_var_to_complex(
+fn bind_var_to_compound(
     heap: &mut QueryHeap,
     substitution: &mut Substitution,
     var_id: usize,
-    complex_addr: usize,
+    compound_addr: usize,
     walk: &mut TermWalk,
 ) -> bool {
     let Some(needs_rebuild) = occurs(heap, substitution, var_id, walk.sub_walk(heap)) else {
         return false;
     };
-    heap.bind(var_id, Addr(complex_addr));
-    substitution.push_bound_var(var_id, needs_rebuild, Addr(complex_addr));
+    heap.bind(var_id, Addr(compound_addr));
+    substitution.push_bound_var(var_id, needs_rebuild, Addr(compound_addr));
     true
 }
 
@@ -168,7 +168,7 @@ fn bind_arg(
         // skip the occurs check -- the walk then descends into the term's
         // elements and pairs them against whatever follows in the other
         // term, which misaligns everything after it.
-        Comp | Tup | Lis | Set => {
+        Func | Tup | Lis | Set => {
             if arg_occurs(heap, arg_id, walk.sub_walk(heap)) {
                 return false;
             } else {

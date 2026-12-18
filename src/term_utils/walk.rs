@@ -60,7 +60,7 @@ pub trait Walk: Sized + DerefMut<Target = JumpStack> {
         self.push((jump_addr + 1, 0));
     }
 
-    /// Step past the elements of the structure at `addr`, whose header
+    /// Step past the elements of the compound term at `addr`, whose header
     /// was the last cell returned. An element may be longer than one cell.
     fn skip_elements(&mut self, heap: &impl Heap, addr: usize) {
         let (cells, elements) = (heap.term_len(addr) - 1, heap[addr].1);

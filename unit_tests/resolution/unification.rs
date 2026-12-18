@@ -236,31 +236,31 @@ fn attempt(
 }
 
 //-----------------------------------------------------------
-//-------- Comp/Tup Unification ----------------------------
+//-------- Func/Tup Unification ----------------------------
 //-----------------------------------------------------------
 
 #[test]
-fn equal_comp() {
-    //Constant Comp
+fn equal_func() {
+    //Constant Func
     query_case("p(a)", "p(a)").unifies([], []);
-    //Same Ref Comp
+    //Same Ref Func
     query_case("p(X)", "p(X)").unifies([], []);
-    //Same Arg Comp
+    //Same Arg Func
     clause_case("p(A)", "p(A)").unifies(["_"], []);
 }
 
 #[test]
 fn equal_tup() {
-    //Constant Comp
+    //Constant Func
     query_case("(p,a)", "(p,a)").unifies([], []);
-    //Same Ref Comp
+    //Same Ref Func
     query_case("(p,X)", "(p,X)").unifies([], []);
-    //Same Arg Comp
+    //Same Arg Func
     clause_case("(p,A)", "(p,A)").unifies(["_"], []);
 }
 
 #[test]
-fn equal_comp_var_jump() {
+fn equal_func_var_jump() {
     //Simple ref jump
     query_case("p(a)", "p(X)").given("X", "a").unifies([], []);
     //Ref chain jump
@@ -271,7 +271,7 @@ fn equal_comp_var_jump() {
 }
 
 #[test]
-fn equal_comp_arg_jump() {
+fn equal_func_arg_jump() {
     //Simple arg jump: p(A,A) vs p(a,a). The second A is read through its
     //binding to the first a.
     case("p(A,A)", "p(a,a)").unifies(["a"], []);
@@ -292,7 +292,7 @@ fn equal_comp_arg_jump() {
 }
 
 #[test]
-fn equal_nested_comp() {
+fn equal_nested_func() {
     //Basic
     query_case("p(q(a))", "p(q(a))").unifies([], []);
     //Nested Ref jump
@@ -780,11 +780,11 @@ fn unify_var_through_arg() {
 }
 
 //-----------------------------------------------------------
-//--- Ref & Args (binding to structures) --------------------
+//--- Ref & Args (binding to compound terms) --------------------
 //-----------------------------------------------------------
 
 #[test]
-fn var_to_con_comp() {
+fn var_to_con_func() {
     query_case("X", "p(a)").unifies([], [("X", "p(a)")]);
     // switch lhs rhs
     query_case("p(a)", "X").unifies([], [("X", "p(a)")]);
@@ -814,7 +814,7 @@ fn var_to_con_tup_through_arg() {
 }
 
 #[test]
-fn bind_arg_to_con_comp() {
+fn bind_arg_to_con_func() {
     case("f(A)", "f(p(a))").unifies(["p(a)"], []);
     // Switch lhs rhs
     case("f(A)", "f(p(a))").swapped().unifies(["p(a)"], []);
@@ -862,7 +862,7 @@ fn occurs_two_args_bound_to_same_var() {
 }
 
 #[test]
-fn occurs_arg_bound_to_structure_then_var() {
+fn occurs_arg_bound_to_compound_then_var() {
     case("(A,A)", "(X,(X,Y))").fails();
     case("(A,A)", "(X,(Y,Z))").unifies(["(Y,Z)"], [("X", "(Y,Z)")]);
 }
@@ -907,7 +907,7 @@ fn var_occurs_arg_var_chain() {
 // sits, so the flag must stay `false` for it — rebuilding would copy the
 // term for nothing.
 //
-// Only `bind_var_to_complex` can produce `true`; it takes the value from
+// Only `bind_var_to_compound` can produce `true`; it takes the value from
 // `occurs`, which reports whether the sub-term walk saw any `Arg`. Every
 // other arm of `unify` that pushes a bound var (`Ref`/`Ref`, and the two
 // `Ref`/atomic catch-alls) passes `false` literally. `bind_arg` pushes no
@@ -917,10 +917,10 @@ fn var_occurs_arg_var_chain() {
 // it with `substitution.len()`, which derefs to `bound_vars` — so the two
 // must always have the same length.
 
-/// A ref bound to a ground structure must NOT be flagged: there are no
+/// A ref bound to a ground compound term must NOT be flagged: there are no
 /// `Arg` cells to substitute, so the term on the heap is already correct.
 #[test]
-fn needs_rebuild_false_for_ground_complex() {
+fn needs_rebuild_false_for_ground_compound() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.insert_const("a");
@@ -929,7 +929,7 @@ fn needs_rebuild_false_for_ground_complex() {
     let mut heap = QueryHeap::new(&prog);
 
     //X = p(a,b)
-    heap.cells = vec![(Var, 0), (Comp, 3), (Con, p), (Con, a), (Con, b)];
+    heap.cells = vec![(Var, 0), (Func, 3), (Con, p), (Con, a), (Con, b)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let sub = unify(&mut heap, 0, 1, 15).unwrap();
     assert_eq!(sub.bound_vars.as_slice(), &[0]);
@@ -951,18 +951,18 @@ fn needs_rebuild_false_for_ground_complex() {
     assert_eq!(heap.var_regs[0], Addr(1).into());
 
     //Nesting changes nothing while the term stays ground: X = p((a,b))
-    heap.cells = vec![(Var, 0), (Comp, 2), (Con, p), (Tup, 2), (Con, a), (Con, b)];
+    heap.cells = vec![(Var, 0), (Func, 2), (Con, p), (Tup, 2), (Con, a), (Con, b)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let sub = unify(&mut heap, 0, 1, 15).unwrap();
     assert_eq!(sub.needs_rebuild.as_slice(), &[false]);
     assert_eq!(heap.var_regs[0], Addr(1).into());
 }
 
-/// A ref bound to a structure containing clause variables must be flagged,
-/// whichever side of `unify` the ref arrives on and whatever the structure
+/// A ref bound to a compound term containing clause variables must be flagged,
+/// whichever side of `unify` the ref arrives on and whatever the compound term
 /// tag is.
 #[test]
-fn needs_rebuild_true_for_complex_with_args() {
+fn needs_rebuild_true_for_compound_with_args() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.insert_const("a");
@@ -970,7 +970,7 @@ fn needs_rebuild_true_for_complex_with_args() {
     let mut heap = QueryHeap::new(&prog);
 
     //p(A) = X  -- ref on the rhs
-    heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0), (Var, 0)];
+    heap.cells = vec![(Func, 2), (Con, p), (Arg, 0), (Var, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let sub = unify(&mut heap, 0, 3, 15).unwrap();
     assert_eq!(sub.bound_vars.as_slice(), &[0]);
@@ -998,7 +998,7 @@ fn needs_rebuild_true_for_complex_with_args() {
     assert_eq!(sub.needs_rebuild.as_slice(), &[true]);
     assert_eq!(heap.var_regs[0], Addr(0).into());
 
-    //{a,A} = X  -- sets reach bind_var_to_complex too
+    //{a,A} = X  -- sets reach bind_var_to_compound too
     heap.cells = vec![(Set, 2), (Con, a), (Arg, 0), (Var, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let sub = unify(&mut heap, 0, 3, 15).unwrap();
@@ -1006,7 +1006,7 @@ fn needs_rebuild_true_for_complex_with_args() {
     assert_eq!(heap.var_regs[0], Addr(0).into());
 
     //The arg can sit arbitrarily deep: p((a,A)) = X
-    heap.cells = vec![(Comp, 2), (Con, p), (Tup, 2), (Con, a), (Arg, 0), (Var, 0)];
+    heap.cells = vec![(Func, 2), (Con, p), (Tup, 2), (Con, a), (Arg, 0), (Var, 0)];
     heap.var_regs = vec![VarReg::UNBOUND];
     let sub = unify(&mut heap, 0, 5, 15).unwrap();
     assert_eq!(sub.needs_rebuild.as_slice(), &[true]);
@@ -1014,7 +1014,7 @@ fn needs_rebuild_true_for_complex_with_args() {
 }
 
 /// The arms of `unify` that push a bound var without going through
-/// `bind_var_to_complex` always record `false` — there is no structure to
+/// `bind_var_to_compound` always record `false` — there is no compound term to
 /// rebuild.
 #[test]
 fn needs_rebuild_false_for_var_and_atomic_bindings() {
@@ -1052,8 +1052,8 @@ fn needs_rebuild_false_for_var_and_atomic_bindings() {
     assert_eq!(sub.needs_rebuild.as_slice(), &[false]);
     assert_eq!(heap.var_regs[0], Addr(1).into());
 
-    //X = []  -- ELis is not in the Lis|Comp|Set|Tup arm, so this is the
-    //atomic path rather than bind_var_to_complex. Either way there is
+    //X = []  -- ELis is not in the Lis|Func|Set|Tup arm, so this is the
+    //atomic path rather than bind_var_to_compound. Either way there is
     //nothing to rebuild.
     heap.cells = vec![(Var, 0), EMPTY_LIS];
     heap.var_regs = vec![VarReg::UNBOUND];
@@ -1079,11 +1079,11 @@ fn needs_rebuild_follows_bound_var_into_arg_term() {
 
     heap.cells = vec![
         // 0: p(X)
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Var, 0), // X -> Addr(3)
         // 3: q(A)
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Arg, 0),
         // 6: Y
@@ -1102,11 +1102,11 @@ fn needs_rebuild_follows_bound_var_into_arg_term() {
     //must not be flagged.
     heap.cells = vec![
         // 0: p(X)
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Var, 0), // X -> Addr(3)
         // 3: q(q)
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Con, q),
         // 6: Y
@@ -1134,7 +1134,7 @@ fn needs_rebuild_true_when_arg_already_bound() {
         // 0: (A, p(A))
         (Tup, 2),
         (Arg, 0),
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Arg, 0),
         // 5: (a, X)
@@ -1167,10 +1167,10 @@ fn needs_rebuild_aligns_with_bound_vars() {
     heap.cells = vec![
         // 0: (p(A), q(a), b)
         (Tup, 3),
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Arg, 0),
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Con, a),
         (Con, b),
@@ -1193,7 +1193,7 @@ fn needs_rebuild_aligns_with_bound_vars() {
 }
 
 /// No bound vars means no flags. In particular `bind_arg` never pushes an
-/// entry, even when the arg is bound to a structure that `build` will
+/// entry, even when the arg is bound to a compound term that `build` will
 /// later have to expand.
 #[test]
 fn needs_rebuild_empty_when_no_vars_bind() {
@@ -1204,14 +1204,14 @@ fn needs_rebuild_empty_when_no_vars_bind() {
     let mut heap = QueryHeap::new(&prog);
 
     //Ground vs ground: nothing is recorded at all.
-    heap.cells = vec![(Comp, 2), (Con, p), (Con, a), (Comp, 2), (Con, p), (Con, a)];
+    heap.cells = vec![(Func, 2), (Con, p), (Con, a), (Func, 2), (Con, p), (Con, a)];
     let sub = unify(&mut heap, 0, 3, 15).unwrap();
     assert_eq!(sub, Substitution::default());
     assert!(sub.needs_rebuild.is_empty());
 
     //A = p(a): the arg register is set, but no *variable* was bound, so
     //bound_vars and needs_rebuild both stay empty.
-    heap.cells = vec![(Arg, 0), (Comp, 2), (Con, p), (Con, a)];
+    heap.cells = vec![(Arg, 0), (Func, 2), (Con, p), (Con, a)];
     let sub = unify(&mut heap, 0, 1, 15).unwrap();
     assert_eq!(sub.arg(0), Some(Addr(1)));
     assert!(sub.bound_vars.is_empty());
@@ -1225,7 +1225,7 @@ fn needs_rebuild_empty_when_no_vars_bind() {
 // Each case here is laid out the way resolution actually meets it: a
 // clause head on the left, a goal on the right, with `Arg` cells only ever
 // on the head side and `Ref` cells only ever on the goal side. The point
-// is to mix container types (comp / tup / list / set) with the two kinds
+// is to mix container types (func / tup / list / set) with the two kinds
 // of indirection (arg registers and bound refs) in a single call, since
 // the earlier sections mostly exercise one of those at a time.
 
@@ -1235,7 +1235,7 @@ fn needs_rebuild_empty_when_no_vars_bind() {
 /// that the goal variable `X` has to take as its value. Because the term
 /// `X` binds to still contains `(Arg, 0)`, this is a rebuild case.
 #[test]
-fn head_list_tail_arg_reused_in_comp() {
+fn head_list_tail_arg_reused_in_func() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.insert_const("a");
@@ -1247,16 +1247,16 @@ fn head_list_tail_arg_reused_in_comp() {
 
     heap.cells = vec![
         // 0: head p([a|A], f(A))
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         LIS,
         (Con, a),
         (Arg, 0),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Arg, 0),
         // 8: goal p([a,b,c], X)
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         LIS,
         (Con, a),
@@ -1296,7 +1296,7 @@ fn head_arg_shared_between_tuple_and_list() {
 
     heap.cells = vec![
         // 0: head p((A,b), [A,c])
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Tup, 2),
         (Arg, 0),
@@ -1307,7 +1307,7 @@ fn head_arg_shared_between_tuple_and_list() {
         (Con, c),
         EMPTY_LIS,
         // 10: goal p((a,b), [X,c])
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Tup, 2),
         (Con, a),
@@ -1353,23 +1353,23 @@ fn head_arg_jump_meets_goal_var_jump() {
 
     heap.cells = vec![
         // 0: head p(f([a|A]), A)
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         LIS,
         (Con, a),
         (Arg, 0),
         (Arg, 0),
         // 8: goal p(Y, [b])
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Var, 0),
         LIS,
         (Con, b),
         EMPTY_LIS,
         // 14: Y -> f([a,b])
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         LIS,
         (Con, a),
@@ -1398,7 +1398,7 @@ fn head_arg_jump_meets_goal_var_jump() {
 /// Head `p(f(a), [f(a)])` vs goal `p(X, [X])`.
 ///
 /// The goal variable is bound by the first argument and then has to be
-/// dereferenced through a list to check the second, so the same structure
+/// dereferenced through a list to check the second, so the same compound term
 /// is compared once by binding and once by walking.
 #[test]
 fn goal_var_bound_then_rechecked_through_list() {
@@ -1412,18 +1412,18 @@ fn goal_var_bound_then_rechecked_through_list() {
 
     heap.cells = vec![
         // 0: head p(f(a), [f(a)])
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Con, a),
         LIS,
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Con, a),
         EMPTY_LIS,
         // 10: goal p(X, [X])
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Var, 0),
         LIS,
@@ -1450,7 +1450,7 @@ fn goal_var_bound_then_rechecked_through_list() {
 /// A compound nested inside a partial list: one arg is filled from inside
 /// the list's head, the other swallows the remaining tail.
 #[test]
-fn head_comp_inside_partial_list() {
+fn head_func_inside_partial_list() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.insert_const("a");
@@ -1462,22 +1462,22 @@ fn head_comp_inside_partial_list() {
 
     heap.cells = vec![
         // 0: head p([f(A)|B])
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         LIS,
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Arg, 0),
         (Arg, 1),
         // 7: goal p([f(a), g(b)])
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         LIS,
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Con, a),
         LIS,
-        (Comp, 2),
+        (Func, 2),
         (Con, g),
         (Con, b),
         EMPTY_LIS,
@@ -1511,7 +1511,7 @@ fn head_set_inside_list_with_tail_arg() {
 
     heap.cells = vec![
         // 0: head p([{a,b}|A])
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         LIS,
         (Set, 2),
@@ -1519,7 +1519,7 @@ fn head_set_inside_list_with_tail_arg() {
         (Con, b),
         (Arg, 0),
         // 7: goal p([{b,a}, c])
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         LIS,
         (Set, 2),
@@ -1549,7 +1549,7 @@ fn head_set_inside_list_with_tail_arg() {
 ///
 /// Note the two bindings get different rebuild flags, in order.
 #[test]
-fn head_arg_through_var_then_into_comp() {
+fn head_arg_through_var_then_into_func() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.insert_const("a");
@@ -1559,15 +1559,15 @@ fn head_arg_through_var_then_into_comp() {
 
     heap.cells = vec![
         // 0: head p(A, A, f(A))
-        (Comp, 4),
+        (Func, 4),
         (Con, p),
         (Arg, 0),
         (Arg, 0),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Arg, 0),
         // 7: goal p(X, [a], Y)
-        (Comp, 4),
+        (Func, 4),
         (Con, p),
         (Var, 0),
         LIS,
@@ -1588,7 +1588,7 @@ fn head_arg_through_var_then_into_comp() {
 
 /// Head `p(f([{a,b}, (c,A)]))` vs goal `p(f([{b,a}, (c,d)]))`.
 ///
-/// Comp wrapping a list holding a set and a tuple, with the arg at the
+/// Func wrapping a list holding a set and a tuple, with the arg at the
 /// bottom — mostly a check that the nesting arithmetic survives four
 /// container types stacked on top of each other.
 #[test]
@@ -1605,9 +1605,9 @@ fn head_deeply_mixed_nesting() {
 
     heap.cells = vec![
         // 0: head p(f([{a,b}, (c,A)]))
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         LIS,
         (Set, 2),
@@ -1619,9 +1619,9 @@ fn head_deeply_mixed_nesting() {
         (Arg, 0),
         EMPTY_LIS,
         // 13: goal p(f([{b,a}, (c,d)]))
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         LIS,
         (Set, 2),
@@ -1649,7 +1649,7 @@ fn head_deeply_mixed_nesting() {
 /// occurrence has to be re-matched against a list nested one level deeper
 /// on the goal side.
 #[test]
-fn head_arg_bound_to_list_inside_comp() {
+fn head_arg_bound_to_list_inside_func() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let b = symbols.insert_const("b");
@@ -1660,18 +1660,18 @@ fn head_arg_bound_to_list_inside_comp() {
 
     heap.cells = vec![
         // 0: head p(f(A), [A])
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Arg, 0),
         LIS,
         (Arg, 0),
         EMPTY_LIS,
         // 8: goal p(f([b]), [[b]])
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         LIS,
         (Con, b),
@@ -1705,11 +1705,11 @@ fn mismatched_arity_must_not_unify() {
 
     heap.cells = vec![
         // 0: head p(a)
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Con, a),
         // 3: goal p(a,a)
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Con, a),
         (Con, a),
@@ -1719,12 +1719,12 @@ fn mismatched_arity_must_not_unify() {
 
 /// Head `p(a)` vs goal `(p,a)`: a compound is not a tuple.
 ///
-/// Regression: `(Comp, 2)` and `(Tup, 2)` carry the same value, and the
+/// Regression: `(Func, 2)` and `(Tup, 2)` carry the same value, and the
 /// contents line up cell for cell, so comparing values without tags once
 /// unified them. Same root cause as the `Lis`/`ELis` case in
 /// `bind_ref_tail_to_empty_list`.
 #[test]
-fn comp_and_tup_must_not_unify() {
+fn func_and_tup_must_not_unify() {
     let prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let a = symbols.insert_const("a");
@@ -1733,7 +1733,7 @@ fn comp_and_tup_must_not_unify() {
 
     heap.cells = vec![
         // 0: head p(a)
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Con, a),
         // 3: goal (p,a)
@@ -1748,7 +1748,7 @@ fn comp_and_tup_must_not_unify() {
 ///
 /// Regression: `(Int, 0)` and `(ELis, 0)` both carry the value 0, so
 /// comparing values without tags once unified them. Same root cause as
-/// `comp_and_tup_must_not_unify`.
+/// `func_and_tup_must_not_unify`.
 #[test]
 fn int_zero_and_empty_list_must_not_unify() {
     let prog = ProgramHeap::new();
@@ -1758,11 +1758,11 @@ fn int_zero_and_empty_list_must_not_unify() {
 
     heap.cells = vec![
         // 0: head p(0)
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Int, 0),
         // 3: goal p([])
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         EMPTY_LIS,
     ];
@@ -1792,14 +1792,14 @@ fn failed_unify_must_undo_bindings() {
 
     //Head p(f(a), b) vs goal p(X, c) -- exits via the catch-all arm.
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Con, a),
         (Con, b),
         // 6: goal
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Var, 0),
         (Con, c),
@@ -1810,16 +1810,16 @@ fn failed_unify_must_undo_bindings() {
 
     //Head p(f(a), {a,b}) vs goal p(X, {a,c}) -- exits via (Set, Set).
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, f),
         (Con, a),
         (Set, 2),
         (Con, a),
         (Con, b),
         // 8: goal
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Var, 0),
         (Set, 2),

@@ -23,12 +23,12 @@ use crate::{
 
 /// The element addresses of the set at `addr`, or `None` if it is not a set.
 ///
-/// Elements are read with [`read_structure_addrs`], which walks each one by
+/// Elements are read with [`read_sequence_addrs`], which walks each one by
 /// its length rather than assuming a cell apiece, so a set may hold compound
 /// terms: `{f(a), b}` reads as two elements.
 fn read_set(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>> {
     match resolve_to_cell(heap, addr) {
-        (Tag::Set, _) => read_structure_addrs(heap, addr),
+        (Tag::Set, _) => read_sequence_addrs(heap, addr),
         _ => None,
     }
 }

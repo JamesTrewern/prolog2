@@ -1,21 +1,21 @@
 use crate::app::SymbolDB;
 use std::collections::HashMap;
 
-use self::{Str::*, Term::*};
+use self::{CompoundKind::*, Term::*};
 use fsize::fsize;
 
 use crate::heap::{flt_cell, int_cell, Heap, Tag, EMPTY_LIS, LIS};
 #[derive(Debug, PartialEq, Clone, Eq, PartialOrd, Ord)]
-pub(crate) enum Str {
-    Comp,
+pub(crate) enum CompoundKind {
+    Func,
     Tup,
     Set,
 }
 
-impl Str {
+impl CompoundKind {
     fn tag(&self) -> Tag {
         match self {
-            Self::Comp => Tag::Comp,
+            Self::Func => Tag::Func,
             Self::Tup => Tag::Tup,
             Self::Set => Tag::Set,
         }
@@ -24,7 +24,7 @@ impl Str {
 
 #[derive(Debug, PartialEq, Clone, PartialOrd)]
 pub(crate) enum Term {
-    Str(Str, Vec<Term>),
+    Compound(CompoundKind, Vec<Term>),
     List(Vec<Term>, Box<Term>),
     EmptyList,
     EmptySet,
@@ -81,9 +81,7 @@ impl Term {
     ) {
         match self {
             List(head, tail) => encode_list(head, *tail, heap, var_values, query, symbols),
-            Str(str_type, terms) => {
-                encode_struct(str_type, terms, heap, var_values, query, symbols)
-            }
+            Compound(kind, terms) => encode_compound(kind, terms, heap, var_values, query, symbols),
             EmptyList => _ = heap.heap_push(EMPTY_LIS),
             EmptySet => _ = heap.heap_push((Tag::Set, 0)),
             Constant(symbol) => {
@@ -113,7 +111,7 @@ impl Term {
                 }
                 tail.extract_vars(vars);
             }
-            Str(_, terms) => {
+            Compound(_, terms) => {
                 for term in terms {
                     term.extract_vars(vars);
                 }
@@ -160,19 +158,19 @@ fn encode_var(
     }
 }
 
-fn encode_struct(
-    str_type: Str,
+fn encode_compound(
+    kind: CompoundKind,
     mut terms: Vec<Term>,
     heap: &mut impl Heap,
     var_values: &mut HashMap<String, usize>,
     query: bool,
     symbols: &SymbolDB,
 ) {
-    if str_type == Set {
+    if kind == Set {
         terms.sort_by(|a, b| a.partial_cmp(b).unwrap());
         terms.dedup();
     }
-    heap.heap_push((str_type.tag(), terms.len()));
+    heap.heap_push((kind.tag(), terms.len()));
     for term in terms {
         term.encode_rec(heap, var_values, query, symbols);
     }

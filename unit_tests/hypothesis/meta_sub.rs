@@ -218,10 +218,10 @@ mod constraint_tests {
         let mut heap = heap_with_vars(2);
         let p = test_symbols().insert_const("p");
         let a = test_symbols().insert_const("a");
-        let first = heap.heap_push((Comp, 2));
+        let first = heap.heap_push((Func, 2));
         heap.heap_push((Con, p));
         heap.heap_push((Con, a));
-        let second = heap.heap_push((Comp, 2));
+        let second = heap.heap_push((Func, 2));
         heap.heap_push((Con, p));
         heap.heap_push((Con, a));
         assert_ne!(first, second, "the fixture must use two distinct addresses");

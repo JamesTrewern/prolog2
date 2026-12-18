@@ -98,7 +98,7 @@ impl<H: Heap> TermCompare for H {}
 /// Equal sizes plus a match for every element of the first is enough, since
 /// a set holds no duplicates.
 fn sets_equal(heap: &impl Heap, addr1: usize, addr2: usize) -> bool {
-    let (elements1, elements2) = (heap.str_args(addr1), heap.str_args(addr2));
+    let (elements1, elements2) = (heap.sequence_args(addr1), heap.sequence_args(addr2));
     elements1
         .iter()
         .all(|&a| elements2.iter().any(|&b| heap.term_equal(a, b)))

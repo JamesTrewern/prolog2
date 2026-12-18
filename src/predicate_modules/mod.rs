@@ -16,7 +16,7 @@
 //! Start there rather than indexing the heap directly.
 //!
 //! The modules below double as worked examples -- [`maths`](crate::predicate_modules::maths) for evaluating
-//! nested expressions, [`lists`](crate::predicate_modules::lists) for walking and building structures,
+//! nested expressions, [`lists`](crate::predicate_modules::lists) for walking and building compound terms,
 //! [`strings`](crate::predicate_modules::strings) for predicates that accept more than one representation of
 //! their input.
 

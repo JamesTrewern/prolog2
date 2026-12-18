@@ -81,16 +81,6 @@ pub fn is_var(heap: &QueryHeap, addr: usize) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Cell conversion for embedding a term inside a new structure.
-//
-// When building a compound, list, or set from element addresses, most cells
-// can be copied verbatim. The exception is Comp/Tup/Set — these are
-// multi-cell structures and must be referenced via a `(Str, addr)` cell
-// rather than copied directly. Str indirection is followed so that the
-// result always points to the actual header cell.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // List reading
 // ---------------------------------------------------------------------------
 
@@ -119,20 +109,20 @@ pub fn read_list_addrs(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>> {
 }
 
 // ---------------------------------------------------------------------------
-// Structure reading (Comp / Tup / Set)
+// Sequence reading (Func / Tup / Set)
 // ---------------------------------------------------------------------------
 
-/// The child addresses of a `Comp`, `Tup` or `Set`, or `None` for anything
+/// The child addresses of a `Func`, `Tup` or `Set`, or `None` for anything
 /// else.
 ///
-/// For a `Comp` the first address is the functor, as in
-/// [`build_compound`]. Any variable binding on `addr` itself is
+/// For a `Func` the first address is the functor, as in
+/// [`build_func`]. Any variable binding on `addr` itself is
 /// followed first, so this works on an argument straight out of
 /// [`goal_arg`].
-pub fn read_structure_addrs(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>> {
+pub fn read_sequence_addrs(heap: &QueryHeap, addr: usize) -> Option<Vec<usize>> {
     let (cell, addr) = resolve_to_cell_and_addr(heap, addr);
     match cell.0 {
-        Comp | Tup | Set => Some(heap.str_args(addr)),
+        Func | Tup | Set => Some(heap.sequence_args(addr)),
         _ => None,
     }
 }
@@ -158,7 +148,7 @@ pub fn read_text<'s>(heap: &QueryHeap, addr: usize, symbols: &'s SymbolDB) -> Op
 // Pushing atomic terms
 //
 // Each returns the address of the cell it pushed, ready to hand to a
-// `unify_with_*` function or to embed in a structure.
+// `unify_with_*` function or to embed in a compound term.
 // ---------------------------------------------------------------------------
 
 /// Intern `text` as an atom and push a `Con` cell for it.
@@ -195,7 +185,7 @@ pub fn push_float(heap: &mut QueryHeap, value: fsize) -> usize {
 /// Unify `arg` with the term at `value`.
 ///
 /// Binds `arg` if it is an unbound variable, and compares structurally if it
-/// already holds a term. Use this when the result is a structure or is
+/// already holds a term. Use this when the result is a compound term or is
 /// already on the heap; the variants below avoid pushing a cell that a
 /// comparison would only throw away.
 pub fn unify_with_term(heap: &mut QueryHeap, arg: usize, value: usize) -> PredReturn {
@@ -252,7 +242,7 @@ pub fn unify_with_string(
 }
 
 // ---------------------------------------------------------------------------
-// Building structures
+// Building compound terms
 // ---------------------------------------------------------------------------
 
 /// Something that can be written onto the heap as one term.
@@ -284,7 +274,7 @@ impl HeapTerm for Cell {
     }
 }
 
-/// An address is copied, so the built structure owns its elements rather
+/// An address is copied, so the built term owns its elements rather
 /// than pointing into terms that may be truncated on backtracking.
 impl HeapTerm for usize {
     fn push_to_heap(&self, heap: &mut QueryHeap, _: &SymbolDB) {
@@ -317,12 +307,12 @@ pub fn build_list(heap: &mut QueryHeap, elements: &[impl HeapTerm], symbols: &Sy
     list_start
 }
 
-/// Build a `Comp` and return the address of its `(Comp, arity)` header.
+/// Build a `Func` and return the address of its `(Func, arity)` header.
 ///
 /// The first element is the functor, which must be a single `Con` cell; the
 /// rest are its arguments.
-pub fn build_compound(heap: &mut QueryHeap, parts: &[impl HeapTerm], symbols: &SymbolDB) -> usize {
-    let header = heap.heap_push((Comp, parts.len()));
+pub fn build_func(heap: &mut QueryHeap, parts: &[impl HeapTerm], symbols: &SymbolDB) -> usize {
+    let header = heap.heap_push((Func, parts.len()));
     for part in parts {
         part.push_to_heap(heap, symbols);
     }

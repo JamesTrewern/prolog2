@@ -4,7 +4,7 @@ use crate::bindings::{Substitution, VarBind::*};
 use crate::heap::{Heap, QueryHeap, Tag::*};
 use crate::term_utils::*;
 
-/// If a ref if bound to some complex term which contains args we want
+/// If a ref if bound to some compound term which contains args we want
 /// to rebuild this term in the query space replacing args with refs or arg reg values
 pub(super) fn rebuild_bound_arg_terms(heap: &mut QueryHeap, substitution: &mut Substitution) {
     for i in 0..substitution.len() {

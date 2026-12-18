@@ -40,9 +40,9 @@ pub trait TermInspect: Heap {
         false
     }
 
-    ///Get the symbol id and arity of functor structure (Comp)
+    ///Get the symbol id and arity of functor structure (Func)
     fn symbol_arity(&self, addr: usize) -> (usize, usize) {
-        if let (Comp, arity) = self[addr] {
+        if let (Func, arity) = self[addr] {
             let mut functor = self[addr + 1];
             if functor.0 == Var {
                 let Addr(addr) = self.var_deref(functor.1) else {
@@ -59,14 +59,14 @@ pub trait TermInspect: Heap {
             (symbol, 0)
         } else {
             unreachable!(
-                "symbol_arity: expected structure or constant at {addr}, got {:?}",
+                "symbol_arity: expected functor structure or constant at {addr}, got {:?}",
                 self[addr]
             )
         }
     }
 
     fn pred_var(&self, addr: usize) -> Option<usize> {
-        if self[addr].0 != Comp {
+        if self[addr].0 != Func {
             return None;
         }
         let (Var, var_id) = self[addr + 1] else {
@@ -78,8 +78,9 @@ pub trait TermInspect: Heap {
         }
     }
 
-    /// Given address to a str cell create an operator over the sub terms addresses, including functor/predicate
-    fn str_args(&self, mut addr: usize) -> Vec<usize> {
+    /// The sub term addresses of the sequence (`Func`, `Tup` or `Set`) at
+    /// `addr`, a `Func`'s functor included.
+    fn sequence_args(&self, mut addr: usize) -> Vec<usize> {
         let len = self[addr].1;
         let mut args = Vec::with_capacity(len);
         addr += 1;

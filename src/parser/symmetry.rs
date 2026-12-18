@@ -68,7 +68,9 @@ impl<'a> Search<'a> {
     fn rename(&mut self, x: &'a Term, y: &'a Term) -> bool {
         match (x, y) {
             (Variable(x), Variable(y)) => self.bind(x, y),
-            (Str(kind_x, xs), Str(kind_y, ys)) => kind_x == kind_y && self.rename_all(xs, ys),
+            (Compound(kind_x, xs), Compound(kind_y, ys)) => {
+                kind_x == kind_y && self.rename_all(xs, ys)
+            }
             (List(xs, x_tail), List(ys, y_tail)) => {
                 self.rename_all(xs, ys) && self.rename(x_tail, y_tail)
             }

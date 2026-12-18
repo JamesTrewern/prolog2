@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::SymbolDB;
-use crate::heap::Tag::{Comp, Con};
+use crate::heap::Tag::{Con, Func};
 use smallvec::smallvec;
 
 /// [`merge_messages`] with nothing to say of the search's progress.
@@ -59,7 +59,7 @@ fn merge_grounds_each_messages_predicate_variable_independently() {
     let make_message = |clause_idx: usize| {
         let mut heap = thread_heap();
         let pred_var = heap.new_var(VarReg::UNBOUND);
-        heap.heap_push((Comp, 1));
+        heap.heap_push((Func, 1));
         heap.heap_push((Var, pred_var));
         let meta_sub = MetaSub {
             clause_idx,
@@ -199,7 +199,7 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
 
     // `f(a)`, then `a` on its own.
     let mut compound = thread_heap();
-    let f_a = compound.heap_push((Comp, 2));
+    let f_a = compound.heap_push((Func, 2));
     compound.heap_push((Con, sym_f));
     compound.heap_push((Con, sym_a));
     let first = MetaSub {
@@ -222,7 +222,7 @@ fn merge_reuses_a_constant_inside_an_earlier_compound_term() {
         symbols,
     );
 
-    assert_eq!(cells, vec![(Comp, 2), (Con, sym_f), (Con, sym_a)]);
+    assert_eq!(cells, vec![(Func, 2), (Con, sym_f), (Con, sym_a)]);
     assert_eq!(hypotheses.len(), 2);
     assert_eq!(
         hypotheses.get(1).get(0).bindings().next().unwrap(),
@@ -240,7 +240,7 @@ fn merge_panics_if_a_var_cell_survives_grounding() {
     let sym_f = symbols.insert_const("merge_test_stray_f");
     let mut heap = thread_heap();
     let stray_var = heap.new_var(VarReg::UNBOUND);
-    let term = heap.heap_push((Comp, 2));
+    let term = heap.heap_push((Func, 2));
     heap.heap_push((Con, sym_f));
     heap.heap_push((Var, stray_var));
     let meta_sub = MetaSub {

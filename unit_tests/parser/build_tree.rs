@@ -1,5 +1,5 @@
 use super::{
-    super::{term::Str::*, tokeniser::tokenise, ParserError},
+    super::{term::CompoundKind::*, tokeniser::tokenise, ParserError},
     {Term::*, TokenStream, TreeClause},
 };
 #[test]
@@ -119,15 +119,15 @@ fn parse_atom_term() {
 
     let text = tokenise("p(X,a)").unwrap();
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
-    assert_eq!(term, Str(Comp, vec![p.clone(), x.clone(), a.clone()]));
+    assert_eq!(term, Compound(Func, vec![p.clone(), x.clone(), a.clone()]));
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Comp, vec![p.clone(), x.clone(), a.clone()]));
+    assert_eq!(term, Compound(Func, vec![p.clone(), x.clone(), a.clone()]));
 
     let text = tokenise("Q(b,Y)").unwrap();
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
-    assert_eq!(term, Str(Comp, vec![q.clone(), b.clone(), y.clone()]));
+    assert_eq!(term, Compound(Func, vec![q.clone(), b.clone(), y.clone()]));
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Comp, vec![q.clone(), b.clone(), y.clone()]));
+    assert_eq!(term, Compound(Func, vec![q.clone(), b.clone(), y.clone()]));
 }
 
 #[test]
@@ -185,9 +185,9 @@ fn parse_list_term() {
     let sub_list = List(vec![b.clone(), c.clone()], Box::new(t.clone()));
     let list = List(vec![a.clone(), sub_list.clone()], Box::new(EmptyList));
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
-    assert_eq!(term, Str(Comp, vec![p.clone(), list.clone()]));
+    assert_eq!(term, Compound(Func, vec![p.clone(), list.clone()]));
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Comp, vec![p.clone(), list]));
+    assert_eq!(term, Compound(Func, vec![p.clone(), list]));
 
     let text = tokenise("[]").unwrap();
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
@@ -203,7 +203,7 @@ fn parse_set_term() {
     let c = Constant("c".into());
     let p = Constant("p".into());
 
-    let abc = Str(Set, vec![a.clone(), b.clone(), c.clone()]);
+    let abc = Compound(Set, vec![a.clone(), b.clone(), c.clone()]);
 
     let text = tokenise("{a,b,c}").unwrap();
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
@@ -213,27 +213,33 @@ fn parse_set_term() {
 
     let text = tokenise("p({a,b,c})").unwrap();
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
-    assert_eq!(term, Str(Comp, vec![p.clone(), abc.clone()]));
+    assert_eq!(term, Compound(Func, vec![p.clone(), abc.clone()]));
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Comp, vec![p.clone(), abc.clone()]));
+    assert_eq!(term, Compound(Func, vec![p.clone(), abc.clone()]));
 
     let text = tokenise("{a,{b,c}}").unwrap();
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
     assert_eq!(
         term,
-        Str(Set, vec![a.clone(), Str(Set, vec![b.clone(), c.clone()])])
+        Compound(
+            Set,
+            vec![a.clone(), Compound(Set, vec![b.clone(), c.clone()])]
+        )
     );
     let term = TokenStream::new(text).parse_expression().unwrap();
     assert_eq!(
         term,
-        Str(Set, vec![a.clone(), Str(Set, vec![b.clone(), c.clone()])])
+        Compound(
+            Set,
+            vec![a.clone(), Compound(Set, vec![b.clone(), c.clone()])]
+        )
     );
 
     let text = tokenise("{a,{}}").unwrap();
     let term = TokenStream::new(text.clone()).parse_term().unwrap();
-    assert_eq!(term, Str(Set, vec![a.clone(), EmptySet]));
+    assert_eq!(term, Compound(Set, vec![a.clone(), EmptySet]));
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Set, vec![a.clone(), EmptySet]));
+    assert_eq!(term, Compound(Set, vec![a.clone(), EmptySet]));
 }
 
 #[test]
@@ -243,8 +249,8 @@ fn parse_tuple() {
     let c = Constant("c".into());
     let p = Constant("p".into());
 
-    let abc = Str(Tup, vec![a.clone(), b.clone(), c.clone()]);
-    let bc = Str(Tup, vec![b.clone(), c.clone()]);
+    let abc = Compound(Tup, vec![a.clone(), b.clone(), c.clone()]);
+    let bc = Compound(Tup, vec![b.clone(), c.clone()]);
 
     let text = tokenise("(a,b,c)").unwrap();
     let term = TokenStream::new(text).parse_expression().unwrap();
@@ -252,19 +258,19 @@ fn parse_tuple() {
 
     let text = tokenise("(a,(b,c))").unwrap();
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Tup, vec![a.clone(), bc.clone()]));
+    assert_eq!(term, Compound(Tup, vec![a.clone(), bc.clone()]));
 
     //This test fails
     let text = tokenise("(a,())").unwrap();
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Tup, vec![a.clone(), Str(Tup, vec![])]));
+    assert_eq!(term, Compound(Tup, vec![a.clone(), Compound(Tup, vec![])]));
 
     let text = tokenise("p((a,b,c))").unwrap();
     let term = TokenStream::new(text).parse_expression().unwrap();
-    assert_eq!(term, Str(Comp, vec![p, abc.clone()]));
+    assert_eq!(term, Compound(Func, vec![p, abc.clone()]));
 }
 
-// TODO: Improve error messaging for unclosed structures
+// TODO: Improve error messaging for unclosed compound terms
 #[test]
 fn unclosed_atom() {
     let mut tokens = TokenStream::new(tokenise("p(X,Y").unwrap());
@@ -408,23 +414,23 @@ fn infix_order() {
     let term = TokenStream::new(text).parse_expression().unwrap();
     assert_eq!(
         term,
-        Str(
-            Comp,
+        Compound(
+            Func,
             vec![
                 eqauls,
                 x.clone(),
-                Str(
-                    Comp,
+                Compound(
+                    Func,
                     vec![
                         plus.clone(),
                         one.clone(),
-                        Str(
-                            Comp,
+                        Compound(
+                            Func,
                             vec![
                                 divide.clone(),
                                 two.clone(),
-                                Str(
-                                    Comp,
+                                Compound(
+                                    Func,
                                     vec![power.clone(), one_and_half.clone(), three.clone()]
                                 )
                             ]
@@ -456,19 +462,23 @@ fn grouped_expression() {
 
     assert_eq!(
         term,
-        Str(
-            Comp,
+        Compound(
+            Func,
             vec![
                 equals,
                 x,
-                Str(
-                    Comp,
+                Compound(
+                    Func,
                     vec![
                         plus,
                         one,
-                        Str(
-                            Comp,
-                            vec![power, Str(Comp, vec![divide, two, one_and_half]), three]
+                        Compound(
+                            Func,
+                            vec![
+                                power,
+                                Compound(Func, vec![divide, two, one_and_half]),
+                                three
+                            ]
                         )
                     ]
                 )
@@ -498,26 +508,26 @@ fn tuple_or_grouped_expression() {
 
     assert_eq!(
         term,
-        Str(
+        Compound(
             Tup,
             vec![
                 a,
-                Str(
-                    Comp,
+                Compound(
+                    Func,
                     vec![
                         equals,
                         x,
-                        Str(
-                            Comp,
+                        Compound(
+                            Func,
                             vec![
                                 plus,
                                 one,
-                                Str(
-                                    Comp,
+                                Compound(
+                                    Func,
                                     vec![
                                         power,
-                                        Str(Comp, vec![divide, two, one_and_half]),
-                                        Str(Tup, vec![three, y])
+                                        Compound(Func, vec![divide, two, one_and_half]),
+                                        Compound(Tup, vec![three, y])
                                     ]
                                 )
                             ]
@@ -533,9 +543,9 @@ fn tuple_or_grouped_expression() {
 fn parse_rule() {
     let mut token_stream = TokenStream::new(tokenise("gt1(X):-X>1.").unwrap());
     let clause = token_stream.parse_clause().unwrap().unwrap();
-    let head = Str(Comp, vec![Constant("gt1".into()), Variable("X".into())]);
-    let body = Str(
-        Comp,
+    let head = Compound(Func, vec![Constant("gt1".into()), Variable("X".into())]);
+    let body = Compound(
+        Func,
         vec![Constant(">".into()), Variable("X".into()), Int(1)],
     );
 
@@ -547,7 +557,7 @@ fn parse_rule() {
 fn parse_fact() {
     let mut token_stream = TokenStream::new(tokenise("man(plato).").unwrap());
     let clause = token_stream.parse_clause().unwrap().unwrap();
-    let head = Str(Comp, vec![Constant("man".into()), Constant("plato".into())]);
+    let head = Compound(Func, vec![Constant("man".into()), Constant("plato".into())]);
 
     assert_eq!(clause, TreeClause::Fact(head));
     assert_eq!(token_stream.parse_clause().unwrap(), None);
@@ -557,23 +567,23 @@ fn parse_fact() {
 fn parse_meta_rule() {
     let mut token_stream = TokenStream::new(tokenise("P(X,Y):-Q(X,Y),{P,Q}.").unwrap());
     let clause = token_stream.parse_clause().unwrap().unwrap();
-    let head = Str(
-        Comp,
+    let head = Compound(
+        Func,
         vec![
             Variable("P".into()),
             Variable("X".into()),
             Variable("Y".into()),
         ],
     );
-    let body = Str(
-        Comp,
+    let body = Compound(
+        Func,
         vec![
             Variable("Q".into()),
             Variable("X".into()),
             Variable("Y".into()),
         ],
     );
-    let meta_data = Str(Set, vec![Variable("P".into()), Variable("Q".into())]);
+    let meta_data = Compound(Set, vec![Variable("P".into()), Variable("Q".into())]);
 
     assert_eq!(clause, TreeClause::MetaRule(vec![head, body, meta_data]));
     assert_eq!(token_stream.parse_clause().unwrap(), None);
@@ -585,8 +595,8 @@ fn parse_meta_rule_with_unconstrained_list() {
     let mut token_stream =
         TokenStream::new(tokenise("edge(El,Q1,Q2):-q(Q1),q(Q2),{El},[Q1,Q2].").unwrap());
     let clause = token_stream.parse_clause().unwrap().unwrap();
-    let head = Str(
-        Comp,
+    let head = Compound(
+        Func,
         vec![
             Constant("edge".into()),
             Variable("El".into()),
@@ -594,9 +604,9 @@ fn parse_meta_rule_with_unconstrained_list() {
             Variable("Q2".into()),
         ],
     );
-    let body1 = Str(Comp, vec![Constant("q".into()), Variable("Q1".into())]);
-    let body2 = Str(Comp, vec![Constant("q".into()), Variable("Q2".into())]);
-    let constrained = Str(Set, vec![Variable("El".into())]);
+    let body1 = Compound(Func, vec![Constant("q".into()), Variable("Q1".into())]);
+    let body2 = Compound(Func, vec![Constant("q".into()), Variable("Q2".into())]);
+    let constrained = Compound(Set, vec![Variable("El".into())]);
     let unconstrained = List(
         vec![Variable("Q1".into()), Variable("Q2".into())],
         Box::new(EmptyList),
@@ -615,8 +625,8 @@ fn parse_meta_rule_list_only() {
     let mut token_stream =
         TokenStream::new(tokenise("edge(El,Q1,Q2):-q(Q1),q(Q2),[El,Q1,Q2].").unwrap());
     let clause = token_stream.parse_clause().unwrap().unwrap();
-    let head = Str(
-        Comp,
+    let head = Compound(
+        Func,
         vec![
             Constant("edge".into()),
             Variable("El".into()),
@@ -624,8 +634,8 @@ fn parse_meta_rule_list_only() {
             Variable("Q2".into()),
         ],
     );
-    let body1 = Str(Comp, vec![Constant("q".into()), Variable("Q1".into())]);
-    let body2 = Str(Comp, vec![Constant("q".into()), Variable("Q2".into())]);
+    let body1 = Compound(Func, vec![Constant("q".into()), Variable("Q1".into())]);
+    let body2 = Compound(Func, vec![Constant("q".into()), Variable("Q2".into())]);
     let unconstrained = List(
         vec![
             Variable("El".into()),
@@ -646,8 +656,8 @@ fn parse_meta_rule_list_only() {
 fn parse_meta_fact() {
     let mut token_stream = TokenStream::new(tokenise("Map([],[],X),{Map}.").unwrap());
     let clause = token_stream.parse_clause().unwrap().unwrap();
-    let head = Str(
-        Comp,
+    let head = Compound(
+        Func,
         vec![
             Variable("Map".into()),
             EmptyList,
@@ -655,7 +665,7 @@ fn parse_meta_fact() {
             Variable("X".into()),
         ],
     );
-    let meta_data = Str(Set, vec![Variable("Map".into())]);
+    let meta_data = Compound(Set, vec![Variable("Map".into())]);
 
     assert_eq!(clause, TreeClause::MetaFact(head, meta_data));
     assert_eq!(token_stream.parse_clause().unwrap(), None);
@@ -665,9 +675,9 @@ fn parse_meta_fact() {
 fn parse_directive() {
     let mut token_stream = TokenStream::new(tokenise("test(a),goal([_|T],1).").unwrap());
     let clause = token_stream.parse_goals().unwrap();
-    let body = Str(Comp, vec![Constant("test".into()), Constant("a".into())]);
-    let body2 = Str(
-        Comp,
+    let body = Compound(Func, vec![Constant("test".into()), Constant("a".into())]);
+    let body2 = Compound(
+        Func,
         vec![
             Constant("goal".into()),
             List(vec![AnonVar], Box::new(Variable("T".into()))),
@@ -685,33 +695,33 @@ fn parse_all_clauses() {
     let mut token_stream = TokenStream::new(tokenise(text).unwrap());
     let clauses = token_stream.parse_all().unwrap();
 
-    let head = Str(Comp, vec![Constant("gt1".into()), Variable("X".into())]);
-    let body = Str(
-        Comp,
+    let head = Compound(Func, vec![Constant("gt1".into()), Variable("X".into())]);
+    let body = Compound(
+        Func,
         vec![Constant(">".into()), Variable("X".into()), Int(1)],
     );
     assert_eq!(clauses[0], TreeClause::Rule(vec![head, body]));
 
-    let head = Str(Comp, vec![Constant("man".into()), Constant("plato".into())]);
+    let head = Compound(Func, vec![Constant("man".into()), Constant("plato".into())]);
     assert_eq!(clauses[1], TreeClause::Fact(head));
 
-    let head = Str(
-        Comp,
+    let head = Compound(
+        Func,
         vec![
             Variable("P".into()),
             Variable("X".into()),
             Variable("Y".into()),
         ],
     );
-    let body = Str(
-        Comp,
+    let body = Compound(
+        Func,
         vec![
             Variable("Q".into()),
             Variable("X".into()),
             Variable("Y".into()),
         ],
     );
-    let meta_data = Str(Set, vec![Variable("P".into()), Variable("Q".into())]);
+    let meta_data = Compound(Set, vec![Variable("P".into()), Variable("Q".into())]);
     assert_eq!(
         clauses[2],
         TreeClause::MetaRule(vec![head, body, meta_data])

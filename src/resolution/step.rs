@@ -62,8 +62,8 @@ pub(crate) fn call<'a>(
     protect_inv_preds: bool,
 ) -> Call<'a> {
     match heap[goal].0 {
-        Tag::Tup => return Call::Conjunction(heap.str_args(goal)),
-        Tag::Comp | Tag::Con => (),
+        Tag::Tup => return Call::Conjunction(heap.sequence_args(goal)),
+        Tag::Func | Tag::Con => (),
         // A number, string, list, set or unbound variable is not callable,
         // so the goal has nothing to resolve against and fails.
         _ => return Call::Clauses(Choices::default()),
@@ -289,7 +289,7 @@ fn head_is_invented(
     substitution: &Substitution,
     head: usize,
 ) -> bool {
-    if heap[head].0 != Tag::Comp {
+    if heap[head].0 != Tag::Func {
         return false;
     }
     match heap[head + 1] {

@@ -58,7 +58,7 @@ fn check_prog(symbols: &SymbolDB, cells: Vec<Cell>) -> Vec<Cell> {
 // rebuild_bound_arg_terms: program space -> query space
 //---------------------------------------------------------------------
 //
-// `unify`'s `(Lis | Comp | Set | Tup, Ref)` arm binds the goal's `Ref` to
+// `unify`'s `(Lis | Func | Set | Tup, Ref)` arm binds the goal's `Ref` to
 // the *head* address. The head is a clause template, so that address is in
 // the program heap and the term behind it may contain `Arg` cells. `Arg`
 // ids are clause-local and the program heap is shared, so leaving a query
@@ -127,7 +127,7 @@ fn unflagged_binding_is_untouched() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: f(a)
+            (Func, 2),       // 1: f(a)
             (Con, f),        // 2
             (Con, a),        // 3
         ],
@@ -154,7 +154,7 @@ fn unflagged_binding_is_untouched() {
     );
 }
 
-/// Nested structure, two distinct args, and one arg used twice.
+/// Nested compound term, two distinct args, and one arg used twice.
 ///
 /// The repeated `A0` must resolve to the same fresh variable in both
 /// positions, and `A0` and `A1` must stay distinct from each other. This
@@ -173,10 +173,10 @@ fn rebuild_resolves_nested_args_and_preserves_sharing() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 4),       // 1: p(A0, g(A1, a), [A0])
+            (Func, 4),       // 1: p(A0, g(A1, a), [A0])
             (Con, p),        // 2
             (Arg, 0),        // 3
-            (Comp, 3),       // 4:   g(A1, a)
+            (Func, 3),       // 4:   g(A1, a)
             (Con, g),        // 5
             (Arg, 1),        // 6
             (Con, a),        // 7
@@ -198,10 +198,10 @@ fn rebuild_resolves_nested_args_and_preserves_sharing() {
     assert_eq!(
         heap[q..],
         [
-            (Comp, 4),
+            (Func, 4),
             (Con, p),
             (Var, 1), // A0
-            (Comp, 3),
+            (Func, 3),
             (Con, g),
             (Var, 2), // A1 — must not collapse into A0
             (Con, a),
@@ -236,7 +236,7 @@ fn rebuild_shares_fresh_var_with_later_goal_build() {
             LIS,             // 1: head subterm [A0]
             (Arg, 0),        // 2
             EMPTY_LIS,       // 3
-            (Comp, 2),       // 4: body literal q(A0)
+            (Func, 2),       // 4: body literal q(A0)
             (Con, q_sym),    // 5
             (Arg, 0),        // 6
         ],
@@ -260,7 +260,7 @@ fn rebuild_shares_fresh_var_with_later_goal_build() {
             (Var, 1),
             EMPTY_LIS,
             // body goal, reusing the same variable
-            (Comp, 2),
+            (Func, 2),
             (Con, q_sym),
             (Var, 1),
         ]
@@ -271,8 +271,8 @@ fn rebuild_shares_fresh_var_with_later_goal_build() {
 /// An arg that is already bound to a query-space term must be expanded
 /// inline, not turned into a fresh variable.
 ///
-/// This is also the arity check: `p/1` is `(Comp, 2)` — functor plus one
-/// subterm — and stays `(Comp, 2)` even though the substituted tuple
+/// This is also the arity check: `p/1` is `(Func, 2)` — functor plus one
+/// subterm — and stays `(Func, 2)` even though the substituted tuple
 /// occupies three cells, because the count is of subterms, not cells.
 #[test]
 fn rebuild_expands_arg_bound_to_query_term() {
@@ -286,7 +286,7 @@ fn rebuild_expands_arg_bound_to_query_term() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: p(A0)
+            (Func, 2),       // 1: p(A0)
             (Con, p),        // 2
             (Arg, 0),        // 3
         ],
@@ -307,7 +307,7 @@ fn rebuild_expands_arg_bound_to_query_term() {
 
     assert_eq!(
         heap[q + 3..],
-        [(Comp, 2), (Con, p), (Tup, 2), (Con, a), (Con, b)]
+        [(Func, 2), (Con, p), (Tup, 2), (Con, a), (Con, b)]
     );
     assert_eq!(heap.term_string(q + 3, symbols), "p((a,b))");
     assert_eq!(heap.var_regs[0], Addr(q + 3).into());
@@ -385,7 +385,7 @@ fn distinct_args_get_distinct_vars() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 4),       // 1: p(A0, A0, A1)
+            (Func, 4),       // 1: p(A0, A0, A1)
             (Con, p),        // 2
             (Arg, 0),        // 3
             (Arg, 0),        // 4
@@ -402,7 +402,7 @@ fn distinct_args_get_distinct_vars() {
     assert_eq!(goal, q);
     assert_eq!(
         heap[q..],
-        [(Comp, 4), (Con, p), (Var, 0), (Var, 0), (Var, 1)]
+        [(Func, 4), (Con, p), (Var, 0), (Var, 0), (Var, 1)]
     );
     assert_eq!(sub.arg(0), Some(VarId(0)));
     assert_eq!(sub.arg(1), Some(VarId(1)));
@@ -422,7 +422,7 @@ fn arg_bound_to_var_emits_var_without_allocating() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: q(A0)
+            (Func, 2),       // 1: q(A0)
             (Con, q_sym),    // 2
             (Arg, 0),        // 3
         ],
@@ -438,7 +438,7 @@ fn arg_bound_to_var_emits_var_without_allocating() {
 
     build(&mut heap, &mut sub, None, 1);
 
-    assert_eq!(heap[q..], [(Comp, 2), (Con, q_sym), (Var, 2)]);
+    assert_eq!(heap[q..], [(Func, 2), (Con, q_sym), (Var, 2)]);
     assert_eq!(
         heap.var_regs.len(),
         3,
@@ -449,7 +449,7 @@ fn arg_bound_to_var_emits_var_without_allocating() {
 /// An arg bound to a query-space address is expanded inline, and the
 /// expansion is a copy: mutating the source afterwards must not change it.
 #[test]
-fn arg_bound_to_addr_copies_structure() {
+fn arg_bound_to_addr_copies_compound() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let q_sym = symbols.insert_const("q");
@@ -461,7 +461,7 @@ fn arg_bound_to_addr_copies_structure() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: q(A0)
+            (Func, 2),       // 1: q(A0)
             (Con, q_sym),    // 2
             (Arg, 0),        // 3
         ],
@@ -470,7 +470,7 @@ fn arg_bound_to_addr_copies_structure() {
     let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
-    heap.cells.extend([(Comp, 2), (Con, f), (Con, a)]); // q..q+3: f(a)
+    heap.cells.extend([(Func, 2), (Con, f), (Con, a)]); // q..q+3: f(a)
     let mut sub = Substitution::default();
     sub.set_arg(0, Addr(q));
 
@@ -481,7 +481,7 @@ fn arg_bound_to_addr_copies_structure() {
     let built = heap[goal..].to_vec();
     assert_eq!(
         built,
-        [(Comp, 2), (Con, q_sym), (Comp, 2), (Con, f), (Con, a)]
+        [(Func, 2), (Con, q_sym), (Func, 2), (Con, f), (Con, a)]
     );
 
     // Perturb the source term; the built goal must be unaffected.
@@ -502,10 +502,10 @@ fn arg_bound_to_addr_containing_further_args() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: q(A0)
+            (Func, 2),       // 1: q(A0)
             (Con, q_sym),    // 2
             (Arg, 0),        // 3
-            (Comp, 2),       // 4: g(A1)
+            (Func, 2),       // 4: g(A1)
             (Con, g),        // 5
             (Arg, 1),        // 6
         ],
@@ -521,7 +521,7 @@ fn arg_bound_to_addr_containing_further_args() {
 
     assert_eq!(
         heap[q..],
-        [(Comp, 2), (Con, q_sym), (Comp, 2), (Con, g), (Var, 0)]
+        [(Func, 2), (Con, q_sym), (Func, 2), (Con, g), (Var, 0)]
     );
     assert_eq!(sub.arg(1), Some(VarId(0)));
     assert!(
@@ -544,10 +544,10 @@ fn fresh_vars_shared_across_body_literals() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: q(A0)
+            (Func, 2),       // 1: q(A0)
             (Con, q_sym),    // 2
             (Arg, 0),        // 3
-            (Comp, 2),       // 4: r(A0)
+            (Func, 2),       // 4: r(A0)
             (Con, r),        // 5
             (Arg, 0),        // 6
         ],
@@ -564,10 +564,10 @@ fn fresh_vars_shared_across_body_literals() {
     assert_eq!(
         heap[q..],
         [
-            (Comp, 2),
+            (Func, 2),
             (Con, q_sym),
             (Var, 0),
-            (Comp, 2),
+            (Func, 2),
             (Con, r),
             (Var, 0),
         ]
@@ -579,12 +579,12 @@ fn fresh_vars_shared_across_body_literals() {
     );
 }
 
-/// Args are resolved under every structure tag, not just `Comp`.
+/// Args are resolved under every sequence tag, not just `Func`.
 ///
-/// `handle_cell_increment` treats `Comp`, `Tup` and `Set` alike and gives
+/// `handle_cell_increment` treats `Func`, `Tup` and `Set` alike and gives
 /// `LIS` a fixed span of two, so this walks all four in one term.
 #[test]
-fn all_structure_tags_expand_args() {
+fn all_compound_tags_expand_args() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.insert_const("p");
@@ -593,7 +593,7 @@ fn all_structure_tags_expand_args() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 4),       // 1: p({A0,A1}, (A2,A3), [A4|A5])
+            (Func, 4),       // 1: p({A0,A1}, (A2,A3), [A4|A5])
             (Con, p),        // 2
             (Set, 2),        // 3
             (Arg, 0),        // 4
@@ -616,7 +616,7 @@ fn all_structure_tags_expand_args() {
     assert_eq!(
         heap[q..],
         [
-            (Comp, 4),
+            (Func, 4),
             (Con, p),
             (Set, 2),
             (Var, 0),
@@ -685,7 +685,7 @@ fn arg_bound_to_empty_list() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: p(A0)
+            (Func, 2),       // 1: p(A0)
             (Con, p),        // 2
             (Arg, 0),        // 3
         ],
@@ -700,7 +700,7 @@ fn arg_bound_to_empty_list() {
 
     let goal = build(&mut heap, &mut sub, None, 1);
 
-    assert_eq!(heap[goal..], [(Comp, 2), (Con, p), EMPTY_LIS]);
+    assert_eq!(heap[goal..], [(Func, 2), (Con, p), EMPTY_LIS]);
     assert_eq!(heap[goal + 2].0, ELis);
 }
 
@@ -717,7 +717,7 @@ fn ground_template_is_copied_verbatim() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: p(a, [a])
+            (Func, 3),       // 1: p(a, [a])
             (Con, p),        // 2
             (Con, a),        // 3
             LIS,             // 4
@@ -734,7 +734,7 @@ fn ground_template_is_copied_verbatim() {
 
     assert_eq!(
         heap[q..],
-        [(Comp, 3), (Con, p), (Con, a), LIS, (Con, a), EMPTY_LIS]
+        [(Func, 3), (Con, p), (Con, a), LIS, (Con, a), EMPTY_LIS]
     );
     assert_eq!(goal, q);
     assert_eq!(
@@ -798,7 +798,7 @@ fn non_meta_args_pass_through_unchanged() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: A2(A0, A1) — the metarule head
+            (Func, 3),       // 1: A2(A0, A1) — the metarule head
             (Arg, 2),        // 2   A2 is the predicate symbol
             (Arg, 0),        // 3
             (Arg, 1),        // 4
@@ -818,7 +818,7 @@ fn non_meta_args_pass_through_unchanged() {
 
     let literal = build(&mut heap, &mut sub, Some(meta_threshold), 1);
 
-    assert_eq!(heap[q..], [(Comp, 3), (Con, p), (Arg, 0), (Arg, 1)]);
+    assert_eq!(heap[q..], [(Func, 3), (Con, p), (Arg, 0), (Arg, 1)]);
     assert!(
         heap.contains_args(literal),
         "a learned clause keeps its ordinary variables as Arg cells"
@@ -847,7 +847,7 @@ fn non_meta_arg_ignores_an_existing_binding() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: A2(A0, A1)
+            (Func, 3),       // 1: A2(A0, A1)
             (Arg, 2),        // 2
             (Arg, 0),        // 3
             (Arg, 1),        // 4
@@ -872,7 +872,7 @@ fn non_meta_arg_ignores_an_existing_binding() {
 
     assert_eq!(
         heap[q..],
-        [(Comp, 3), (Con, p), (Arg, 0), (Arg, 1)],
+        [(Func, 3), (Con, p), (Arg, 0), (Arg, 1)],
         "bindings for args below the threshold must be ignored"
     );
 }
@@ -891,7 +891,7 @@ fn unbound_meta_var_creates_fresh_var() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: A2(A0, A1)
+            (Func, 3),       // 1: A2(A0, A1)
             (Arg, 2),        // 2
             (Arg, 0),        // 3
             (Arg, 1),        // 4
@@ -909,7 +909,7 @@ fn unbound_meta_var_creates_fresh_var() {
 
     build(&mut heap, &mut sub, Some(meta_threshold), 1);
 
-    assert_eq!(heap[q..], [(Comp, 3), (Var, 0), (Arg, 0), (Arg, 1)]);
+    assert_eq!(heap[q..], [(Func, 3), (Var, 0), (Arg, 0), (Arg, 1)]);
     assert_eq!(sub.arg(2), Some(VarId(0)));
 }
 
@@ -923,7 +923,7 @@ fn meta_var_bound_to_var_emits_var() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: A2(A0, A1)
+            (Func, 3),       // 1: A2(A0, A1)
             (Arg, 2),        // 2
             (Arg, 0),        // 3
             (Arg, 1),        // 4
@@ -943,7 +943,7 @@ fn meta_var_bound_to_var_emits_var() {
 
     build(&mut heap, &mut sub, Some(meta_threshold), 1);
 
-    assert_eq!(heap[q..], [(Comp, 3), (Var, 1), (Arg, 0), (Arg, 1)]);
+    assert_eq!(heap[q..], [(Func, 3), (Var, 1), (Arg, 0), (Arg, 1)]);
     assert_eq!(heap.var_regs.len(), 2, "no variable should be invented");
 }
 
@@ -965,11 +965,11 @@ fn metarule_end_to_end_matches_env_ordering() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: head A2(A0, A1)
+            (Func, 3),       // 1: head A2(A0, A1)
             (Arg, 2),        // 2
             (Arg, 0),        // 3
             (Arg, 1),        // 4
-            (Comp, 3),       // 5: body A3(A0, A1)
+            (Func, 3),       // 5: body A3(A0, A1)
             (Arg, 3),        // 6
             (Arg, 0),        // 7
             (Arg, 1),        // 8
@@ -999,17 +999,17 @@ fn metarule_end_to_end_matches_env_ordering() {
         heap[q..],
         [
             // goal: q(_0, _1)
-            (Comp, 3),
+            (Func, 3),
             (Con, q_sym),
             (Var, 0),
             (Var, 1),
             // learned head: p(A0, A1)
-            (Comp, 3),
+            (Func, 3),
             (Con, p),
             (Arg, 0),
             (Arg, 1),
             // learned body: q(A0, A1)
-            (Comp, 3),
+            (Func, 3),
             (Con, q_sym),
             (Arg, 0),
             (Arg, 1),
@@ -1038,7 +1038,7 @@ fn meta_threshold_works_at_the_top_of_the_arg_range() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: A63(A62, A0)
+            (Func, 3),       // 1: A63(A62, A0)
             (Arg, 63),       // 2  flagged
             (Arg, 62),       // 3  unflagged
             (Arg, 0),        // 4  unflagged
@@ -1057,7 +1057,7 @@ fn meta_threshold_works_at_the_top_of_the_arg_range() {
 
     build(&mut heap, &mut sub, Some(meta_threshold), 1);
 
-    assert_eq!(heap[q..], [(Comp, 3), (Con, p), (Arg, 62), (Arg, 0)]);
+    assert_eq!(heap[q..], [(Func, 3), (Con, p), (Arg, 62), (Arg, 0)]);
 }
 
 /// The threshold survives the recursive descent through a bound arg.
@@ -1082,10 +1082,10 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: template t(A1)
+            (Func, 2),       // 1: template t(A1)
             (Con, t),        // 2
             (Arg, 1),        // 3
-            (Comp, 2),       // 4: the term A1 is bound to, s(A0)
+            (Func, 2),       // 4: the term A1 is bound to, s(A0)
             (Con, s),        // 5
             (Arg, 0),        // 6
         ],
@@ -1104,7 +1104,7 @@ fn meta_threshold_is_forwarded_through_a_bound_arg() {
 
     assert_eq!(
         heap[q..],
-        [(Comp, 2), (Con, t), (Comp, 2), (Con, s), (Arg, 0)]
+        [(Func, 2), (Con, t), (Func, 2), (Con, s), (Arg, 0)]
     );
     assert_eq!(
         sub.arg(0),
@@ -1147,7 +1147,7 @@ fn hypothesis_var_bound_to_const_materialises_it() {
     let q = prog.len();
 
     heap.cells.extend([
-        (Comp, 3), // 1: learned literal p(A0, R0)
+        (Func, 3), // 1: learned literal p(A0, R0)
         (Con, p),  // 2
         (Arg, 0),  // 3
         (Var, 0),  // 4
@@ -1159,7 +1159,7 @@ fn hypothesis_var_bound_to_const_materialises_it() {
     let built = build(&mut heap, &mut sub, None, q);
 
     assert_eq!(built, q + 5);
-    assert_eq!(heap[built..], [(Comp, 3), (Con, p), (Var, 1), (Con, a)]);
+    assert_eq!(heap[built..], [(Func, 3), (Con, p), (Var, 1), (Con, a)]);
     assert!(
         !heap.contains_args(built),
         "read back as a goal, the clause is fully resolved"
@@ -1179,7 +1179,7 @@ fn hypothesis_var_unbound_stays_a_var() {
     let q = prog.len();
 
     heap.cells.extend([
-        (Comp, 3), // 1: p(A0, R0)
+        (Func, 3), // 1: p(A0, R0)
         (Con, p),  // 2
         (Arg, 0),  // 3
         (Var, 0),  // 4
@@ -1189,7 +1189,7 @@ fn hypothesis_var_unbound_stays_a_var() {
 
     let built = build(&mut heap, &mut sub, None, q);
 
-    assert_eq!(heap[built..], [(Comp, 3), (Con, p), (Var, 1), (Var, 0)]);
+    assert_eq!(heap[built..], [(Func, 3), (Con, p), (Var, 1), (Var, 0)]);
 }
 
 /// A ref bound to another variable emits the representative it derefs to,
@@ -1206,7 +1206,7 @@ fn hypothesis_var_bound_to_var_collapses_to_representative() {
     let q = prog.len();
 
     heap.cells.extend([
-        (Comp, 3), // 1: p(A0, R0)
+        (Func, 3), // 1: p(A0, R0)
         (Con, p),  // 2
         (Arg, 0),  // 3
         (Var, 0),  // 4
@@ -1217,7 +1217,7 @@ fn hypothesis_var_bound_to_var_collapses_to_representative() {
 
     let built = build(&mut heap, &mut sub, None, q);
 
-    assert_eq!(heap[built..], [(Comp, 3), (Con, p), (Var, 2), (Var, 1)]);
+    assert_eq!(heap[built..], [(Func, 3), (Con, p), (Var, 2), (Var, 1)]);
 }
 
 /// A ref bound into the *program* heap has its target copied into query
@@ -1245,7 +1245,7 @@ fn hypothesis_var_bound_to_program_constant() {
     let q = prog.len();
 
     heap.cells.extend([
-        (Comp, 3), // 2: p(A0, R0)
+        (Func, 3), // 2: p(A0, R0)
         (Con, p),  // 3
         (Arg, 0),  // 4
         (Var, 0),  // 5
@@ -1255,7 +1255,7 @@ fn hypothesis_var_bound_to_program_constant() {
 
     let built = build(&mut heap, &mut sub, None, q);
 
-    assert_eq!(heap[built..], [(Comp, 3), (Con, p), (Var, 1), (Con, a)]);
+    assert_eq!(heap[built..], [(Func, 3), (Con, p), (Var, 1), (Con, a)]);
 }
 
 /// The same bound ref appearing twice yields two independent copies of its
@@ -1264,7 +1264,7 @@ fn hypothesis_var_bound_to_program_constant() {
 /// Sound, since nothing is destructively updated, but a learned clause that
 /// mentions a large term twice pays for it twice.
 #[test]
-fn hypothesis_var_to_structure_is_copied_per_occurrence() {
+fn hypothesis_var_to_compound_is_copied_per_occurrence() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.insert_const("p");
@@ -1277,7 +1277,7 @@ fn hypothesis_var_to_structure_is_copied_per_occurrence() {
     let q = prog.len();
 
     heap.cells.extend([
-        (Comp, 3), // 1: p(R0, R0)
+        (Func, 3), // 1: p(R0, R0)
         (Con, p),  // 2
         (Var, 0),  // 3
         (Var, 0),  // 4
@@ -1293,7 +1293,7 @@ fn hypothesis_var_to_structure_is_copied_per_occurrence() {
     assert_eq!(
         heap[built..],
         [
-            (Comp, 3),
+            (Func, 3),
             (Con, p),
             (Tup, 2),
             (Con, a),
@@ -1324,7 +1324,7 @@ fn hypothesis_vars_and_args_built_as_goal_and_as_template() {
     let q = prog.len();
 
     heap.cells.extend([
-        (Comp, 3), // 1: p(A1, R0)
+        (Func, 3), // 1: p(A1, R0)
         (Con, p),  // 2
         (Arg, 1),  // 3
         (Var, 0),  // 4
@@ -1340,12 +1340,12 @@ fn hypothesis_vars_and_args_built_as_goal_and_as_template() {
         heap[as_goal..],
         [
             // as a goal: the arg is resolved
-            (Comp, 3),
+            (Func, 3),
             (Con, p),
             (Var, 1),
             (Con, a),
             // as a template: the arg is preserved, the ref is not
-            (Comp, 3),
+            (Func, 3),
             (Con, p),
             (Arg, 1),
             (Con, a),
@@ -1374,7 +1374,7 @@ fn hypothesis_var_binding_is_time_dependent() {
     let q = prog.len();
 
     heap.cells.extend([
-        (Comp, 2), // 1: p(R0)
+        (Func, 2), // 1: p(R0)
         (Con, p),  // 2
         (Var, 0),  // 3
         (Con, a),  // 4
@@ -1386,8 +1386,8 @@ fn hypothesis_var_binding_is_time_dependent() {
     heap.bind(0, Addr(q + 3));
     let after = build(&mut heap, &mut sub, None, q);
 
-    assert_eq!(heap[before..before + 3], [(Comp, 2), (Con, p), (Var, 0)]);
-    assert_eq!(heap[after..], [(Comp, 2), (Con, p), (Con, a)]);
+    assert_eq!(heap[before..before + 3], [(Func, 2), (Con, p), (Var, 0)]);
+    assert_eq!(heap[after..], [(Func, 2), (Con, p), (Con, a)]);
     assert_ne!(
         heap[before..before + 3],
         heap[after..],
@@ -1421,10 +1421,10 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: head p(A0)
+            (Func, 2),       // 1: head p(A0)
             (Con, p),        // 2
             (Arg, 0),        // 3
-            (Comp, 2),       // 4: body q(A0)
+            (Func, 2),       // 4: body q(A0)
             (Con, q_sym),    // 5
             (Arg, 0),        // 6
         ],
@@ -1434,7 +1434,7 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
     let q = prog.len();
 
     // Goal p(X) in query space.
-    heap.cells.extend([(Comp, 2), (Con, p), (Var, 0)]);
+    heap.cells.extend([(Func, 2), (Con, p), (Var, 0)]);
     heap.var_regs = vec![VarReg::UNBOUND];
 
     let mut sub = unify(&mut heap, 1, q, 31).expect("p(A0) must unify with p(X)");
@@ -1448,19 +1448,19 @@ fn clause_head_arg_bound_to_goal_var_then_body_built() {
     let goal = build(&mut heap, &mut sub, None, 4);
 
     assert_eq!(goal, q + 3);
-    assert_eq!(heap[goal..], [(Comp, 2), (Con, q_sym), (Var, 0)]);
+    assert_eq!(heap[goal..], [(Func, 2), (Con, q_sym), (Var, 0)]);
     assert!(!heap.contains_args(goal));
 }
 
 /// `p([A0]) :- q(A0), r(A0).` resolved against `p(X)`.
 ///
-/// The flagship path. Unifying a structure against an unbound goal variable
+/// The flagship path. Unifying a compound term against an unbound goal variable
 /// binds that variable to the *head* address -- which lives in the immutable
 /// program heap and still contains `Arg` cells. `rebuild_bound_arg_terms`
 /// must copy it into query space, and the fresh variable it allocates for
 /// `A0` must be the same one both body literals see.
 #[test]
-fn head_structure_binds_goal_var_triggering_rebuild() {
+fn head_compound_binds_goal_var_triggering_rebuild() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.insert_const("p");
@@ -1471,15 +1471,15 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: head p([A0])
+            (Func, 2),       // 1: head p([A0])
             (Con, p),        // 2
             LIS,             // 3
             (Arg, 0),        // 4
             EMPTY_LIS,       // 5
-            (Comp, 2),       // 6: body q(A0)
+            (Func, 2),       // 6: body q(A0)
             (Con, q_sym),    // 7
             (Arg, 0),        // 8
-            (Comp, 2),       // 9: body r(A0)
+            (Func, 2),       // 9: body r(A0)
             (Con, r),        // 10
             (Arg, 0),        // 11
         ],
@@ -1488,7 +1488,7 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
     let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
-    heap.cells.extend([(Comp, 2), (Con, p), (Var, 0)]);
+    heap.cells.extend([(Func, 2), (Con, p), (Var, 0)]);
     heap.var_regs = vec![VarReg::UNBOUND];
 
     let mut sub = unify(&mut heap, 1, q, 31).expect("p([A0]) must unify with p(X)");
@@ -1523,10 +1523,10 @@ fn head_structure_binds_goal_var_triggering_rebuild() {
             LIS,
             (Var, 1),
             EMPTY_LIS, // X = [_1]
-            (Comp, 2),
+            (Func, 2),
             (Con, q_sym),
             (Var, 1), // q(_1)
-            (Comp, 2),
+            (Func, 2),
             (Con, r),
             (Var, 1), // r(_1)
         ]
@@ -1553,7 +1553,7 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 3),       // 1: p([A0], b)
+            (Func, 3),       // 1: p([A0], b)
             (Con, p),        // 2
             LIS,             // 3
             (Arg, 0),        // 4
@@ -1565,7 +1565,7 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
     let mut heap = QueryHeap::new(&prog);
     let q = prog.len();
 
-    heap.cells.extend([(Comp, 3), (Con, p), (Var, 0), (Var, 1)]);
+    heap.cells.extend([(Func, 3), (Con, p), (Var, 0), (Var, 1)]);
     heap.var_regs = vec![VarReg::UNBOUND; 2];
 
     let mut sub = unify(&mut heap, 1, q, 31).expect("p([A0], b) must unify with p(X, Z)");
@@ -1598,11 +1598,11 @@ fn flagged_bindings_are_copied_unflagged_ones_stay_shared() {
 
 /// `p(A0) :- q(A0).` resolved against `p([a])`.
 ///
-/// The opposite direction to D2: the goal supplies the structure and the
+/// The opposite direction to D2: the goal supplies the compound term and the
 /// clause arg binds to it. The body build must then splice a copy of the
 /// goal's term in place of `A0`.
 #[test]
-fn head_arg_binds_to_goal_structure_and_flows_into_body() {
+fn head_arg_binds_to_goal_compound_and_flows_into_body() {
     let mut prog = ProgramHeap::new();
     let symbols = &SymbolDB::new();
     let p = symbols.insert_const("p");
@@ -1613,10 +1613,10 @@ fn head_arg_binds_to_goal_structure_and_flows_into_body() {
         symbols,
         vec![
             poison(symbols), // 0
-            (Comp, 2),       // 1: head p(A0)
+            (Func, 2),       // 1: head p(A0)
             (Con, p),        // 2
             (Arg, 0),        // 3
-            (Comp, 2),       // 4: body q(A0)
+            (Func, 2),       // 4: body q(A0)
             (Con, q_sym),    // 5
             (Arg, 0),        // 6
         ],
@@ -1627,7 +1627,7 @@ fn head_arg_binds_to_goal_structure_and_flows_into_body() {
 
     // Goal p([a]) -- fully ground, in query space.
     heap.cells
-        .extend([(Comp, 2), (Con, p), LIS, (Con, a), EMPTY_LIS]);
+        .extend([(Func, 2), (Con, p), LIS, (Con, a), EMPTY_LIS]);
 
     let mut sub = unify(&mut heap, 1, q, 31).expect("p(A0) must unify with p([a])");
 
@@ -1644,7 +1644,7 @@ fn head_arg_binds_to_goal_structure_and_flows_into_body() {
     assert_eq!(goal, q + 5);
     assert_eq!(
         heap[goal..],
-        [(Comp, 2), (Con, q_sym), LIS, (Con, a), EMPTY_LIS]
+        [(Func, 2), (Con, q_sym), LIS, (Con, a), EMPTY_LIS]
     );
     assert_eq!(heap.term_string(goal, symbols), "q([a])");
     assert!(

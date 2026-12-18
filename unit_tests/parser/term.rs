@@ -2,7 +2,7 @@ use crate::app::SymbolDB;
 use crate::term_utils::*;
 use std::collections::HashMap;
 
-use super::{Str::*, Term::*};
+use super::{CompoundKind::*, Term::*};
 use crate::heap::{Heap, ProgramHeap, QueryHeap, Tag, EMPTY_LIS, LIS};
 
 use fsize::fsize;
@@ -111,13 +111,13 @@ fn program_encode_compound() {
     let f = Constant("f".into());
 
     let start = heap.heap_len();
-    let term = Str(Comp, vec![p.clone(), x.clone(), a.clone()]);
+    let term = Compound(Func, vec![p.clone(), x.clone(), a.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "p(X,a)");
     assert_eq!(
         heap[start..],
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             (Tag::Arg, 0),
             (Tag::Con, a_id),
@@ -126,13 +126,13 @@ fn program_encode_compound() {
 
     let start = heap.heap_len();
 
-    let term = Str(Comp, vec![q.clone(), a.clone(), q.clone()]);
+    let term = Compound(Func, vec![q.clone(), a.clone(), q.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "Q(a,Q)");
     assert_eq!(
         heap[start..],
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Arg, 0),
             (Tag::Con, a_id),
             (Tag::Arg, 0),
@@ -141,18 +141,22 @@ fn program_encode_compound() {
 
     let start = heap.heap_len();
 
-    let term = Str(
-        Comp,
-        vec![p.clone(), Str(Comp, vec![f.clone(), x.clone()]), x.clone()],
+    let term = Compound(
+        Func,
+        vec![
+            p.clone(),
+            Compound(Func, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     // assert_eq!(heap.term_string(addr, symbols), "p(f(X),X)");
     assert_eq!(
         heap[start..],
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
-            (Tag::Comp, 2),
+            (Tag::Func, 2),
             (Tag::Con, f_id),
             (Tag::Arg, 0),
             (Tag::Arg, 0),
@@ -161,16 +165,20 @@ fn program_encode_compound() {
 
     let start = heap.heap_len();
 
-    let term = Str(
-        Comp,
-        vec![p.clone(), Str(Tup, vec![f.clone(), x.clone()]), x.clone()],
+    let term = Compound(
+        Func,
+        vec![
+            p.clone(),
+            Compound(Tup, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     // assert_eq!(heap.term_string(addr, symbols), "p((f,X),X)");
     assert_eq!(
         heap[start..],
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             (Tag::Tup, 2),
             (Tag::Con, f_id),
@@ -181,16 +189,20 @@ fn program_encode_compound() {
 
     let start = heap.heap_len();
 
-    let term = Str(
-        Comp,
-        vec![p.clone(), Str(Set, vec![f.clone(), x.clone()]), x.clone()],
+    let term = Compound(
+        Func,
+        vec![
+            p.clone(),
+            Compound(Set, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     // assert_eq!(heap.term_string(addr, symbols), "p({f,X},X)");
     assert_eq!(
         heap[start..],
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             (Tag::Set, 2),
             (Tag::Con, f_id),
@@ -201,8 +213,8 @@ fn program_encode_compound() {
 
     let start = heap.heap_len();
 
-    let term = Str(
-        Comp,
+    let term = Compound(
+        Func,
         vec![
             p.clone(),
             List(vec![f.clone(), x.clone()], Box::new(EmptyList)),
@@ -214,7 +226,7 @@ fn program_encode_compound() {
     assert_eq!(
         heap[start..],
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             (Tag::Lis, 0),
             (Tag::Con, f_id),
@@ -242,13 +254,13 @@ fn query_encode_compound() {
     let f = Constant("f".into());
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(Comp, vec![p.clone(), x.clone(), a.clone()]);
+    let term = Compound(Func, vec![p.clone(), x.clone(), a.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "p(X,a)");
     assert_eq!(
         heap.cells,
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             (Tag::Var, 0),
             (Tag::Con, a_id),
@@ -256,13 +268,13 @@ fn query_encode_compound() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(Comp, vec![q.clone(), a.clone(), q.clone()]);
+    let term = Compound(Func, vec![q.clone(), a.clone(), q.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "Q(a,Q)");
     assert_eq!(
         heap.cells,
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Var, 0),
             (Tag::Con, a_id),
             (Tag::Var, 0),
@@ -270,18 +282,22 @@ fn query_encode_compound() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
-        Comp,
-        vec![p.clone(), Str(Comp, vec![f.clone(), x.clone()]), x.clone()],
+    let term = Compound(
+        Func,
+        vec![
+            p.clone(),
+            Compound(Func, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "p(f(X),X)");
     assert_eq!(
         heap.cells,
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
-            (Tag::Comp, 2),
+            (Tag::Func, 2),
             (Tag::Con, f_id),
             (Tag::Var, 0),
             (Tag::Var, 0),
@@ -289,16 +305,20 @@ fn query_encode_compound() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
-        Comp,
-        vec![p.clone(), Str(Tup, vec![f.clone(), x.clone()]), x.clone()],
+    let term = Compound(
+        Func,
+        vec![
+            p.clone(),
+            Compound(Tup, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "p((f,X),X)");
     assert_eq!(
         heap.cells,
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             (Tag::Tup, 2),
             (Tag::Con, f_id),
@@ -308,16 +328,20 @@ fn query_encode_compound() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
-        Comp,
-        vec![p.clone(), Str(Set, vec![f.clone(), x.clone()]), x.clone()],
+    let term = Compound(
+        Func,
+        vec![
+            p.clone(),
+            Compound(Set, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "p({f,X},X)");
     assert_eq!(
         heap.cells,
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             (Tag::Set, 2),
             (Tag::Con, f_id),
@@ -327,8 +351,8 @@ fn query_encode_compound() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
-        Comp,
+    let term = Compound(
+        Func,
         vec![
             p.clone(),
             List(vec![f.clone(), x.clone()], Box::new(EmptyList)),
@@ -340,7 +364,7 @@ fn query_encode_compound() {
     assert_eq!(
         heap.cells,
         [
-            (Tag::Comp, 3),
+            (Tag::Func, 3),
             (Tag::Con, p_id),
             LIS,
             (Tag::Con, f_id),
@@ -369,7 +393,7 @@ fn program_encode_tuple() {
 
     let start = heap.heap_len();
 
-    let term = Str(Tup, vec![p.clone(), x.clone(), a.clone()]);
+    let term = Compound(Tup, vec![p.clone(), x.clone(), a.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,X,a)");
     assert_eq!(
@@ -384,7 +408,7 @@ fn program_encode_tuple() {
 
     let start = heap.heap_len();
 
-    let term = Str(Tup, vec![q.clone(), a.clone(), q.clone()]);
+    let term = Compound(Tup, vec![q.clone(), a.clone(), q.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(Q,a,Q)");
     assert_eq!(
@@ -399,9 +423,13 @@ fn program_encode_tuple() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Tup,
-        vec![p.clone(), Str(Comp, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Func, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,f(X),X)");
@@ -410,7 +438,7 @@ fn program_encode_tuple() {
         [
             (Tag::Tup, 3),
             (Tag::Con, p_id),
-            (Tag::Comp, 2),
+            (Tag::Func, 2),
             (Tag::Con, f_id),
             (Tag::Arg, 0),
             (Tag::Arg, 0),
@@ -419,9 +447,13 @@ fn program_encode_tuple() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Tup,
-        vec![p.clone(), Str(Tup, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Tup, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,(f,X),X)");
@@ -439,9 +471,13 @@ fn program_encode_tuple() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Tup,
-        vec![p.clone(), Str(Set, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Set, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,{f,X},X)");
@@ -459,7 +495,7 @@ fn program_encode_tuple() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Tup,
         vec![
             p.clone(),
@@ -500,7 +536,7 @@ fn query_encode_tuple() {
     let f = Constant("f".into());
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(Tup, vec![p.clone(), x.clone(), a.clone()]);
+    let term = Compound(Tup, vec![p.clone(), x.clone(), a.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,X,a)");
     assert_eq!(
@@ -514,7 +550,7 @@ fn query_encode_tuple() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(Tup, vec![q.clone(), a.clone(), q.clone()]);
+    let term = Compound(Tup, vec![q.clone(), a.clone(), q.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(Q,a,Q)");
     assert_eq!(
@@ -528,9 +564,13 @@ fn query_encode_tuple() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Tup,
-        vec![p.clone(), Str(Comp, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Func, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,f(X),X)");
@@ -539,7 +579,7 @@ fn query_encode_tuple() {
         [
             (Tag::Tup, 3),
             (Tag::Con, p_id),
-            (Tag::Comp, 2),
+            (Tag::Func, 2),
             (Tag::Con, f_id),
             (Tag::Var, 0),
             (Tag::Var, 0),
@@ -547,9 +587,13 @@ fn query_encode_tuple() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Tup,
-        vec![p.clone(), Str(Tup, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Tup, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,(f,X),X)");
@@ -566,9 +610,13 @@ fn query_encode_tuple() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Tup,
-        vec![p.clone(), Str(Set, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Set, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "(p,{f,X},X)");
@@ -585,7 +633,7 @@ fn query_encode_tuple() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Tup,
         vec![
             p.clone(),
@@ -627,7 +675,7 @@ fn program_encode_set() {
 
     let start = heap.heap_len();
 
-    let term = Str(Set, vec![a.clone(), x.clone(), a.clone()]);
+    let term = Compound(Set, vec![a.clone(), x.clone(), a.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{a,X}");
     assert_eq!(
@@ -637,7 +685,7 @@ fn program_encode_set() {
 
     let start = heap.heap_len();
 
-    let term = Str(Set, vec![q.clone(), a.clone(), q.clone()]);
+    let term = Compound(Set, vec![q.clone(), a.clone(), q.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{a,Q}");
     assert_eq!(
@@ -647,9 +695,13 @@ fn program_encode_set() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Set,
-        vec![p.clone(), Str(Comp, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Func, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{f(X),p,X}");
@@ -657,7 +709,7 @@ fn program_encode_set() {
         heap[start..],
         [
             (Tag::Set, 3),
-            (Tag::Comp, 2),
+            (Tag::Func, 2),
             (Tag::Con, f_id),
             (Tag::Arg, 0),
             (Tag::Con, p_id),
@@ -667,9 +719,13 @@ fn program_encode_set() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Set,
-        vec![p.clone(), Str(Tup, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Tup, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{(f,X),p,X}");
@@ -687,9 +743,13 @@ fn program_encode_set() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Set,
-        vec![p.clone(), Str(Set, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Set, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), false, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{{f,X},p,X}");
@@ -707,7 +767,7 @@ fn program_encode_set() {
 
     let start = heap.heap_len();
 
-    let term = Str(
+    let term = Compound(
         Set,
         vec![
             p.clone(),
@@ -748,7 +808,7 @@ fn query_encode_set() {
     let f = Constant("f".into());
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(Set, vec![a.clone(), x.clone(), a.clone()]);
+    let term = Compound(Set, vec![a.clone(), x.clone(), a.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{a,X}");
     assert_eq!(
@@ -757,7 +817,7 @@ fn query_encode_set() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(Set, vec![q.clone(), a.clone(), q.clone()]);
+    let term = Compound(Set, vec![q.clone(), a.clone(), q.clone()]);
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{a,Q}");
     assert_eq!(
@@ -766,9 +826,13 @@ fn query_encode_set() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Set,
-        vec![p.clone(), Str(Comp, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Func, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{f(X),p,X}");
@@ -776,7 +840,7 @@ fn query_encode_set() {
         heap.cells,
         [
             (Tag::Set, 3),
-            (Tag::Comp, 2),
+            (Tag::Func, 2),
             (Tag::Con, f_id),
             (Tag::Var, 0),
             (Tag::Con, p_id),
@@ -785,9 +849,13 @@ fn query_encode_set() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Set,
-        vec![p.clone(), Str(Tup, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Tup, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{(f,X),p,X}");
@@ -804,9 +872,13 @@ fn query_encode_set() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Set,
-        vec![p.clone(), Str(Set, vec![f.clone(), x.clone()]), x.clone()],
+        vec![
+            p.clone(),
+            Compound(Set, vec![f.clone(), x.clone()]),
+            x.clone(),
+        ],
     );
     let addr = term.encode(&mut heap, &mut HashMap::new(), true, symbols);
     assert_eq!(heap.term_string(addr, symbols), "{{f,X},p,X}");
@@ -823,7 +895,7 @@ fn query_encode_set() {
     );
 
     let mut heap = QueryHeap::new(&prog);
-    let term = Str(
+    let term = Compound(
         Set,
         vec![
             p.clone(),

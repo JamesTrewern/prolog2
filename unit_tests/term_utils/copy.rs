@@ -18,9 +18,9 @@ fn clone_term() {
     //Test simple
     let mut heap = QueryHeap::new(&[]);
     let mut other = QueryHeap::new(&[]);
-    other.cells = vec![(Comp, 3), (Con, f), (Con, a), (Arg, 0)];
+    other.cells = vec![(Func, 3), (Con, f), (Con, a), (Arg, 0)];
     heap.clone_term_from_other(&other, 0, &mut HashMap::new());
-    assert_eq!(&heap.cells, &[(Comp, 3), (Con, f), (Con, a), (Arg, 0),]);
+    assert_eq!(&heap.cells, &[(Func, 3), (Con, f), (Con, a), (Arg, 0),]);
 
     //Test ref reasingment
     heap.cells.clear();
@@ -64,17 +64,17 @@ fn clone_term() {
         &[(Tup, 2), (Con, a), (Con, a), (Tup, 2), (Con, a), (Con, a),]
     );
 
-    // Ref bound to complex term
+    // Ref bound to compound term
     heap.cells.clear();
     heap.var_regs.clear();
     other.cells = vec![
-        (Comp, 2), // 0
+        (Func, 2), // 0
         (Con, f),  // 1
         (Con, a),  // 2
-        (Comp, 2), // 3
+        (Func, 2), // 3
         (Con, p),  // 4
         (Var, 0),  // 5
-        (Comp, 2), // 6
+        (Func, 2), // 6
         (Con, p),  // 7
         (Var, 1),  // 8
     ];
@@ -83,11 +83,11 @@ fn clone_term() {
     assert_eq!(
         &heap.cells,
         &[
-            (Comp, 2),
+            (Func, 2),
             (Con, p),
-            (Comp, 2),
+            (Func, 2),
             (Con, p),
-            (Comp, 2),
+            (Func, 2),
             (Con, f),
             (Con, a),
         ]
@@ -103,7 +103,7 @@ fn clone_term() {
         LIS,       // 3
         (Con, p),  // 4
         (Var, 0),  // 5
-        (Comp, 2), // 6
+        (Func, 2), // 6
         (Con, p),  // 7
         (Var, 1),  // 8
     ];
@@ -111,7 +111,7 @@ fn clone_term() {
     heap.clone_term_from_other(&other, 6, &mut HashMap::new());
     assert_eq!(
         &heap.cells,
-        &[(Comp, 2), (Con, p), LIS, (Con, p), LIS, (Con, f), (Con, a),]
+        &[(Func, 2), (Con, p), LIS, (Con, p), LIS, (Con, f), (Con, a),]
     );
 }
 
@@ -145,7 +145,7 @@ mod clone_term_tests {
         assert_ne!(x, 0, "the point of the padding above");
 
         // f(X, X) with X unbound, laid out by hand.
-        heap.cells.extend([(Comp, 3), (Con, f), (Var, x), (Var, x)]);
+        heap.cells.extend([(Func, 3), (Con, f), (Var, x), (Var, x)]);
 
         let src = 0;
         let copy = heap.heap_len();
@@ -153,7 +153,7 @@ mod clone_term_tests {
 
         let cells = &heap[copy..];
         assert_eq!(cells.len(), 4, "a copy is the same shape as its source");
-        assert_eq!(cells[0], (Comp, 3));
+        assert_eq!(cells[0], (Func, 3));
         assert_eq!(cells[1], (Con, f));
         assert_eq!(
             cells[2], cells[3],
@@ -172,8 +172,8 @@ mod clone_term_tests {
         let q = symbols.insert_const("q");
 
         let x = heap.new_var(crate::bindings::VarReg::UNBOUND);
-        heap.cells.extend([(Comp, 2), (Con, p), (Var, x)]); // p(X) at 0
-        heap.cells.extend([(Comp, 2), (Con, q), (Var, x)]); // q(X) at 3
+        heap.cells.extend([(Func, 2), (Con, p), (Var, x)]); // p(X) at 0
+        heap.cells.extend([(Func, 2), (Con, q), (Var, x)]); // q(X) at 3
 
         let mut var_map = HashMap::new();
         let first = heap.heap_len();

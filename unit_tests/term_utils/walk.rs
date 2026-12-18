@@ -33,7 +33,7 @@ fn handle_cell_increment() {
     walk.handle_cell_increment(LIS);
     assert_eq!(walk[0], (0, 2));
 
-    walk.handle_cell_increment((Comp, 2));
+    walk.handle_cell_increment((Func, 2));
     assert_eq!(walk[0], (0, 4));
 
     walk.handle_cell_increment((Tup, 2));
@@ -52,7 +52,7 @@ fn handle_var() {
     let mut heap = QueryHeap::new(&prog);
 
     // Handle ref bound to ref
-    heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1)];
+    heap.cells = vec![(Func, 2), (Var, 0), (Var, 1)];
     heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
     let mut walk = TermWalk {
         stack: JumpStack::from_vec(vec![(2, 1)]),
@@ -64,7 +64,7 @@ fn handle_var() {
     assert_eq!(cell, (Var, 1));
 
     // Handle jump to con
-    heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1), (Con, a)];
+    heap.cells = vec![(Func, 2), (Var, 0), (Var, 1), (Con, a)];
     heap.var_regs = vec![VarId(1).into(), Addr(3).into()];
     let mut walk = TermWalk {
         stack: JumpStack::from_vec(vec![(2, 1)]),
@@ -77,7 +77,7 @@ fn handle_var() {
     assert_eq!(addr, 3);
 
     // Handle jump to strucuture
-    heap.cells = vec![(Comp, 2), (Con, p), (Con, a), (Comp, 2), (Var, 0), (Var, 1)];
+    heap.cells = vec![(Func, 2), (Con, p), (Con, a), (Func, 2), (Var, 0), (Var, 1)];
     heap.var_regs = vec![VarId(1).into(), Addr(0).into()];
     let mut walk = TermWalk {
         stack: JumpStack::from_vec(vec![(5, 1)]),
@@ -86,7 +86,7 @@ fn handle_var() {
     let mut cell = (Var, 0);
     walk.handle_var(&heap, &mut addr, &mut cell);
     assert_eq!(walk.as_slice(), &[(5, 1), (1, 0)]);
-    assert_eq!(cell, (Comp, 2));
+    assert_eq!(cell, (Func, 2));
 }
 
 #[test]
@@ -98,42 +98,42 @@ fn next_cell() {
     let mut heap = QueryHeap::new(&prog);
 
     // Handle ref bound to ref
-    heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1)];
+    heap.cells = vec![(Func, 2), (Var, 0), (Var, 1)];
     heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
     let mut walk = TermWalk::new(0);
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     assert_eq!(walk.next_cell(&heap), Some((Var, 1)));
     assert_eq!(walk.next_cell(&heap), Some((Var, 1)));
     assert_eq!(walk.next_cell(&heap), None);
 
     // Handle jump to con
-    heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1), (Con, a)];
+    heap.cells = vec![(Func, 2), (Var, 0), (Var, 1), (Con, a)];
     heap.var_regs = vec![VarId(1).into(), Addr(3).into()];
     let mut walk = TermWalk::new(0);
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     assert_eq!(walk.next_cell(&heap), Some((Con, a)));
     assert_eq!(walk.next_cell(&heap), Some((Con, a)));
     assert_eq!(walk.next_cell(&heap), None);
 
     // Handle jump to strucuture
-    heap.cells = vec![(Comp, 2), (Con, p), (Con, a), (Comp, 2), (Var, 0), (Var, 1)];
+    heap.cells = vec![(Func, 2), (Con, p), (Con, a), (Func, 2), (Var, 0), (Var, 1)];
     heap.var_regs = vec![VarId(1).into(), Addr(0).into()];
     let mut walk = TermWalk::new(3);
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
     assert_eq!(walk.next_cell(&heap), Some((Con, a)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
     assert_eq!(walk.next_cell(&heap), Some((Con, a)));
     assert_eq!(walk.next_cell(&heap), None);
 
     // Handle jump to strucuture
     heap.cells = vec![
-        (Comp, 2),
+        (Func, 2),
         (Var, 0),
         (Con, a),
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Var, 1),
         LIS,
@@ -144,8 +144,8 @@ fn next_cell() {
     ];
     heap.var_regs = vec![Addr(3).into(), Addr(6).into()];
     let mut walk = TermWalk::new(0);
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
     assert_eq!(walk.next_cell(&heap), Some(LIS));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
@@ -165,42 +165,42 @@ fn next_cell_with_addr() {
     let mut heap = QueryHeap::new(&prog);
 
     // Handle ref bound to ref
-    heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1)];
+    heap.cells = vec![(Func, 2), (Var, 0), (Var, 1)];
     heap.var_regs = vec![VarId(1).into(), VarReg::UNBOUND];
     let mut walk = TermWalk::new(0);
-    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Comp, 2))));
+    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Func, 2))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((1, (Var, 1))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((2, (Var, 1))));
     assert_eq!(walk.next_cell_with_addr(&heap), None);
 
     // Handle jump to con
-    heap.cells = vec![(Comp, 2), (Var, 0), (Var, 1), (Con, a)];
+    heap.cells = vec![(Func, 2), (Var, 0), (Var, 1), (Con, a)];
     heap.var_regs = vec![VarId(1).into(), Addr(3).into()];
     let mut walk = TermWalk::new(0);
-    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Comp, 2))));
+    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Func, 2))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((3, (Con, a))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((3, (Con, a))));
     assert_eq!(walk.next_cell_with_addr(&heap), None);
 
     // Handle jump to strucuture
-    heap.cells = vec![(Comp, 2), (Con, p), (Con, a), (Comp, 2), (Var, 0), (Var, 1)];
+    heap.cells = vec![(Func, 2), (Con, p), (Con, a), (Func, 2), (Var, 0), (Var, 1)];
     heap.var_regs = vec![VarId(1).into(), Addr(0).into()];
     let mut walk = TermWalk::new(3);
-    assert_eq!(walk.next_cell_with_addr(&heap), Some((3, (Comp, 2))));
-    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Comp, 2))));
+    assert_eq!(walk.next_cell_with_addr(&heap), Some((3, (Func, 2))));
+    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Func, 2))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((1, (Con, p))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((2, (Con, a))));
-    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Comp, 2))));
+    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Func, 2))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((1, (Con, p))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((2, (Con, a))));
     assert_eq!(walk.next_cell_with_addr(&heap), None);
 
     // Handle jump to strucuture
     heap.cells = vec![
-        (Comp, 2),
+        (Func, 2),
         (Var, 0),
         (Con, a),
-        (Comp, 2),
+        (Func, 2),
         (Con, p),
         (Var, 1),
         LIS,
@@ -211,8 +211,8 @@ fn next_cell_with_addr() {
     ];
     heap.var_regs = vec![Addr(3).into(), Addr(6).into()];
     let mut walk = TermWalk::new(0);
-    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Comp, 2))));
-    assert_eq!(walk.next_cell_with_addr(&heap), Some((3, (Comp, 2))));
+    assert_eq!(walk.next_cell_with_addr(&heap), Some((0, (Func, 2))));
+    assert_eq!(walk.next_cell_with_addr(&heap), Some((3, (Func, 2))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((4, (Con, p))));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((6, LIS)));
     assert_eq!(walk.next_cell_with_addr(&heap), Some((7, (Con, p))));
@@ -267,46 +267,46 @@ fn next_cell_with_addr_arg_deref() {
     let mut sub = Substitution::default();
 
     // Handle arg jump to strucuture
-    heap.cells = vec![(Comp, 2), (Arg, 0), (Arg, 1), (Comp, 2), (Con, p), (Con, a)];
+    heap.cells = vec![(Func, 2), (Arg, 0), (Arg, 1), (Func, 2), (Con, p), (Con, a)];
     sub.set_arg(0, Addr(3));
     sub.set_arg(1, Addr(3));
     let mut walk = TermWalk::new(0);
     let cells = accumulate_cells(&heap, &mut walk, &sub);
     assert_eq!(cells.len(), 7);
-    assert_eq!(cells[0], (0, (Comp, 2)));
-    assert_eq!(cells[1], (3, (Comp, 2)));
+    assert_eq!(cells[0], (0, (Func, 2)));
+    assert_eq!(cells[1], (3, (Func, 2)));
     assert_eq!(cells[2], (4, (Con, p)));
     assert_eq!(cells[3], (5, (Con, a)));
-    assert_eq!(cells[4], (3, (Comp, 2)));
+    assert_eq!(cells[4], (3, (Func, 2)));
     assert_eq!(cells[5], (4, (Con, p)));
     assert_eq!(cells[6], (5, (Con, a)));
 
     println!("----------------------");
 
     // Arg -> Ref -> strucutre
-    heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0), (Comp, 2), (Con, p), (Con, a)];
+    heap.cells = vec![(Func, 2), (Con, p), (Arg, 0), (Func, 2), (Con, p), (Con, a)];
     let mut sub = Substitution::default();
     sub.set_arg(0, VarId(0));
     heap.var_regs = vec![Addr(3).into()];
     let mut walk = TermWalk::new(0);
     let cells = accumulate_cells(&heap, &mut walk, &sub);
     assert_eq!(cells.len(), 5);
-    assert_eq!(cells[0], (0, (Comp, 2)));
+    assert_eq!(cells[0], (0, (Func, 2)));
     assert_eq!(cells[1], (1, (Con, p)));
-    assert_eq!(cells[2], (3, (Comp, 2)));
+    assert_eq!(cells[2], (3, (Func, 2)));
     assert_eq!(cells[3], (4, (Con, p)));
     assert_eq!(cells[4], (5, (Con, a)));
 
     // Arg -> Ref -> Ref -> strucutre
 
-    heap.cells = vec![(Comp, 2), (Con, p), (Arg, 0), (Comp, 2), (Con, p), (Con, a)];
+    heap.cells = vec![(Func, 2), (Con, p), (Arg, 0), (Func, 2), (Con, p), (Con, a)];
     heap.var_regs = vec![VarId(1).into(), Addr(3).into()];
     let mut walk = TermWalk::new(0);
     let cells = accumulate_cells(&heap, &mut walk, &sub);
     assert_eq!(cells.len(), 5);
-    assert_eq!(cells[0], (0, (Comp, 2)));
+    assert_eq!(cells[0], (0, (Func, 2)));
     assert_eq!(cells[1], (1, (Con, p)));
-    assert_eq!(cells[2], (3, (Comp, 2)));
+    assert_eq!(cells[2], (3, (Func, 2)));
     assert_eq!(cells[3], (4, (Con, p)));
     assert_eq!(cells[4], (5, (Con, a)));
 }
@@ -322,9 +322,9 @@ fn sub_walk_simple() {
 
     //p(X(X,X),a)
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 3),
+        (Func, 3),
         (Arg, 0),
         (Arg, 0),
         (Arg, 0),
@@ -332,15 +332,15 @@ fn sub_walk_simple() {
     ];
     let mut walk = TermWalk::new(0);
     //walk to first argument
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
     let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
-        [(2, (Comp, 3)), (3, (Arg, 0)), (4, (Arg, 0)), (5, (Arg, 0)),]
+        [(2, (Func, 3)), (3, (Arg, 0)), (4, (Arg, 0)), (5, (Arg, 0)),]
     );
     assert_eq!(walk.next_cell(&heap), Some((Con, a)));
     assert!(walk.next_cell(&heap).is_none());
@@ -358,9 +358,9 @@ fn sub_walk_with_var_jump() {
 
     //p(q((a,a)),a)
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Var, 0),
         (Con, a),
@@ -371,16 +371,16 @@ fn sub_walk_with_var_jump() {
     heap.var_regs.push(Addr(6).into());
     let mut walk = TermWalk::new(0);
     //walk to first argument
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
     let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
-            (2, (Comp, 2)),
+            (2, (Func, 2)),
             (3, (Con, q)),
             (6, (Tup, 2)),
             (7, (Con, a)),
@@ -403,9 +403,9 @@ fn sub_walk_with_arg_jump() {
 
     //p(q((a,a)),a)
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Arg, 0),
         (Con, a),
@@ -416,16 +416,16 @@ fn sub_walk_with_arg_jump() {
     sub.set_arg(0, Addr(6));
     let mut walk = TermWalk::new(0);
     //walk to first argument
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
     let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
-            (2, (Comp, 2)),
+            (2, (Func, 2)),
             (3, (Con, q)),
             (6, (Tup, 2)),
             (7, (Con, a)),
@@ -450,9 +450,9 @@ fn sub_walk_with_arg_var_jump() {
     //Arg jump first
     //p(q(((b,b),a)),a)
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Arg, 0),
         (Con, a),
@@ -467,16 +467,16 @@ fn sub_walk_with_arg_var_jump() {
     heap.var_regs.push(Addr(9).into());
     let mut walk = TermWalk::new(0);
     //walk to first argument
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
     let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
-            (2, (Comp, 2)),
+            (2, (Func, 2)),
             (3, (Con, q)),
             (6, (Tup, 2)),
             (9, (Tup, 2)),
@@ -491,9 +491,9 @@ fn sub_walk_with_arg_var_jump() {
     //Ref jump first
     //p(q(((b,b),a)),a)
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Var, 0),
         (Con, a),
@@ -509,16 +509,16 @@ fn sub_walk_with_arg_var_jump() {
     heap.var_regs[0] = Addr(6).into();
     let mut walk = TermWalk::new(0);
     //walk to first argument
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
     let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
-            (2, (Comp, 2)),
+            (2, (Func, 2)),
             (3, (Con, q)),
             (6, (Tup, 2)),
             (9, (Tup, 2)),
@@ -533,9 +533,9 @@ fn sub_walk_with_arg_var_jump() {
     //arg -> ref -> addr
     //p(q((a,a)),a)
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Arg, 0),
         (Con, a),
@@ -548,16 +548,16 @@ fn sub_walk_with_arg_var_jump() {
     heap.var_regs = vec![VarId(1).into(), Addr(6).into()];
     let mut walk = TermWalk::new(0);
     //walk to first argument
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     //create sub_walk
     let mut sub_walk = walk.sub_walk(&heap);
     let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
     assert_eq!(
         cells,
         [
-            (2, (Comp, 2)),
+            (2, (Func, 2)),
             (3, (Con, q)),
             (6, (Tup, 2)),
             (7, (Con, a)),
@@ -582,28 +582,28 @@ fn return_from_jump_before_subwalk() {
 
     //p(X,q(a)), X -> r(b)
     heap.cells = vec![
-        (Comp, 3),
+        (Func, 3),
         (Con, p),
         (Var, 0),
-        (Comp, 2),
+        (Func, 2),
         (Con, q),
         (Con, a),
-        (Comp, 2),
+        (Func, 2),
         (Con, r),
         (Con, b),
     ];
     heap.var_regs.push(Addr(6).into());
     let mut walk = TermWalk::new(0);
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 3)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 3)));
     assert_eq!(walk.next_cell(&heap), Some((Con, p)));
     //jump to r(b) and walk all of it
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     assert_eq!(walk.next_cell(&heap), Some((Con, r)));
     assert_eq!(walk.next_cell(&heap), Some((Con, b)));
     //back from the jump, at the second argument
-    assert_eq!(walk.next_cell(&heap), Some((Comp, 2)));
+    assert_eq!(walk.next_cell(&heap), Some((Func, 2)));
     let mut sub_walk = walk.sub_walk(&heap);
     let cells = accumulate_cells(&heap, &mut sub_walk, &sub);
-    assert_eq!(cells, [(3, (Comp, 2)), (4, (Con, q)), (5, (Con, a))]);
+    assert_eq!(cells, [(3, (Func, 2)), (4, (Con, q)), (5, (Con, a))]);
     assert!(walk.next_cell(&heap).is_none());
 }

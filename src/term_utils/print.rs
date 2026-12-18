@@ -112,7 +112,7 @@ fn sequence_string(
     Ok(())
 }
 
-/// Create String to represent cell, can be recursively used to format complex structures or list
+/// Create String to represent cell, can be recursively used to format compound terms
 fn term_string_rec(
     heap: &impl Heap,
     addr: &mut usize,
@@ -121,7 +121,7 @@ fn term_string_rec(
 ) -> Result<(), std::fmt::Error> {
     match heap[*addr].0 {
         Con => buf.write_str(&const_string(heap[*addr].1, symbols)),
-        Comp => {
+        Func => {
             // The functor, then the arguments.
             let arity = heap[*addr].1 - 1;
             *addr += 1;

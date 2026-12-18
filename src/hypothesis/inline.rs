@@ -63,7 +63,7 @@ pub(super) fn inline(
                 }
                 // Head variables stand for the call's arguments; any other
                 // variable of the definition is new to this clause.
-                let call_args = heap.str_args(literal);
+                let call_args = heap.sequence_args(literal);
                 let bound: Vec<(usize, usize)> = head_args
                     .iter()
                     .copied()
@@ -134,11 +134,11 @@ fn unfoldable(
 
 /// The `Arg` ids of a head whose arguments are distinct variables.
 fn head_arg_ids(head: usize, heap: &impl Heap) -> Option<Vec<usize>> {
-    if heap[head].0 != Comp {
+    if heap[head].0 != Func {
         return (heap[head].0 == Con).then(Vec::new);
     }
     let mut ids = Vec::new();
-    for addr in heap.str_args(head).into_iter().skip(1) {
+    for addr in heap.sequence_args(head).into_iter().skip(1) {
         match heap[addr] {
             (Arg, id) if !ids.contains(&id) => ids.push(id),
             _ => return None,
@@ -162,7 +162,7 @@ fn has_var_cell(clause: &Clause, heap: &impl Heap) -> bool {
 fn names_symbol(clause: &Clause, symbol: usize, heap: &impl Heap) -> bool {
     clause.iter().any(|&literal| {
         let predicate = match heap[literal].0 {
-            Comp => literal + 1,
+            Func => literal + 1,
             _ => literal,
         };
         cells(literal, heap).any(|addr| addr != predicate && heap[addr] == (Con, symbol))
